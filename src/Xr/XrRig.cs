@@ -211,6 +211,8 @@ namespace SilksongVR
             uint pairsAtStat = 0;
             float renderMsSum = 0f;
             int renderMsCount = 0;
+            float worstFrame = 0f;  // el frame más largo del intervalo (los tirones se ven aquí)
+            int longFrames = 0;     // frames que tardaron más de 1,5 periodos del casco
             var sw = new System.Diagnostics.Stopwatch();
             while (Active)
             {
@@ -268,6 +270,9 @@ namespace SilksongVR
                 }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 submittedPairs++;
+                float dt = Time.unscaledDeltaTime;
+                if (dt > worstFrame) worstFrame = dt;
+                if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;
 
                 // El juego vuelve a poner VSync o un límite de FPS en algunos momentos (por ejemplo en las cinemáticas: VSync 4
                 // y 30 FPS). Con VR activo los dos tienen que estar apagados, o el juego esperará al monitor y perderá frames.
@@ -282,8 +287,12 @@ namespace SilksongVR
                 {
                     EyeRenderMs = renderMsCount > 0 ? renderMsSum / renderMsCount : 0f;
                     NativeBridge.Stats(out uint frames, out uint layers, out uint skipped);
-                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} frames/s, enviados {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz, CPU de los ojos {5:F2} ms",
-                        (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs));
+                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} frames/s, enviados {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz, CPU de los ojos {5:F2} ms, "
+                        + "frames largos {6}, peor {7:F1} ms, escena {8}",
+                        (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
+                        longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name));
+                    worstFrame = 0f;
+                    longFrames = 0;
                     pairsAtStat = submittedPairs;
                     renderMsSum = 0f;
                     renderMsCount = 0;
@@ -344,8 +353,12 @@ namespace SilksongVR
             }
             ScreenCapture.CaptureScreenshotIntoRenderTexture(menuCapture);
             float sw = Screen.width, sh = Screen.height;
-            var uv = new Rect(r.x / sw, 1f - r.yMax / sh, r.width / sw, r.height / sh);
-            if (FlipMenu != null && FlipMenu.Value) uv = new Rect(uv.x, 1f - uv.yMax, uv.width, uv.height);
+            // En D3D la captura llega con la fila 0 arriba (probado en el casco): el recuadro se toma desde arriba.
+            // «Invertir menú» usa la convención de Unity (fila 0 abajo) por si otro runtime o driver la da al revés.
+            bool unityOrder = FlipMenu != null && FlipMenu.Value;
+            var uv = unityOrder
+                ? new Rect(r.x / sw, 1f - r.yMax / sh, r.width / sw, r.height / sh)
+                : new Rect(r.x / sw, r.y / sh, r.width / sw, r.height / sh);
             for (int e = 0; e < 2; e++)
             {
                 var target = eyeRender[e];

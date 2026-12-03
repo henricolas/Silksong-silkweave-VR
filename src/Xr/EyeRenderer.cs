@@ -70,6 +70,10 @@ namespace SilksongVR
                     float y = local.y * unitsPerMetre;
                     // Acercarse al stage (z positivo hacia delante en Unity) acerca la cámara al plano.
                     float eyeDist = Mathf.Max(dist - local.z * unitsPerMetre, dist * 0.25f);
+                    // near/far son relativos a la cámara: al mover el ojo en z se mueven con él. Se corrigen para que los
+                    // cortes queden fijos en el mundo; si no, el corte entre BlurCamera y la principal se desplaza al acercar
+                    // la cabeza y los objetos cercanos a él saltan de una cámara (y de un plano) a otra.
+                    float dz = eyeDist - dist;
 
                     var old = RenderTexture.active;
                     RenderTexture.active = rt;
@@ -81,7 +85,9 @@ namespace SilksongVR
                         if (!cam.isActiveAndEnabled) continue;
                         var view = cam.worldToCameraMatrix;
                         cam.worldToCameraMatrix = Matrix4x4.TRS(new Vector3(-x, -y, -(eyeDist - dist)), Quaternion.identity, Vector3.one) * view;
-                        cam.projectionMatrix = EyeProjection(cam.nearClipPlane, cam.farClipPlane, halfH, aspect, dist, x, y, eyeDist, planeZ);
+                        float n = Mathf.Max(cam.nearClipPlane + dz, 0.05f);
+                        float f = Mathf.Max(cam.farClipPlane + dz, n + 0.01f);
+                        cam.projectionMatrix = EyeProjection(n, f, halfH, aspect, dist, x, y, eyeDist, planeZ);
                         if (cam == main)
                         {
                             var savedTarget = cam.targetTexture;
