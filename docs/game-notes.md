@@ -175,3 +175,13 @@ errores en el log. Ajustes que eligió el usuario: escala 7 uds/m, suavizado 0,8
 | LoadingCanvas y AchievementCanvas no llegan al casco | Son ScreenSpaceOverlay | `OverlayCanvases`: pasan a ScreenSpaceCamera sobre HudCamera mientras la VR está activa; se reenganchan si HudCamera se destruye |
 | Patrón de prueba al volver al título | `GameCameras.SilentInstance` apunta a la copia destruida | `GameRefs.Cameras` busca la copia nueva en la escena |
 | Negro en cargas y en los logos del arranque (`Pre_Menu_Intro`) | No hay GameCameras; la escena tiene sus propias cámaras | `FallbackUi`: dibuja en plano las cámaras activas de la escena y los canvas sin cámara |
+
+## VR: Fase 8 (ritmo y rendimiento)
+
+Medido en el Steam Frame (SteamVR 2.19.6, RTX 3070, Resolución 200 %, 3376x1899 por ojo):
+
+- XR_FB_display_refresh_rate está disponible, pero SteamVR solo ofrece 120,0 Hz: la opción «Frecuencia del casco» no cambia nada en este casco.
+- En juego van 120 fps estables. Los ojos cuestan unos 2,7 ms de CPU (mundo 2,0 y HUD 0,5) y no se pierde ningún frame mientras se juega.
+- Solo se pierden frames al cambiar de sala: unos 10 (un parón de unos 100 ms). En las cargas largas se pierden más de 100 (entre 330 y 350 ms). Es la carga de escena del juego, y la imagen la mantiene el reproyectado de SteamVR.
+- «Frames largos» (más de 1,5 periodos en el hilo principal) son entre 10 y 15 cada 5 s, con el peor de unos 17 ms, sin frames perdidos: SteamVR los absorbe.
+- El ritmo del casco (`Time.captureDeltaTime` según la hora prevista de cada imagen) no cambia la irregularidad que mide MotionProbe, que se queda en un 40–50 %. Esa irregularidad es el seguimiento suavizado de la cámara del juego, no el ritmo de los frames.
