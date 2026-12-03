@@ -21,13 +21,17 @@ namespace SilksongVR
     internal static class HudLayers
     {
         public static float Hud = 0.3f, Ui = 0.2f, Menus = 0.4f;  // ya multiplicadas por la intensidad general
+        // Fase 9: tamaño del HUD de las esquinas (los objetos «Anchor ...»: máscaras, seda, rosarios, herramientas) y cuánto
+        // se acerca al centro (0 en su sitio, 0,3 un 30 % más cerca). Se escala alrededor de su anclaje, así que crece
+        // hacia dentro de la pantalla.
+        public static float Size = 1f, Inset = 0f;
 
         enum Kind { Hud, Ui, Menu }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner; }
 
         static readonly List<Entry> entries = new List<Entry>();
-        static readonly List<Vector3> saved = new List<Vector3>();
+        static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
         static float nextScan;
         static Camera scannedFor;
         static bool logged;
@@ -50,7 +54,7 @@ namespace SilksongVR
                     string n = c.name.ToLowerInvariant();
                     if (IsFullScreen(c.name) || n.Contains("map rendering")) continue;
                     var kind = n.Contains("inventory") ? Kind.Menu : Kind.Hud;
-                    entries.Add(new Entry { t = c, kind = kind });
+                    entries.Add(new Entry { t = c, kind = kind, corner = kind == Kind.Hud && n.StartsWith("anchor") });
                     // Dentro del inventario, lo que cubre toda la pantalla se queda quieto.
                     foreach (var r in c.GetComponentsInChildren<Renderer>(true))
                         if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
@@ -85,17 +89,31 @@ namespace SilksongVR
         public static void Shift(Camera hud, int eye, float ipd, float stageWidth)
         {
             saved.Clear();
+            savedScale.Clear();
             if (hud == null || !hud.orthographic) return;
             if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
             float worldWidth = 2f * hud.orthographicSize * hud.aspect;
             var right = hud.transform.right;
+            var camPos = hud.transform.position;
+            var fwd = hud.transform.forward;
+            bool resize = Mathf.Abs(Size - 1f) > 0.001f || Inset > 0.001f;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
             foreach (var e in entries)
             {
-                if (e.t == null) { saved.Add(Vector3.zero); continue; }
+                if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : Menus);
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
+                savedScale.Add(e.t.localScale);
+                if (resize && e.corner)
+                {
+                    // Escala alrededor del anclaje y acerca el anclaje al centro de la vista.
+                    e.t.localScale = e.t.localScale * Size;
+                    var d = e.t.position - camPos;
+                    float along = Vector3.Dot(d, fwd);
+                    var lateral = d - fwd * along;
+                    e.t.position = camPos + fwd * along + lateral * (1f - Mathf.Clamp01(Inset));
+                }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
             }
@@ -105,8 +123,13 @@ namespace SilksongVR
         {
             // En orden inverso: primero lo fijo (hijo) y después su padre.
             for (int i = saved.Count - 1; i >= 0; i--)
-                if (i < entries.Count && entries[i].t != null) entries[i].t.position = saved[i];
+                if (i < entries.Count && entries[i].t != null)
+                {
+                    entries[i].t.position = saved[i];
+                    if (i < savedScale.Count) entries[i].t.localScale = savedScale[i];
+                }
             saved.Clear();
+            savedScale.Clear();
         }
 
         public static void Forget() { entries.Clear(); scannedFor = null; logged = false; }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx;
 using HarmonyLib;
 using UnityEngine;
@@ -61,10 +62,20 @@ namespace SilksongVR
             Rig.MonoCinematics = Settings.Get<BoolSetting>("Profundidad.MonoCinematics");
             Rig.RefreshRate = Settings.Get<ChoiceSetting>("Imagen.RefreshRate");
             Rig.CatchUp = Settings.Get<BoolSetting>("Imagen.CatchUp");
+            Rig.Tilt = Settings.Get<FloatSetting>("Stage.Tilt");
+            Rig.SoftEdge = Settings.Get<FloatSetting>("Stage.SoftEdge");
+            Rig.Brightness = Settings.Get<FloatSetting>("Imagen.Brightness");
+            Rig.Contrast = Settings.Get<FloatSetting>("Imagen.Contrast");
+            Rig.Saturation = Settings.Get<FloatSetting>("Imagen.Saturation");
+            Rig.HudSize = Settings.Get<FloatSetting>("Profundidad.HudSize");
+            Rig.HudInset = Settings.Get<FloatSetting>("Profundidad.HudInset");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
+                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset })
                 s.Changed += Rig.ApplyStage;
+
+            SetUpPresets();
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
             ApplyMenuKey(key);
@@ -96,12 +107,50 @@ namespace SilksongVR
 
         void OnApplicationQuit() { Settings.SaveNow(); }
 
+        // Fase 9: perfiles rápidos de pantalla. Elegir uno pone distancia, ancho, profundidad y salida de la pantalla; tocar
+        // cualquiera de esos cuatro a mano lo devuelve a «Personalizado».
+        static readonly Dictionary<string, float[]> presets = new Dictionary<string, float[]>
+        {
+            // distancia, ancho, profundidad 3D, salir de la pantalla
+            { "Diorama", new[] { 1.0f, 1.4f, 1.4f, 0.4f } },
+            { "Pantalla grande", new[] { 1.8f, 2.9f, 1.15f, 0.3f } },
+            { "Cine", new[] { 5.0f, 8.3f, 1.0f, 0.2f } },
+        };
+        static bool applyingPreset;
+
+        static void SetUpPresets()
+        {
+            var preset = Settings.Get<ChoiceSetting>("Stage.Preset");
+            var fields = new[] { Settings.Get<FloatSetting>("Stage.Distance"), Settings.Get<FloatSetting>("Stage.Width"),
+                Settings.Get<FloatSetting>("Stage.Depth"), Settings.Get<FloatSetting>("Stage.PopOut") };
+            preset.Changed += () =>
+            {
+                if (applyingPreset || !presets.TryGetValue(preset.Value, out var v)) return;
+                applyingPreset = true;
+                try { for (int i = 0; i < fields.Length; i++) fields[i].Value = v[i]; }
+                finally { applyingPreset = false; }
+                Log.LogInfo("Perfil de pantalla: " + preset.Value);
+            };
+            foreach (var f in fields)
+                f.Changed += () =>
+                {
+                    if (applyingPreset || preset.Value == "Personalizado") return;
+                    applyingPreset = true;
+                    try { preset.Index = 0; }
+                    finally { applyingPreset = false; }
+                };
+        }
+
         // Todas las opciones del mod. Las de fases posteriores ya se guardan en el .cfg y se ven en el menú,
         // marcadas como pendientes hasta que su fase las implemente.
         static void RegisterSettings()
         {
             const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Dev = "Desarrollo", Menu = "Menú";
 
+            Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine" },
+                "Ajusta de golpe distancia, ancho, profundidad y salida de la pantalla. Diorama: pequeña y cerca, mucha profundidad. "
+                + "Pantalla grande: como una tele grande. Cine: una pantalla de cine lejana. Cambiar cualquiera de esos valores a mano "
+                + "vuelve a «Personalizado».", phase: 9);
             Settings.AddFloat(Stage, "Distance", "Distancia de la pantalla", 1.5f, 0.5f, 6f, 0.1f,
                 "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 4, format: "0.0", unit: " m");
             Settings.AddFloat(Stage, "Width", "Ancho de la pantalla", 2.2f, 0.5f, 10f, 0.1f,
@@ -112,6 +161,12 @@ namespace SilksongVR
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla se recoloca poco a poco delante de ti (ver «Tiempo de Follow»).", phase: 6);
+            Settings.AddFloat(Stage, "Tilt", "Inclinación", 0f, -30f, 80f, 5f,
+                "Sube la pantalla y la inclina hacia ti, para jugar recostado (unos 30°) o tumbado (unos 70°). Gira alrededor de tu "
+                + "cabeza, así que la distancia no cambia. Negativo la baja.", phase: 9, format: "0", unit: "°");
+            Settings.AddFloat(Stage, "SoftEdge", "Bordes suaves", 0f, 0f, 1f, 0.05f,
+                "Funde los bordes de la pantalla con lo que hay alrededor y redondea las esquinas, para que el final de la imagen no "
+                + "sea tan brusco. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
                 "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking. Atajos: Inicio o 0 del teclado numérico, LB+RB mantenidos 1 s.", phase: 4);
 
@@ -126,6 +181,10 @@ namespace SilksongVR
                 "Profundidad de avisos y textos en pantalla (objetos recogidos, mensajes): 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
             Settings.AddFloat(Depth, "Menus", "Profundidad de los menús", 0.4f, -1f, 1f, 0.05f,
                 "Profundidad de inventario, mapa, tienda, pausa y menú de título: 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
+            Settings.AddFloat(Depth, "HudSize", "Tamaño del HUD", 1f, 0.6f, 1.8f, 0.05f,
+                "Agranda o encoge el HUD de la esquina (máscaras, seda, rosarios, herramientas), hacia dentro de la pantalla.", phase: 9, format: "0%");
+            Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.4f, 0.02f,
+                "Mueve el HUD de la esquina hacia el centro de la pantalla para que quede dentro de la vista y se lea mejor.", phase: 9, format: "0%");
             Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
 
@@ -147,6 +206,12 @@ namespace SilksongVR
                 "Auto: Steady. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido pero en SteamVR da tirones.", phase: 4);
             Settings.AddChoice(Img, "Surround", "Alrededor", "Black", new[] { "Black", "Green", "Transparent" },
                 "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 4);
+            Settings.AddFloat(Img, "Brightness", "Brillo", 1f, 0.5f, 1.5f, 0.05f,
+                "Brillo de la imagen en el casco (no cambia el monitor). Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            Settings.AddFloat(Img, "Contrast", "Contraste", 1f, 0.5f, 1.5f, 0.05f,
+                "Contraste de la imagen en el casco. Útil si el negro se ve gris (LCD) o la imagen apagada. Solo con Steady.", phase: 9, format: "0%");
+            Settings.AddFloat(Img, "Saturation", "Saturación", 1f, 0f, 2f, 0.05f,
+                "Intensidad de los colores en el casco: 0 blanco y negro, 100 % como el juego. Solo con Steady.", phase: 9, format: "0%");
             Settings.AddChoice(Img, "RefreshRate", "Frecuencia del casco", "Auto", new[] { "Auto", "72", "90", "120", "144" },
                 "Hz a los que va el casco y, con él, el juego. Auto deja la de SteamVR. Si el PC no llega (frames perdidos en «Rendimiento»), "
                 + "baja a 90 o 72. Si el casco no ofrece esa frecuencia se usa la más cercana.", phase: 8);

@@ -20,6 +20,7 @@ namespace SilksongVR
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
+        public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset;
         public BoolSetting MonoCinematics, CatchUp;
         public ChoiceSetting RefreshRate;
         public string PerfText { get; private set; } = "-";
@@ -163,10 +164,19 @@ namespace SilksongVR
         public void Recenter() { wantRecenter = true; firstValidView = -1f; haveSmoothed = false; }
 
         // Envía al nativo solo la posición del stage (para Follow, cada frame).
-        void PushStage()
+        void PushStage() { SendStage(); }
+
+        // Giro del stage: el horizontal del recentrado y la inclinación de la opción (positivo: la pantalla sube y mira
+        // hacia abajo, para jugar recostado). Gira alrededor del punto de vista, así que la distancia no cambia.
+        Quaternion StageRot => viewTurn * Quaternion.Euler(Tilt != null ? Tilt.Value : 0f, 0f, 0f);
+
+        void SendStage()
         {
-            var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            if (!NativeBridge.Loaded) return;
+            var rot = StageRot;
+            var c = viewPoint + rot * new Vector3(0f, 0f, -Distance.Value);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, rot.y, rot.w);
+            NativeBridge.SetStageTilt(rot.x, rot.y, rot.z, rot.w);
         }
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
@@ -210,12 +220,18 @@ namespace SilksongVR
             if (HudDepth != null) HudLayers.Hud = HudDepth.Value * k;
             if (UiDepth != null) HudLayers.Ui = UiDepth.Value * k;
             if (MenuDepth != null) HudLayers.Menus = MenuDepth.Value * k;
+            if (HudSize != null) HudLayers.Size = HudSize.Value;
+            if (HudInset != null) HudLayers.Inset = HudInset.Value;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
             NativeBridge.SetSurround(Surround.Index);
-            var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            // Fase 9: imagen del casco (solo en Steady). Borde suave: hasta un 8 % del ancho. Curva: radio = distancia / curvatura.
+            float curve = Curve != null ? Curve.Value : 0f;
+            NativeBridge.SetLook(Brightness != null ? Brightness.Value : 1f, Contrast != null ? Contrast.Value : 1f,
+                Saturation != null ? Saturation.Value : 1f, (SoftEdge != null ? SoftEdge.Value : 0f) * 0.08f * Width.Value,
+                curve > 0.001f ? Distance.Value / curve : 0f);
+            SendStage();
             UpdateResolution();
         }
 
@@ -241,8 +257,7 @@ namespace SilksongVR
             EyeHeight = h;
             NativeBridge.SetSize(w, h);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventResize);
-            var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            SendStage();
             Plugin.Log.LogInfo(string.Format("Resolución por ojo: {0}x{1} (pantalla {2:F1} m a {3:F1} m, escala {4:P0})", w, h, Width.Value, Distance.Value, Resolution.Value));
         }
 
@@ -581,7 +596,7 @@ namespace SilksongVR
         // Posición del ojo respecto al punto de vista del recentrado, girada al frente del stage y en ejes de Unity.
         Vector3 ToLocal(NativeBridge.EyeView e)
         {
-            var l = Quaternion.Inverse(viewTurn) * (new Vector3(e.px, e.py, e.pz) - viewPoint);  // OpenXR: z hacia atrás
+            var l = Quaternion.Inverse(StageRot) * (new Vector3(e.px, e.py, e.pz) - viewPoint);  // OpenXR: z hacia atrás
             return new Vector3(l.x, l.y, -l.z);
         }
 

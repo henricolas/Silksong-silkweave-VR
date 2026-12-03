@@ -78,6 +78,10 @@ static ID3D11DeviceContext* g_ctx;
 static ID3D11Texture2D* g_src[2];
 static int g_w, g_h;
 static float g_stage[7] = {0, 0, -2, 2, 1.125f, 0, 1};  // centre x, y, z, width, height in metres, turn as quaternion y, w
+static float g_stageQx, g_stageQz;                       // the rest of the stage quaternion (tilt), 0 without tilt
+// Picture options for the in-eye stage (Steady): brightness, contrast, saturation, soft edge width and curve radius in metres.
+static volatile float g_bright = 1, g_contrast = 1, g_saturation = 1, g_feather = 0, g_curve = 0;
+static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
 static int g_recW, g_recH, g_newW, g_newH;
 static int64_t g_format;
 static PFN_xrCreateSwapchain p_createSwap;
@@ -359,18 +363,38 @@ static bool CreateSwapchains() {
     return true;
 }
 
-// Draws the eye image as a rectangle given by four clip-space corners (top left, top right, bottom left, bottom right).
-// The hardware interpolates the texture coordinates with perspective, so the picture lies flat on the stage.
+// Draws the eye image on the stage as a strip of 64 columns, given by their clip-space top and bottom points (flat or
+// bent into a cylinder). The hardware interpolates the texture coordinates with perspective, so the picture lies on the
+// stage. Phase 9 extras: brightness, contrast and saturation (in gamma space) and soft rounded edges that fade into the
+// surround colour.
 static const char* g_stageShader = R"(
 Texture2D src : register(t0);
 SamplerState linearClamp : register(s0);
-cbuffer Stage : register(b0) { float4 corner[4]; };
+cbuffer Stage : register(b0) {
+    float4 vert[130];  // column c: top 2c, bottom 2c+1
+    float4 look;       // brightness, contrast, saturation, soft edge (metres)
+    float4 size;       // width, height (metres), 1 if the views read sRGB, columns
+    float4 surround;   // colour around the stage
+};
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
-    uv = float2(id & 1, id >> 1);
-    pos = corner[id];
+    uv = float2((id >> 1) / size.w, id & 1);
+    pos = vert[id];
 }
 float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    return float4(src.Sample(linearClamp, uv).rgb, 1);
+    float3 c = src.Sample(linearClamp, uv).rgb;
+    if (size.z > 0.5) c = pow(max(c, 0), 1.0 / 2.2);
+    c *= look.x;
+    c = (c - 0.5) * look.y + 0.5;
+    float l = dot(c, float3(0.299, 0.587, 0.114));
+    c = saturate(lerp(l.xxx, c, look.z));
+    if (size.z > 0.5) c = pow(c, 2.2);
+    float a = 1;
+    if (look.w > 0) {
+        float2 e = min(uv, 1 - uv) * size.xy;
+        a = saturate(1 - length(max(look.w - e, 0)) / look.w);
+        a = a * a * (3 - 2 * a);
+    }
+    return float4(lerp(surround.rgb, c, a), lerp(surround.a, 1, a));
 }
 )";
 
@@ -387,7 +411,7 @@ static bool CreateStagePass() {
     g_dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &g_stageVs);
     g_dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &g_stagePs);
     D3D11_BUFFER_DESC cb{};
-    cb.ByteWidth = 64;
+    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 3);
     cb.Usage = D3D11_USAGE_DEFAULT;
     cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     g_dev->CreateBuffer(&cb, nullptr, &g_stageCb);
@@ -468,16 +492,26 @@ static V3 Rotate(const XrQuaternionf& q, V3 v) {
     return {v.x + q.w * t.x + (q.y * t.z - q.z * t.y), v.y + q.w * t.y + (q.z * t.x - q.x * t.z), v.z + q.w * t.z + (q.x * t.y - q.y * t.x)};
 }
 
-// The stage's four corners in the eye's clip space: room -> eye (inverse of the located eye pose) -> the eye's lens.
-static void StageCorners(const XrPosef& eye, const XrFovf& fov, float out[16]) {
-    XrQuaternionf stageTurn{0, g_stage[5], 0, g_stage[6]};
+// The stage mesh in the eye's clip space: room -> eye (inverse of the located eye pose) -> the eye's lens.
+// Column c has its top point at out[8c] and its bottom one at out[8c + 4]. With curvature the columns lie on a cylinder
+// around a vertical axis in front of the stage (radius given by the plugin), so the sides come towards the player.
+static void StageMesh(const XrPosef& eye, const XrFovf& fov, float* out) {
+    XrQuaternionf stageTurn{g_stageQx, g_stage[5], g_stageQz, g_stage[6]};
     XrQuaternionf inv{-eye.orientation.x, -eye.orientation.y, -eye.orientation.z, eye.orientation.w};
     float hw = g_stage[3] * 0.5f, hh = g_stage[4] * 0.5f;
-    const V3 local[4] = {{-hw, hh, 0}, {hw, hh, 0}, {-hw, -hh, 0}, {hw, -hh, 0}};
+    float radius = g_curve;  // metres, 0 = flat (the same for both eyes)
     float l = tanf(fov.angleLeft), r = tanf(fov.angleRight), u = tanf(fov.angleUp), d = tanf(fov.angleDown);
     const float n = 0.05f, f = 100.0f;
-    for (int i = 0; i < 4; i++) {
-        V3 w = Rotate(stageTurn, local[i]);
+    for (int i = 0; i < 2 * (kCols + 1); i++) {
+        int col = i >> 1;
+        float x = -hw + 2 * hw * col / kCols, z = 0;
+        if (radius > 0) {
+            float phi = x / radius;  // arc length stays the width, so the picture keeps its size
+            x = radius * sinf(phi);
+            z = radius * (1 - cosf(phi));
+        }
+        V3 local{x, (i & 1) ? -hh : hh, z};
+        V3 w = Rotate(stageTurn, local);
         V3 rel{g_stage[0] + w.x - eye.position.x, g_stage[1] + w.y - eye.position.y, g_stage[2] + w.z - eye.position.z};
         V3 v = Rotate(inv, rel);  // eye space: x right, y up, looking down -z
         out[i * 4 + 0] = (2 * v.x + (l + r) * v.z) / (r - l);
@@ -516,8 +550,11 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
     ID3D11ShaderResourceView* srv = nullptr;
     bool ok = rtv && SUCCEEDED(MakeSrv(image, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, &srv));
     if (ok) {
-        float corners[16];
-        StageCorners(f.pose[e], f.fov[e], corners);
+        static float cb[4 * (2 * (kCols + 1) + 3)];
+        StageMesh(f.pose[e], f.fov[e], cb);
+        float* extra = cb + 4 * 2 * (kCols + 1);
+        extra[0] = g_bright; extra[1] = g_contrast; extra[2] = g_saturation; extra[3] = g_feather;
+        extra[4] = g_stage[3]; extra[5] = g_stage[4]; extra[6] = srgb ? 1.0f : 0.0f; extra[7] = (float)kCols;
         ID3DDeviceContextState* unityState = nullptr;
         g_ctx1->SwapDeviceContextState(g_passState, &unityState);
         // Every piece of state is set here: the private state keeps whatever the last pass left in it.
@@ -525,8 +562,9 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         // blending), so no pixel at its border mixes with green.
         float surround[4];
         SurroundColour(surround);
+        memcpy(extra + 8, surround, sizeof(surround));
         g_ctx->ClearRenderTargetView(rtv, surround);
-        g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, corners, 0, 0);
+        g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         D3D11_VIEWPORT vp{0, 0, (float)g_projW, (float)g_projH, 0, 1};
         g_ctx->RSSetViewports(1, &vp);
         g_ctx->RSSetState(g_noCull);
@@ -540,7 +578,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->PSSetShader(g_stagePs, nullptr, 0);
         g_ctx->PSSetSamplers(0, 1, &g_linear);
         g_ctx->PSSetShaderResources(0, 1, &srv);
-        g_ctx->Draw(4, 0);
+        g_ctx->Draw(2 * (kCols + 1), 0);
         ID3D11ShaderResourceView* noSrv = nullptr;
         ID3D11RenderTargetView* noRtv = nullptr;
         g_ctx->PSSetShaderResources(0, 1, &noSrv);
@@ -972,7 +1010,9 @@ static bool CopyEye(int e, ID3D11Texture2D* src, XrCompositionLayerQuad& quad) {
     quad.eyeVisibility = e == 0 ? XR_EYE_VISIBILITY_LEFT : XR_EYE_VISIBILITY_RIGHT;
     quad.subImage.swapchain = g_swap[e].handle;
     quad.subImage.imageRect.extent = {g_w, g_h};
+    quad.pose.orientation.x = g_stageQx;
     quad.pose.orientation.y = g_stage[5];
+    quad.pose.orientation.z = g_stageQz;
     quad.pose.orientation.w = g_stage[6];
     quad.pose.position = {g_stage[0], g_stage[1], g_stage[2]};
     quad.size = {g_stage[3], g_stage[4]};
@@ -1120,6 +1160,14 @@ API void SVR_SetStage(float cx, float cy, float cz, float width, float height, f
 // Takes effect with the next resize event on the render thread.
 API void SVR_SetSize(int width, int height) { g_newW = width; g_newH = height; }
 API void SVR_SetSharpen(float amount) { g_sharpen = amount; }
+
+// Phase 9: the stage's full orientation (with tilt). Call after SVR_SetStage, which sets only the turn.
+API void SVR_SetStageTilt(float qx, float qy, float qz, float qw) { g_stageQx = qx; g_stage[5] = qy; g_stageQz = qz; g_stage[6] = qw; }
+
+// Phase 9 picture options of the in-eye stage (Steady only).
+API void SVR_SetLook(float brightness, float contrast, float saturation, float softEdgeMetres, float curveRadiusMetres) {
+    g_bright = brightness; g_contrast = contrast; g_saturation = saturation; g_feather = softEdgeMetres; g_curve = curveRadiusMetres;
+}
 API void SVR_DumpNext(const char* basePath) { strcpy_s(g_dumpPath, basePath); g_dumpWanted = 1; }
 API int SVR_RecommendedWidth() { return g_recW; }
 API void SVR_SetLayerMode(int mode) { g_layerMode = mode ? 1 : 0; }

@@ -35,6 +35,8 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetFloatFn(float value);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetStageFn(float cx, float cy, float cz, float width, float height, float qy, float qw);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetSizeFn(int width, int height);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void Float4Fn(float a, float b, float c, float d);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void Float5Fn(float a, float b, float c, float d, float e);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void StartFn(IntPtr left, IntPtr right, int width, int height);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int BeginFrameFn(out FrameInfo info, IntPtr left, IntPtr right);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int PopLogFn(StringBuilder buffer, int size);
@@ -47,6 +49,8 @@ namespace SilksongVR
         public static IntFn State, RecommendedWidth, LastError, ActiveLayer, CanSeeThrough;
         public static SetStageFn SetStage;
         public static SetSizeFn SetSize;
+        public static Float4Fn SetStageTilt;  // cuaternión completo del stage (x, y, z, w), después de SetStage
+        public static Float5Fn SetLook;       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
         public static StartFn Start;
@@ -104,6 +108,8 @@ namespace SilksongVR
                 CanSeeThrough = Fn<IntFn>(module, "SVR_CanSeeThrough");
                 SetRefreshRate = Fn<SetFloatFn>(module, "SVR_SetRefreshRate");
                 RefreshRates = Fn<TextFn>(module, "SVR_RefreshRates");
+                SetStageTilt = Fn<Float4Fn>(module, "SVR_SetStageTilt");
+                SetLook = Fn<Float5Fn>(module, "SVR_SetLook");
             }
             catch (EntryPointNotFoundException e)
             {
