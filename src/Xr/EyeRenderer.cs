@@ -197,6 +197,7 @@ namespace SilksongVR
             float hudIpd = Flat ? 0f : (eyeLocal1 - eyeLocal0).magnitude;
             InEyeRender = true;
             lap.Restart();
+            if (!lastFlat && !SameEyes) DepthBoost.Apply(main);
             try
             {
                 for (int i = 0; i < 2; i++)
@@ -285,7 +286,7 @@ namespace SilksongVR
                     HudMs += Lap();
                 }
             }
-            finally { InEyeRender = false; }
+            finally { InEyeRender = false; DepthBoost.Restore(); }
             return true;
         }
 
