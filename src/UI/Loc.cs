@@ -75,6 +75,7 @@ namespace SilksongVR
             { "Partículas.Themed", new[] { "By area", "The motes change with the colours of the scene: embers rising in warm or red areas, ash or snow falling in cold or pale areas, slow spores in green areas, and dust elsewhere. They change gradually." } },
             { "Partículas.Bokeh", new[] { "Close blur", "Motes closer than 60 cm to your eyes look bigger, softer and dimmer, as if out of focus in a camera." } },
             { "Partículas.Flash", new[] { "Flashes", "When the picture suddenly brightens (hits, explosions, flashes), the motes glow for a moment." } },
+            { "Sala.Haze", new[] { "Mist", "A low mist slowly moving along the floor, lit by the screen's colours. Goes well with the dark room or the room with walls. 0% off. Steady picture mode only." } },
             { "Sala.Particles", new[] { "Floating particles", "Dust motes floating between you and the screen, lit by the game's colours. They give a depth reference in the space. 0% off. Steady picture mode only." } },
             { "Sala.Reflection", new[] { "Floor reflection", "How much the screen is reflected on the room floor." } },
             { "Sala.Sharpness", new[] { "Reflection sharpness", "Low: a very blurred reflection, like a matte floor. High: almost a mirror." } },

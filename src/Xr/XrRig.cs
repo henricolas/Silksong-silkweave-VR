@@ -19,7 +19,7 @@ namespace SilksongVR
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode, FollowStyle;
-        public static float TurnParallax, Particles, WallGap = 1.5f;
+        public static float TurnParallax, Particles, WallGap = 1.5f, Haze;
         public static float ParticleCount = 60, ParticleSize = 1, ParticleSpeed = 1, ParticleSpread, ParticleBokeh = 0.6f, ParticleFlash = 0.5f, ParticleHead = 0.5f, ParticleThemed;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
@@ -261,6 +261,7 @@ namespace SilksongVR
             NativeBridge.SetRoomSharpness(RoomSharpness != null ? RoomSharpness.Value : 0.6f);
             NativeBridge.SetParticles?.Invoke(Particles);
             NativeBridge.SetWallGap?.Invoke(WallGap);
+            NativeBridge.SetHaze?.Invoke(Haze);
             NativeBridge.SetParticleLook?.Invoke(ParticleCount, ParticleSize, ParticleSpeed, ParticleSpread);
             NativeBridge.SetParticleFx?.Invoke(ParticleBokeh, ParticleFlash);
             NativeBridge.SetParticleLife?.Invoke(ParticleHead, ParticleThemed);

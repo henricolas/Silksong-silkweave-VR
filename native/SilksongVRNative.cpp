@@ -103,6 +103,8 @@ static ID3D11PixelShader* g_partPs;
 static ID3D11Buffer* g_partCb;
 static volatile float g_particles = 0;  // 0 off .. 1
 static volatile float g_wallGap = 1.5f;  // metres from the stage edge to the side walls
+static volatile float g_haze = 0;        // low mist over the floor, 0 off .. 1
+static ID3D11PixelShader* g_hazePs;
 static const int kParts = 400, kPartsPerDraw = 20;
 static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
@@ -498,6 +500,36 @@ float4 wallps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     a *= saturate(0.25 + 4 * lit * dot(light, float3(0.3, 0.6, 0.1)) + 0.5 * exp(-dist / 1.5));
     return float4(col, a);
 }
+// Low mist: three thin layers over the floor with slowly moving noise, lit by the picture like the walls. wo.w is the layer,
+// wu.w the time, wv.w the density.
+float hash2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float vnoise(float2 p) {
+    float2 i = floor(p), f = frac(p);
+    f = f * f * (3 - 2 * f);
+    return lerp(lerp(hash2(i), hash2(i + float2(1, 0)), f.x), lerp(hash2(i + float2(0, 1)), hash2(i + float2(1, 1)), f.x), f.y);
+}
+float4 hazeps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float3 p = wo.xyz + wu.xyz * uv.x + wv.xyz * uv.y;
+    float time = wu.w, layer = wo.w;
+    float2 q = p.xz * 0.6 + layer * 7.3;
+    float n = 0.55 * vnoise(q + float2(time * 0.05, time * 0.03))
+            + 0.30 * vnoise(q * 2.1 - float2(time * 0.08, -time * 0.04))
+            + 0.15 * vnoise(q * 4.3 + float2(time * 0.11, time * 0.07));
+    n = saturate((n - 0.3) * 1.8);
+    float bottom = room.w;
+    float3 s = float3(clamp(p.x, -size.x * 0.5, size.x * 0.5), clamp(p.y, bottom, bottom + size.y), 0);
+    float dist = length(p - s);
+    float2 suv = float2(s.x / size.x + 0.5, 1 - (s.y - bottom) / size.y);
+    float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
+    float lit = exp(-dist / max(1.5 * glow2.x + 0.8, 0.5));
+    float3 col = float3(0.02, 0.02, 0.025) + light * (0.25 + 0.6 * lit);
+    // Fades towards the edges of the mist (an ellipse around the stage and the player).
+    float2 e = float2(p.x / max(room.x * 0.5, 0.5), (p.z - (room.z - room.y) * 0.5) / max((room.z + room.y) * 0.5, 0.5));
+    float edge = saturate(1 - length(e));
+    edge = edge * edge * (3 - 2 * edge);
+    return float4(col, wv.w * n * edge * (0.35 - 0.08 * layer));
+}
+
 // Dust: a soft round mote, additive, with the colour of the picture behind it.
 void pvs(uint id : SV_VertexID, out float4 pos : SV_Position, out float3 t : TEXCOORD0) {
     pos = pvert[id];
@@ -549,7 +581,10 @@ static bool CreateStagePass() {
     if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "floorps", "ps_5_0", 0, 0, &floorBlob, &err)))
         g_dev->CreatePixelShader(floorBlob->GetBufferPointer(), floorBlob->GetBufferSize(), nullptr, &g_floorPs);
     else Log("virtual room off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
-    ID3DBlob* wallBlob = nullptr; ID3DBlob* pvsBlob = nullptr; ID3DBlob* ppsBlob = nullptr;
+    ID3DBlob* wallBlob = nullptr; ID3DBlob* pvsBlob = nullptr; ID3DBlob* ppsBlob = nullptr; ID3DBlob* hazeBlob = nullptr;
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "hazeps", "ps_5_0", 0, 0, &hazeBlob, &err)))
+        g_dev->CreatePixelShader(hazeBlob->GetBufferPointer(), hazeBlob->GetBufferSize(), nullptr, &g_hazePs);
+    else Log("mist off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
     if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "wallps", "ps_5_0", 0, 0, &wallBlob, &err)))
         g_dev->CreatePixelShader(wallBlob->GetBufferPointer(), wallBlob->GetBufferSize(), nullptr, &g_wallPs);
     else Log("room walls off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
@@ -931,8 +966,34 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         bool glow = g_glow > 0.001f && g_glowPs && g_blendAdd && haveGlowTex;
         bool room = g_room != 0 && g_floorPs && haveGlowTex;
         bool dust = g_particles > 0.001f && g_partVs && g_partPs && g_partCb && g_blendAdd && haveGlowTex;
+        bool haze = g_haze > 0.001f && g_hazePs && haveGlowTex;
+        // The mist in two halves: the part behind the stage before it, the part in front of it after it (no depth buffer).
+        auto drawHaze = [&](bool front) {
+            static float hcb[4 * (2 * (kCols + 1) + kExtra)];
+            memcpy(hcb, cb, sizeof(hcb));
+            float* hx = hcb + 4 * 2 * (kCols + 1);
+            hx[12] = hx[13] = 0;
+            hx[16] = g_glowSize;
+            hx[20] = 2 * (g_stage[3] * 0.5f + 4.0f); hx[21] = 3.0f; hx[22] = g_roomDist + 2;  // the whole mist, for its fade
+            hx[23] = g_floor[5]; hx[26] = g_glow; hx[27] = fmaxf(0.0f, (float)g_glowMips - 5.0f);
+            float W = g_stage[3], halfX = W * 0.5f + 4.0f, z0 = front ? 0.0f : -3.0f, z1 = front ? g_roomDist + 2 : 0.0f;
+            g_ctx->PSSetShader(g_hazePs, nullptr, 0);
+            g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
+            g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
+            for (int layer = 0; layer < 3; layer++) {
+                float y = 0.06f + 0.13f * layer;
+                V3 o{-halfX, y, z0}, U{2 * halfX, 0, 0}, V{0, 0, z1 - z0};
+                hx[28] = o.x; hx[29] = o.y; hx[30] = o.z; hx[31] = (float)layer;
+                hx[32] = U.x; hx[33] = U.y; hx[34] = U.z; hx[35] = (float)g_partTime;
+                hx[36] = V.x; hx[37] = V.y; hx[38] = V.z; hx[39] = g_haze;
+                SurfaceMesh(f.pose[e], f.fov[e], hcb, o, U, V);
+                g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, hcb, 0, 0);
+                g_ctx->Draw(2 * (kCols + 1), 0);
+            }
+            g_ctx->PSSetShader(g_stagePs, nullptr, 0);
+        };
         if (e == 0) g_partTime += f.period / 1e9;
-        if (glow || room || dust) {
+        if (glow || room || dust || haze) {
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
         }
@@ -1003,6 +1064,10 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
             if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);  // the glow mesh again
         }
+        if (haze) {
+            drawHaze(false);
+            if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
+        }
         if (glow) {
             g_ctx->PSSetShader(g_glowPs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
@@ -1017,6 +1082,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
+        if (haze) drawHaze(true);
         if (dust) {
             // Dust over the stage (it floats between the player and the stage), additive, in batches of 20.
             static float pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw + 1)];
@@ -1639,6 +1705,7 @@ API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
 // Ideas 3: floating dust lit by the picture, 0 off .. 1 (Steady only).
 API void SVR_SetParticles(float amount) { g_particles = amount; }
 API void SVR_SetWallGap(float metres) { g_wallGap = metres; }
+API void SVR_SetHaze(float amount) { g_haze = amount; }
 API void SVR_SetParticleLook(float count, float size, float speed, float spread) {
     g_partCount = (int)fminf(fmaxf(count, 0.0f), (float)kParts); g_partSize = size; g_partSpeed = speed; g_partSpread = spread;
 }

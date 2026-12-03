@@ -56,7 +56,7 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetRoomFn(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance);
         public static SetRoomFn SetRoom;
         public static SetFloatFn SetRoomSharpness;
-        public static SetFloatFn SetParticles, SetWallGap;
+        public static SetFloatFn SetParticles, SetWallGap, SetHaze;
         public static Float4Fn SetParticleLook;      // cantidad, tamaño, velocidad, alcance
         public static SetSizeFloatFn SetParticleFx;  // desenfoque cercano, destellos
         public static SetSizeFloatFn SetParticleLife;  // reacción a la cabeza, motas según la zona  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
@@ -126,6 +126,7 @@ namespace SilksongVR
                 SetRoomSharpness = Fn<SetFloatFn>(module, "SVR_SetRoomSharpness");
                 SetParticles = Fn<SetFloatFn>(module, "SVR_SetParticles");
                 SetWallGap = Fn<SetFloatFn>(module, "SVR_SetWallGap");
+                SetHaze = Fn<SetFloatFn>(module, "SVR_SetHaze");
                 SetParticleLook = Fn<Float4Fn>(module, "SVR_SetParticleLook");
                 SetParticleFx = Fn<SetSizeFloatFn>(module, "SVR_SetParticleFx");
                 SetParticleLife = Fn<SetSizeFloatFn>(module, "SVR_SetParticleLife");

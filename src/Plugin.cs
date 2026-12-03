@@ -452,6 +452,11 @@ namespace SilksongVR
                 "Con «Sala con paredes»: distancia de los bordes de la pantalla a las paredes de los lados. Más lejos, la sala se "
                 + "siente más amplia.", phase: 9, unit: " m", format: "0.0");
             gap.Changed += () => { XrRig.WallGap = gap.Value; Rig?.ApplyStage(); };
+            var haze = Settings.AddFloat(Room, "Haze", "Neblina", 0f, 0f, 1f, 0.1f,
+                "Una bruma baja que se mueve despacio a ras del suelo, iluminada por los colores de la pantalla. Va bien con la sala "
+                + "oscura o con paredes. 0 % apagada. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            haze.Changed += () => { XrRig.Haze = haze.Value; Rig?.ApplyStage(); };
+            XrRig.Haze = haze.Value;
             XrRig.WallGap = gap.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
@@ -466,7 +471,7 @@ namespace SilksongVR
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
-            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap");
+            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
                 "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
