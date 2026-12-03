@@ -19,7 +19,7 @@ namespace SilksongVR
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale;
         public ChoiceSetting Picture, Surround;
-        public BoolSetting FlipY, TestPattern, FlipMenu;
+        public BoolSetting FlipY, TestPattern, FlipMenu, LimitDivergence;
         public MenuUI Menu;
 
         public int EyeWidth { get; private set; } = 1920;
@@ -154,6 +154,7 @@ namespace SilksongVR
             float k = Intensity.Value;
             EyeRenderer.Separation = Depth.Value * k;
             EyeRenderer.PopOut = PopOut.Value;
+            EyeRenderer.LimitDivergence = LimitDivergence == null || LimitDivergence.Value;
             EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
@@ -315,6 +316,8 @@ namespace SilksongVR
                     Menu != null ? Menu.PanelScreenRect.ToString() : "-", FlipMenu != null && FlipMenu.Value));
             }
             catch (Exception e) { Plugin.Log.LogError("Captura de los ojos: " + e); }
+            Plugin.Log.LogInfo(string.Format("Profundidad (pantalla {0:F1} m a {1:F1} m, imagen {2}, Profundidad {3:F2} x Intensidad {4:F2}): {5}",
+                Width.Value, Distance.Value, WantSteady ? "Steady" : "Panel", Depth.Value, Intensity.Value, EyeRenderer.DepthReport(Distance.Value, Width.Value)));
         }
 
         static void SavePng(RenderTexture rt, string path)

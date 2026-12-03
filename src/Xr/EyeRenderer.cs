@@ -22,11 +22,52 @@ namespace SilksongVR
         public static float HeadScale = -1f;    // unidades del juego que se mueve la cámara por metro de cabeza (<0: natural, la misma escala que el stage)
         public static float PopOut;             // 0: el plano jugable queda sobre el stage; más alto acerca la escena
 
+        // Límite de divergencia. La separación entre las imágenes de los dos ojos para un objeto a z unidades detrás del
+        // plano es IPD · Separation · g(z), con g(z) = 1 − (dist+planeZ)/(dist+z): no depende del tamaño del stage. Si
+        // pasa de la IPD los ojos tendrían que mirar hacia fuera para fusionarlo; no pueden y el fondo se ve plano o
+        // doble. Con dist 38 y el fondo más lejano a ~150 unidades, g ≈ 0,8: por encima de ~1,2 el fondo diverge.
+        // Con el límite activo la separación se recorta para que lo más lejano quede justo en el infinito.
+        public static bool LimitDivergence = true;
+        public const float FarthestContent = 150f;  // z del fondo más lejano en los volcados (máx. 153 en Tut_01)
+        public static float EffectiveSeparation { get; private set; } = 1f;
+
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
         // Tiempo de CPU acumulado (ms) en las cámaras del mundo y en el HUD; XrRig los lee y los pone a cero.
         public static float WorldMs, HudMs;
+
+        // Geometría del último frame, para el informe de profundidad de F11.
+        static readonly float[] lastEyeX = new float[2], lastEyeDist = new float[2];
+        static float lastHalfW, lastPlaneZ, lastUpm, lastIpd;
+        static int lastWidth;
+
+        // Separación entre ojos en la imagen (píxeles) y profundidad aparente detrás del stage para objetos a varias
+        // distancias del plano jugable (unidades del juego; negativo = primer plano). Igual geometría que EyeProjection.
+        public static string DepthReport(float stageDistance, float stageWidth)
+        {
+            if (lastWidth == 0) return "sin datos";
+            var sb = new System.Text.StringBuilder();
+            sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
+                "ojos separados {0:F3} m (real), en el juego {1:F2} uds (x {2:F2} / {3:F2}), {4:F2} uds/m, separación usada {5:F2}, cabeza {6:F2} uds/m:",
+                lastIpd, lastEyeX[1] - lastEyeX[0], lastEyeX[0], lastEyeX[1], lastUpm, EffectiveSeparation, HeadScale < 0 ? lastUpm : HeadScale);
+            foreach (float z in new[] { -10f, 0f, 10f, 30f, 60f, 150f })
+            {
+                float px0 = PlaneX(0, z), px1 = PlaneX(1, z);
+                float dPx = (px1 - px0) / (2f * lastHalfW) * lastWidth;
+                float dM = (px1 - px0) / (2f * lastHalfW) * stageWidth;
+                // Profundidad aparente: con separación d en el stage y ojos a p, el punto se ve a D·p/(p−d) de los ojos.
+                string seen = lastIpd - dM > 0.0005f ? (stageDistance * lastIpd / (lastIpd - dM)).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m" : "infinito";
+                sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, " z={0:+0;-0;0}: {1:F1} px, se ve a {2};", z, dPx, seen);
+            }
+            return sb.ToString();
+        }
+
+        static float PlaneX(int i, float z)
+        {
+            float xe = lastEyeX[i], d = lastEyeDist[i];
+            return xe + (0f - xe) * (d + lastPlaneZ) / Mathf.Max(0.01f, d + z);
+        }
         static readonly System.Diagnostics.Stopwatch lap = new System.Diagnostics.Stopwatch();
         static float Lap() { float ms = (float)lap.Elapsed.TotalMilliseconds; lap.Restart(); return ms; }
 
@@ -64,7 +105,16 @@ namespace SilksongVR
             float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
             float planeZ = PopOut * dist;
+            float gFar = 1f - (dist + planeZ) / (dist + FarthestContent);
+            float sep = Separation;
+            if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / gFar);
+            EffectiveSeparation = sep;
 
+            lastHalfW = halfH * (dist + planeZ) / dist * aspect;
+            lastPlaneZ = planeZ;
+            lastUpm = unitsPerMetre;
+            lastIpd = (eyeLocal1 - eyeLocal0).magnitude;
+            lastWidth = rt0.width;
             InEyeRender = true;
             lap.Restart();
             try
@@ -74,11 +124,13 @@ namespace SilksongVR
                     var rt = i == 0 ? rt0 : rt1;
                     var eye = i == 0 ? eyeLocal0 : eyeLocal1;
                     // Separación entre ojos y movimiento de la cabeza por separado, para poder ajustarlos cada uno.
-                    var local = (eye - headLocal) * (Separation * unitsPerMetre) + headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
+                    var local = (eye - headLocal) * (sep * unitsPerMetre) + headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
                     float x = local.x;
                     float y = local.y;
                     // Acercarse al stage (z positivo hacia delante en Unity) acerca la cámara al plano.
                     float eyeDist = Mathf.Max(dist - local.z, dist * 0.25f);
+                    lastEyeX[i] = x;
+                    lastEyeDist[i] = eyeDist;
                     // near/far son relativos a la cámara: al mover el ojo en z se mueven con él. Se corrigen para que los
                     // cortes queden fijos en el mundo; si no, el corte entre BlurCamera y la principal se desplaza al acercar
                     // la cabeza y los objetos cercanos a él saltan de una cámara (y de un plano) a otra.

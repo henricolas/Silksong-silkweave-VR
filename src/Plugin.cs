@@ -49,8 +49,9 @@ namespace SilksongVR
             Rig.TestPattern = Settings.Get<BoolSetting>("Desarrollo.TestPattern");
             Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.MenuFlip");
             Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
+            Rig.LimitDivergence = Settings.Get<BoolSetting>("Profundidad.LimitDivergence");
             Rig.Menu = menu;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -94,7 +95,7 @@ namespace SilksongVR
             Settings.AddFloat(Stage, "Width", "Ancho de la pantalla", 2.2f, 0.5f, 10f, 0.1f,
                 "Ancho del escenario en metros. Más grande y más lejos se parece a un cine; más pequeño y cerca, a un diorama.", phase: 4, format: "0.0", unit: " m");
             Settings.AddFloat(Stage, "Depth", "Profundidad 3D", 1.5f, 0f, 4f, 0.05f,
-                "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo.", phase: 5);
+                "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo. Con «Limitar el fondo lejano» no pasa de ~1,2.", phase: 5);
             Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0f, 0f, 1f, 0.05f,
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
@@ -104,6 +105,9 @@ namespace SilksongVR
 
             Settings.AddFloat(Depth, "Intensity", "Intensidad general", 1f, 0f, 2f, 0.05f,
                 "Multiplica todas las profundidades a la vez (mundo, HUD, UI y menús).", phase: 5);
+            Settings.AddBool(Depth, "LimitDivergence", "Limitar el fondo lejano", true,
+                "Recorta la profundidad 3D para que el fondo más lejano quede en el infinito y no obligue a los ojos a mirar hacia fuera "
+                + "(con demasiada profundidad el fondo se ve plano o doble). En la práctica la profundidad útil llega hasta ~1,2.", phase: 5);
             Settings.AddFloat(Depth, "Hud", "Profundidad del HUD", 0.3f, -1f, 1f, 0.05f,
                 "Dónde flota el HUD (máscaras, seda, rosarios): 0 sobre la pantalla, positivo hacia ti.", phase: 7);
             Settings.AddFloat(Depth, "Ui", "Profundidad de la UI", 0.2f, -1f, 1f, 0.05f,
