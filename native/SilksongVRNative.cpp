@@ -102,6 +102,7 @@ static ID3D11VertexShader* g_partVs;
 static ID3D11PixelShader* g_partPs;
 static ID3D11Buffer* g_partCb;
 static volatile float g_particles = 0;  // 0 off .. 1
+static volatile float g_wallGap = 1.5f;  // metres from the stage edge to the side walls
 static const int kParts = 60, kPartsPerDraw = 20;
 static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
@@ -331,6 +332,9 @@ static ID3D11Texture2D* Sharpen(int e, ID3D11Texture2D* src) {
     g_ctx->RSSetViewports(1, &vp);
     g_ctx->OMSetRenderTargets(1, &g_passRtv[e], nullptr);
     g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    // The private state is shared with the stage pass: without this it kept the additive blend of the dust, and each frame
+    // was added onto the last one until the picture went white.
+    g_ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     g_ctx->VSSetShader(g_vs, nullptr, 0);
     g_ctx->PSSetShader(g_ps, nullptr, 0);
     g_ctx->PSSetConstantBuffers(0, 1, &g_cb);
@@ -484,10 +488,13 @@ float4 wallps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float dist = length(p - q);
     float2 suv = float2(q.x / size.x + 0.5, 1 - (q.y - bottom) / size.y);
     float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
-    float3 col = float3(0.010, 0.010, 0.013) + light * (0.12 + 0.5 * room2.z) * exp(-dist / max(1.5 * glow2.x + 0.5, 0.3));
-    float a = saturate((1 - uv.y) / 0.35);
-    if (wo.w > 0.5) a *= saturate((1 - uv.x) / 0.3);
+    float lit = (0.12 + 0.5 * room2.z) * exp(-dist / max(1.5 * glow2.x + 0.5, 0.3));
+    float3 col = float3(0.004, 0.004, 0.005) + light * lit;
+    // Only the lit part shows: the wall is where the light falls and fades into the dark elsewhere (no visible box).
+    float a = saturate((1 - uv.y) / 0.6);
+    if (wo.w > 0.5) a *= saturate((1 - uv.x) / 0.55);
     a = a * a * (3 - 2 * a);
+    a *= saturate(0.25 + 4 * lit * dot(light, float3(0.3, 0.6, 0.1)) + 0.5 * exp(-dist / 1.5));
     return float4(col, a);
 }
 // Dust: a soft round mote, additive, with the colour of the picture behind it.
@@ -862,7 +869,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             if (g_room == 2 && g_wallPs) {
                 // Walls: behind the stage and at both sides, from the floor to a bit above the stage, lit by the picture.
                 float W = g_stage[3], H = g_stage[4], bottom = g_floor[5];
-                float hx = W * 0.5f + fmaxf(1.0f, 0.35f * W), back = 0.8f, front = g_roomDist + 2, top = fmaxf(bottom + H + 1.2f, 3.0f);
+                float hx = W * 0.5f + g_wallGap, back = fminf(0.8f, g_wallGap), front = g_roomDist + 1, top = fmaxf(bottom + H + 1.0f, 2.6f);
                 struct Wall { V3 o, U, V; float fade; } walls[3] = {
                     {{-hx, 0, -back}, {2 * hx, 0, 0}, {0, top, 0}, 0},
                     {{-hx, 0, -back}, {0, 0, front + back}, {0, top, 0}, 1},
@@ -912,6 +919,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             ID3D11ShaderResourceView* none = nullptr;
             g_ctx->PSSetShaderResources(1, 1, &none);
         }
+        g_ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         ID3D11ShaderResourceView* noSrv = nullptr;
         ID3D11RenderTargetView* noRtv = nullptr;
         g_ctx->PSSetShaderResources(0, 1, &noSrv);
@@ -1506,6 +1514,7 @@ API void SVR_SetGlowBlur(float blur) { g_glowBlur = blur; }
 API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
 // Ideas 3: floating dust lit by the picture, 0 off .. 1 (Steady only).
 API void SVR_SetParticles(float amount) { g_particles = amount; }
+API void SVR_SetWallGap(float metres) { g_wallGap = metres; }
 
 API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
     g_room = mode;

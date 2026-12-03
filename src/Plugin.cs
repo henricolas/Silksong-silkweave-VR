@@ -415,6 +415,11 @@ namespace SilksongVR
                 + "profundidad en el espacio. 0 % apagadas. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
             dust.Changed += () => { XrRig.Particles = dust.Value; Rig?.ApplyStage(); };
             XrRig.Particles = dust.Value;
+            var gap = Settings.AddFloat(Room, "WallGap", "Separación de las paredes", 1.5f, 0.3f, 5f, 0.1f,
+                "Con «Sala con paredes»: distancia de los bordes de la pantalla a las paredes de los lados. Más lejos, la sala se "
+                + "siente más amplia.", phase: 9, unit: " m", format: "0.0");
+            gap.Changed += () => { XrRig.WallGap = gap.Value; Rig?.ApplyStage(); };
+            XrRig.WallGap = gap.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
@@ -428,7 +433,7 @@ namespace SilksongVR
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
-            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.Particles");
+            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Particles");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");

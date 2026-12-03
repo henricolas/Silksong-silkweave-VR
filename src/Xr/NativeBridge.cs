@@ -56,7 +56,7 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetRoomFn(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance);
         public static SetRoomFn SetRoom;
         public static SetFloatFn SetRoomSharpness;
-        public static SetFloatFn SetParticles;  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
+        public static SetFloatFn SetParticles, SetWallGap;  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
         public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
@@ -122,6 +122,7 @@ namespace SilksongVR
                 SetRoom = Fn<SetRoomFn>(module, "SVR_SetRoom");
                 SetRoomSharpness = Fn<SetFloatFn>(module, "SVR_SetRoomSharpness");
                 SetParticles = Fn<SetFloatFn>(module, "SVR_SetParticles");
+                SetWallGap = Fn<SetFloatFn>(module, "SVR_SetWallGap");
             }
             catch (EntryPointNotFoundException e)
             {

@@ -66,6 +66,7 @@ namespace SilksongVR
             { "Imagen.Perf", new[] { "Performance", "Frames per second sent to the headset, headset frames missed in the last 5 s and how long the PC takes to draw the eyes. Rates the headset offers at the end." } },
 
             { "Sala.Room", new[] { "Environment", "None: the screen floats in the Surroundings colour. Dark room: a dark glossy floor under the screen that reflects the picture, heavily blurred, and catches the ambient light. Room with walls: also a wall behind the screen and one on each side, dark, lit by the game's colours like a cinema. Steady picture mode only." } },
+            { "Sala.WallGap", new[] { "Wall distance", "With «Room with walls»: distance from the screen edges to the side walls. Further away, the room feels roomier." } },
             { "Sala.Particles", new[] { "Floating particles", "Dust motes floating between you and the screen, lit by the game's colours. They give a depth reference in the space. 0% off. Steady picture mode only." } },
             { "Sala.Reflection", new[] { "Floor reflection", "How much the screen is reflected on the room floor." } },
             { "Sala.Sharpness", new[] { "Reflection sharpness", "Low: a very blurred reflection, like a matte floor. High: almost a mirror." } },
