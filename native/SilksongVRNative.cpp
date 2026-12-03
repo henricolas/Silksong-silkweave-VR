@@ -576,6 +576,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->VSSetShader(g_stageVs, nullptr, 0);
         g_ctx->VSSetConstantBuffers(0, 1, &g_stageCb);
         g_ctx->PSSetShader(g_stagePs, nullptr, 0);
+        g_ctx->PSSetConstantBuffers(0, 1, &g_stageCb);  // the picture options and the stage size are read per pixel
         g_ctx->PSSetSamplers(0, 1, &g_linear);
         g_ctx->PSSetShaderResources(0, 1, &srv);
         g_ctx->Draw(2 * (kCols + 1), 0);
