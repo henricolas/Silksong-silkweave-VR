@@ -13,7 +13,7 @@ namespace SilksongVR
             { "Stage", "Stage" }, { "Profundidad", "Depth" }, { "Head tracking", "Head tracking" }, { "Imagen", "Picture" },
             { "Sala", "Room" }, { "Desarrollo", "Developer" }, { "Menú", "Menu" },
             { "Pantalla", "Screen" }, { "Vista", "View" }, { "3D", "3D" }, { "HUD", "HUD" }, { "Luz", "Light" },
-            { "Rendimiento", "Performance" }, { "Atajos", "Shortcuts" }, { "VR", "VR" }, { "Diagnóstico", "Diagnostics" },
+            { "Rendimiento", "Performance" }, { "Atajos", "Shortcuts" }, { "VR", "VR" }, { "Diagnóstico", "Diagnostics" }, { "Partículas", "Particles" },
         };
 
         // Clave → (nombre, descripción, texto del botón)
@@ -67,6 +67,12 @@ namespace SilksongVR
 
             { "Sala.Room", new[] { "Environment", "None: the screen floats in the Surroundings colour. Dark room: a dark glossy floor under the screen that reflects the picture, heavily blurred, and catches the ambient light. Room with walls: also a wall behind the screen and one on each side, dark, lit by the game's colours like a cinema. Steady picture mode only." } },
             { "Sala.WallGap", new[] { "Wall distance", "With «Room with walls»: distance from the screen edges to the side walls. Further away, the room feels roomier." } },
+            { "Partículas.Count", new[] { "Amount", "How many motes there are at once." } },
+            { "Partículas.Size", new[] { "Size", "Size of the motes: 100% is 1 to 3 cm." } },
+            { "Partículas.Speed", new[] { "Speed", "How fast they float and rise. 0% keeps them still." } },
+            { "Partículas.Spread", new[] { "Reach", "0%: only between you and the screen. 100%: all over the room, at the sides and above, dimmer the further from the screen." } },
+            { "Partículas.Bokeh", new[] { "Close blur", "Motes closer than 60 cm to your eyes look bigger, softer and dimmer, as if out of focus in a camera." } },
+            { "Partículas.Flash", new[] { "Flashes", "When the picture suddenly brightens (hits, explosions, flashes), the motes glow for a moment." } },
             { "Sala.Particles", new[] { "Floating particles", "Dust motes floating between you and the screen, lit by the game's colours. They give a depth reference in the space. 0% off. Steady picture mode only." } },
             { "Sala.Reflection", new[] { "Floor reflection", "How much the screen is reflected on the room floor." } },
             { "Sala.Sharpness", new[] { "Reflection sharpness", "Low: a very blurred reflection, like a matte floor. High: almost a mirror." } },

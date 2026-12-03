@@ -103,7 +103,7 @@ static ID3D11PixelShader* g_partPs;
 static ID3D11Buffer* g_partCb;
 static volatile float g_particles = 0;  // 0 off .. 1
 static volatile float g_wallGap = 1.5f;  // metres from the stage edge to the side walls
-static const int kParts = 60, kPartsPerDraw = 20;
+static const int kParts = 200, kPartsPerDraw = 20;
 static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
@@ -442,7 +442,8 @@ cbuffer Stage : register(b0) {
 };
 cbuffer Parts : register(b1) {
     float4 pvert[120]; // 20 dust motes, 6 corners each, in clip space
-    float4 pinfo[20];  // stage u, v where its light comes from, brightness, mip level
+    float4 pinfo[20];  // stage u, v where its light comes from, brightness, out of focus 0..1
+    float4 pglobal;    // mip level of the light
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -506,9 +507,11 @@ void pvs(uint id : SV_VertexID, out float4 pos : SV_Position, out float3 t : TEX
 }
 float4 pps(float4 pos : SV_Position, float3 t : TEXCOORD0) : SV_Target {
     float4 info = pinfo[(uint)(t.z + 0.5)];
-    float3 col = glowSrc.SampleLevel(linearClamp, info.xy, info.w).rgb;
-    float a = saturate(1 - length(t.xy));
-    float k = a * a * info.z;
+    float3 col = glowSrc.SampleLevel(linearClamp, info.xy, pglobal.x).rgb;
+    float r = length(t.xy);
+    float sharp = saturate(1 - r);
+    float disc = saturate((1 - r) / 0.25) * (0.8 + 0.2 * r);  // out of focus: a flat disc with a soft, slightly bright rim
+    float k = lerp(sharp * sharp, disc, info.w) * info.z;
     return float4(col * k * 2, k);
 }
 
@@ -555,7 +558,7 @@ static bool CreateStagePass() {
         g_dev->CreateVertexShader(pvsBlob->GetBufferPointer(), pvsBlob->GetBufferSize(), nullptr, &g_partVs);
         g_dev->CreatePixelShader(ppsBlob->GetBufferPointer(), ppsBlob->GetBufferSize(), nullptr, &g_partPs);
         D3D11_BUFFER_DESC pb{};
-        pb.ByteWidth = sizeof(float) * 4 * (6 * kPartsPerDraw + kPartsPerDraw);
+        pb.ByteWidth = sizeof(float) * 4 * (6 * kPartsPerDraw + kPartsPerDraw + 1);
         pb.Usage = D3D11_USAGE_DEFAULT;
         pb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         g_dev->CreateBuffer(&pb, nullptr, &g_partCb);
@@ -727,12 +730,45 @@ static void Lens(const XrFovf& fov, V3 v, float* out) {
 
 static void Project(const XrPosef& eye, const XrFovf& fov, V3 local, float* out) { Lens(fov, ToEye(eye, local), out); }
 
-// Dust motes floating between the player and the stage. Positions are fractions of the volume plus a slow drift, so they
-// follow the stage size and distance. They rise slowly and come back from below, fading in and out.
+// Dust motes floating in the room. Positions are fractions of a volume plus a slow drift, so they follow the stage size and
+// distance. They rise slowly and come back from below, fading in and out. Each mote takes the light of the nearest point of
+// the picture, fading with its distance to the stage; the ones very close to the eye are drawn larger and dimmer, as if out
+// of focus (bokeh). A sudden brightening of the picture makes them flare for a moment.
 static float g_partBase[kParts][4];
 static bool g_partInit;
 static double g_partTime;
+static float g_partSize = 1, g_partSpeed = 1, g_partSpread = 0, g_bokeh = 0.6f, g_flashAmount = 0.5f;
+static int g_partCount = 60;
+static float g_pulse, g_lumSlow = -1;
+static ID3D11Texture2D* g_lumStaging[2];
+static unsigned g_lumFrame;
 static float Fract(float x) { return x - floorf(x); }
+
+// Average brightness of the picture: its 1x1 mip level, read back one frame late (two staging textures, never waits).
+static void UpdatePulse(int topMip, float dt) {
+    for (int i = 0; i < 2; i++)
+        if (!g_lumStaging[i]) {
+            D3D11_TEXTURE2D_DESC td{};
+            td.Width = td.Height = 1; td.MipLevels = 1; td.ArraySize = 1;
+            td.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS; td.SampleDesc.Count = 1;
+            td.Usage = D3D11_USAGE_STAGING; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            if (FAILED(g_dev->CreateTexture2D(&td, nullptr, &g_lumStaging[i]))) return;
+        }
+    int w = g_lumFrame & 1;
+    g_lumFrame++;
+    g_ctx->CopySubresourceRegion(g_lumStaging[w], 0, 0, 0, 0, g_glowTex[0], topMip, nullptr);
+    D3D11_MAPPED_SUBRESOURCE m{};
+    float target = 0;
+    if (g_lumFrame > 1 && SUCCEEDED(g_ctx->Map(g_lumStaging[w ^ 1], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m))) {
+        const unsigned char* p = (const unsigned char*)m.pData;
+        float lum = (0.3f * p[0] + 0.6f * p[1] + 0.1f * p[2]) / 255.0f;
+        g_ctx->Unmap(g_lumStaging[w ^ 1], 0);
+        if (g_lumSlow < 0) g_lumSlow = lum;
+        target = fminf(fmaxf((lum - g_lumSlow - 0.02f) / fmaxf(g_lumSlow, 0.08f) * 1.5f, 0.0f), 1.0f);
+        g_lumSlow += (lum - g_lumSlow) * fminf(1.0f, dt / 1.2f);
+    }
+    g_pulse = fmaxf(target, g_pulse - dt * 2.5f);
+}
 
 static void DustBatch(const XrPosef& eye, const XrFovf& fov, int first, float* out) {
     if (!g_partInit) {
@@ -741,29 +777,39 @@ static void DustBatch(const XrPosef& eye, const XrFovf& fov, int first, float* o
             for (int k = 0; k < 4; k++) { s = s * 1664525u + 1013904223u; g_partBase[i][k] = (s >> 8) / 16777216.0f; }
         g_partInit = true;
     }
-    float W = g_stage[3], H = g_stage[4], bottom = g_floor[5], t = (float)g_partTime;
-    float zmin = 0.15f, zmax = fmaxf(0.35f, g_roomDist - 0.5f);
-    int mips = g_glowMips;
+    float W = g_stage[3], H = g_stage[4], bottom = g_floor[5], t = (float)g_partTime * g_partSpeed, sp = g_partSpread;
+    // The volume: in front of the stage, or (spread 1) the whole room around it, from near the floor to above the stage.
+    float x0 = -W * 0.55f - sp * 1.8f, x1 = W * 0.55f + sp * 1.8f;
+    float y0 = (bottom - 0.2f) * (1 - sp) + 0.1f * sp, y1 = bottom + H + 0.2f + sp * 0.6f;
+    float z0 = 0.15f, z1 = fmaxf(0.35f, g_roomDist - 0.4f + sp * 0.8f);
+    float flare = 1 + g_pulse * 3 * g_flashAmount;
     float* info = out + 4 * 6 * kPartsPerDraw;
     for (int j = 0; j < kPartsPerDraw; j++) {
         const float* b = g_partBase[first + j];
         float seed = b[3];
         float fy = Fract(b[1] + t * 0.006f * (0.5f + seed));
-        V3 p{-W * 0.55f + 1.1f * W * Fract(b[0] + 0.012f * sinf(t * 0.13f + seed * 6.0f)),
-             bottom - 0.2f + (H + 0.4f) * fy,
-             zmin + (zmax - zmin) * Fract(b[2] + 0.012f * sinf(t * 0.11f + seed * 9.0f))};
+        V3 p{x0 + (x1 - x0) * Fract(b[0] + 0.012f * sinf(t * 0.13f + seed * 6.0f)),
+             y0 + (y1 - y0) * fy,
+             z0 + (z1 - z0) * Fract(b[2] + 0.012f * sinf(t * 0.11f + seed * 9.0f))};
         V3 v = ToEye(eye, p);
-        float s = 0.006f + 0.008f * seed;
+        float dEye = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+        // Out of focus when closer than 60 cm: up to 4 times larger and dimmer (the same light spread over more area).
+        float blur = fminf(fmaxf((0.6f - dEye) / 0.45f, 0.0f), 1.0f) * g_bokeh;
+        float grow = 1 + 3 * blur;
+        float s = (0.006f + 0.008f * seed) * g_partSize * grow;
         for (int k = 0; k < 6; k++) {
             float cx = (k == 1 || k == 3 || k == 4) ? 1.0f : -1.0f, cy = (k == 2 || k == 4 || k == 5) ? 1.0f : -1.0f;
             float* o = out + 4 * (6 * j + k);
             if (v.z > -0.1f) { o[0] = o[1] = o[2] = o[3] = 0; continue; }  // behind or at the eye
             Lens(fov, V3{v.x + cx * s, v.y + cy * s, v.z}, o);
         }
-        info[4 * j + 0] = fminf(fmaxf(p.x / W + 0.5f, 0.0f), 1.0f);
-        info[4 * j + 1] = fminf(fmaxf(1 - (p.y - bottom) / H, 0.0f), 1.0f);
-        info[4 * j + 2] = g_particles * (0.5f + 0.5f * seed) * sinf(3.14159f * fy);
-        info[4 * j + 3] = fmaxf(0.0f, (float)mips - 6.0f);
+        // Light from the nearest point of the picture, weaker the further the mote is from the stage.
+        float qx = fminf(fmaxf(p.x, -W * 0.5f), W * 0.5f), qy = fminf(fmaxf(p.y, bottom), bottom + H);
+        float dx = p.x - qx, dy = p.y - qy, dStage = sqrtf(dx * dx + dy * dy);
+        info[4 * j + 0] = qx / W + 0.5f;
+        info[4 * j + 1] = 1 - (qy - bottom) / H;
+        info[4 * j + 2] = g_particles * (0.5f + 0.5f * seed) * sinf(3.14159f * fy) * expf(-dStage / 1.2f) * flare / (grow * sqrtf(grow));
+        info[4 * j + 3] = blur;
     }
 }
 
@@ -903,7 +949,9 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->Draw(2 * (kCols + 1), 0);
         if (dust) {
             // Dust over the stage (it floats between the player and the stage), additive, in batches of 20.
-            static float pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw)];
+            static float pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw + 1)];
+            if (e == 0 && g_flashAmount > 0.001f) UpdatePulse(g_glowMips, (float)(f.period / 1e9));
+            pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw)] = fmaxf(0.0f, (float)g_glowMips - 6.0f);
             g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             g_ctx->VSSetShader(g_partVs, nullptr, 0);
             g_ctx->VSSetConstantBuffers(1, 1, &g_partCb);
@@ -911,7 +959,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_partPs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
             g_ctx->OMSetBlendState(g_blendAdd, nullptr, 0xffffffff);
-            for (int first = 0; first < kParts; first += kPartsPerDraw) {
+            for (int first = 0; first < g_partCount && first < kParts; first += kPartsPerDraw) {
                 DustBatch(f.pose[e], f.fov[e], first, pcb);
                 g_ctx->UpdateSubresource(g_partCb, 0, nullptr, pcb, 0, 0);
                 g_ctx->Draw(6 * kPartsPerDraw, 0);
@@ -1515,6 +1563,10 @@ API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
 // Ideas 3: floating dust lit by the picture, 0 off .. 1 (Steady only).
 API void SVR_SetParticles(float amount) { g_particles = amount; }
 API void SVR_SetWallGap(float metres) { g_wallGap = metres; }
+API void SVR_SetParticleLook(float count, float size, float speed, float spread) {
+    g_partCount = (int)fminf(fmaxf(count, 0.0f), (float)kParts); g_partSize = size; g_partSpeed = speed; g_partSpread = spread;
+}
+API void SVR_SetParticleFx(float bokeh, float flash) { g_bokeh = bokeh; g_flashAmount = flash; }
 
 API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
     g_room = mode;
