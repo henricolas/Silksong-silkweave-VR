@@ -139,7 +139,15 @@ namespace SilksongVR
             { "Pantalla grande", new[] { 1.8f, 2.9f, 1.15f, 0.3f } },
             { "Cine", new[] { 5.0f, 8.3f, 1.0f, 0.2f } },
             // Ideas 3: una ventana que llena casi toda la vista, con el plano de juego sobre ella y bordes suaves al máximo.
-            { "Portal", new[] { 1.0f, 2.4f, 1.1f, 0.0f, 1.0f } },
+            { "Portal", new[] { 1.0f, 2.4f, 1.1f, 0.0f } },
+            // Los ajustes de pantalla que eligió el usuario probando en el casco (diciembre de 2026).
+            { "Inmersivo", new[] { 2.5f, 4.5f, 1.2f, 0.0f } },
+        };
+        // Otras opciones de la pestaña Pantalla que pone el perfil (cambiarlas luego no lo devuelve a «Personalizado»).
+        static readonly Dictionary<string, Dictionary<string, float>> presetExtras = new Dictionary<string, Dictionary<string, float>>
+        {
+            { "Portal", new Dictionary<string, float> { { "Stage.SoftEdge", 1.0f } } },
+            { "Inmersivo", new Dictionary<string, float> { { "Stage.Height", -0.05f }, { "Stage.Tilt", 0f }, { "Stage.Curve", 1.0f }, { "Stage.SoftEdge", 0.2f } } },
         };
         static bool applyingPreset;
 
@@ -155,8 +163,8 @@ namespace SilksongVR
                 try
                 {
                     for (int i = 0; i < fields.Length; i++) fields[i].Value = v[i];
-                    // Quinto valor opcional: bordes suaves (no devuelve el perfil a «Personalizado» si se cambia luego).
-                    if (v.Length > 4) Settings.Get<FloatSetting>("Stage.SoftEdge").Value = v[4];
+                    if (presetExtras.TryGetValue(preset.Value, out var extra))
+                        foreach (var kv in extra) Settings.Get<FloatSetting>(kv.Key).Value = kv.Value;
                 }
                 finally { applyingPreset = false; }
                 Log.LogInfo("Perfil de pantalla: " + preset.Value);
@@ -177,10 +185,11 @@ namespace SilksongVR
         {
             const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Room = "Sala", Dev = "Desarrollo", Menu = "Menú";
 
-            Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine", "Portal" },
+            Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine", "Portal", "Inmersivo" },
                 "Ajusta de golpe distancia, ancho, profundidad y salida de la pantalla. Diorama: pequeña y cerca, mucha profundidad. "
                 + "Pantalla grande: como una tele grande. Cine: una pantalla de cine lejana. Portal: llena casi toda la vista, con "
-                + "bordes suaves, como mirar por una ventana (cuesta más rendimiento por ser más grande). Cambiar cualquiera de esos valores a mano "
+                + "bordes suaves, como mirar por una ventana (cuesta más rendimiento por ser más grande). Inmersivo: pantalla grande a 2,5 m, "
+                + "curvada del todo y con bordes algo suaves. Cambiar cualquiera de esos valores a mano "
                 + "vuelve a «Personalizado».", phase: 9);
             Settings.AddFloat(Stage, "Distance", "Distancia de la pantalla", 1.5f, 0.5f, 6f, 0.1f,
                 "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 4, format: "0.0", unit: " m");
