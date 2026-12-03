@@ -11,7 +11,11 @@ namespace SilksongVR
     // Regla del proyecto: cada fase nueva añade sus opciones con Settings.Add* y aparecen solas en el menú.
     internal abstract class Setting
     {
+        // Tab es la sección del .cfg (y la primera parte de la clave «Tab.Key»); MenuTab, la pestaña del menú donde se ve.
+        // Están separadas para poder reordenar el menú sin que nadie pierda los valores guardados.
         public string Tab, Key, Label, Description;
+        string menuTab;
+        public string MenuTab { get => menuTab ?? Tab; set => menuTab = value; }
         // Fase en la que la opción empieza a tener efecto. Mientras no haya llegado, el menú la muestra como pendiente.
         public int Phase;
         public bool Pending => Phase > Settings.CurrentPhase;
@@ -141,8 +145,40 @@ namespace SilksongVR
 
         public static IEnumerable<Setting> InTab(string tab)
         {
-            foreach (var s in All) if (s.Tab == tab) yield return s;
+            foreach (var s in All) if (s.MenuTab == tab) yield return s;
         }
+
+        // Reparto del menú en pestañas: cada llamada crea (o amplía) una pestaña con las opciones dadas, en ese orden.
+        // FinishLayout pone las pestañas en el orden de las llamadas; lo que no se haya colocado queda en su pestaña original.
+        static readonly List<string> layoutTabs = new List<string>();
+        static readonly List<Setting> layoutOrder = new List<Setting>();
+
+        public static void Layout(string menuTab, params string[] keys)
+        {
+            if (!layoutTabs.Contains(menuTab)) layoutTabs.Add(menuTab);
+            foreach (var k in keys)
+            {
+                if (!byKey.TryGetValue(k, out var s)) { Plugin.Log.LogWarning("Menú: no existe la opción " + k); continue; }
+                s.MenuTab = menuTab;
+                layoutOrder.Remove(s);
+                layoutOrder.Add(s);
+            }
+        }
+
+        public static void FinishLayout()
+        {
+            var ordered = new List<Setting>();
+            foreach (var t in layoutTabs)
+                foreach (var s in layoutOrder) if (s.MenuTab == t) ordered.Add(s);
+            foreach (var s in All) if (!ordered.Contains(s)) ordered.Add(s);
+            All.Clear();
+            All.AddRange(ordered);
+            Tabs.Clear();
+            foreach (var s in All) if (!Tabs.Contains(s.MenuTab)) Tabs.Add(s.MenuTab);
+        }
+
+        // Entrada del .cfg que no sale como fila del menú (por ejemplo, la tecla de cada atajo).
+        public static ConfigEntry<T> BindRaw<T>(string section, string key, T def, string description) => config.Bind(section, key, def, description);
 
         public static T Get<T>(string key) where T : Setting => byKey.TryGetValue(key, out var s) ? s as T : null;
 

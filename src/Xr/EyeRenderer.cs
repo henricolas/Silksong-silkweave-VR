@@ -51,6 +51,7 @@ namespace SilksongVR
 
         // Fase 9: modo 2D (sin 3D ni head tracking, atajo F6) y profundidad del fondo lejano (BlurCamera) respecto al resto.
         public static bool Flat;
+        public static bool SameEyes;  // prueba de igualdad: los dos ojos desde el mismo punto
         // Experimental: aleja la cámara del juego (1 = como el juego). Los ojos se colocan Zoom veces más lejos del plano
         // jugable y la ventana al mundo crece igual: se ve más escenario, todo más pequeño, en la misma pantalla. Usa el
         // mismo mecanismo que acercar o alejar la cabeza (near/far corregidos), no cambia la proporción de la imagen.
@@ -106,6 +107,7 @@ namespace SilksongVR
         {
             var gc = GameRefs.Cameras;
             if (gc == null || gc.mainCamera == null) return false;
+            if (SameEyes) eyeLocal1 = eyeLocal0;
             var main = gc.mainCamera;
             var hud = gc.hudCamera;
 

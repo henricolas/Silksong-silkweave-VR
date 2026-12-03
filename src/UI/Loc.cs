@@ -12,6 +12,8 @@ namespace SilksongVR
         {
             { "Stage", "Stage" }, { "Profundidad", "Depth" }, { "Head tracking", "Head tracking" }, { "Imagen", "Picture" },
             { "Sala", "Room" }, { "Desarrollo", "Developer" }, { "Menú", "Menu" },
+            { "Pantalla", "Screen" }, { "Vista", "View" }, { "3D", "3D" }, { "HUD", "HUD" }, { "Luz", "Light" },
+            { "Rendimiento", "Performance" }, { "Atajos", "Shortcuts" }, { "VR", "VR" }, { "Diagnóstico", "Diagnostics" },
         };
 
         // Clave → (nombre, descripción, texto del botón)
@@ -88,13 +90,27 @@ namespace SilksongVR
             { "Menú.Sounds", new[] { "Sounds", "Sounds of this menu when moving, changing values, opening and closing: 0 off, 1 low, 2 medium, 3 high. A low tone warns that a value is already at its limit." } },
             { "Menú.Language", new[] { "Language", "Language of this menu." } },
             { "Menú.Reset", new[] { "Reset values", "Puts every option in every tab back to its default value.", "Reset" } },
+
+            { "Stage.FollowStyle", new[] { "Follow style", "In Follow mode. Smooth: the screen always drifts back in front of you. In steps: it stays still until you turn more than 25° or move more than 35 cm, and then it moves back in front of you." } },
+            { "Imagen.SpeedTest", new[] { "Speed test", "Compares 10 s of game time with the real clock: with headset pacing it should read 100%. Close the menu and play normally meanwhile (without pausing).", "Test" } },
+            { "Desarrollo.Conflicts", new[] { "Conflicting mods", "Other mods that also move the camera (Sterallax6DOF, DebugMod) and can break the stereo. If any shows up, disable it to play in VR." } },
+            { "Desarrollo.EyeEquality", new[] { "Eye equality test", "With VR active, draws one frame with both eyes at the same point and compares the pictures. They should match; if not, something in the game changes between one eye's render and the other's.", "Test" } },
+            { "Atajos.Keyboard", new[] { "Keyboard shortcuts", "Quick keys to change options without opening the menu (Sterallax style). Each press is one step and shows the new value. Keys are changed in the .cfg, Atajos section." } },
+            { "Atajos.Pad", new[] { "Controller shortcuts while paused", "With the game paused or on the main menu: LT switches between Follow and Lock, RT recentres." } },
+            { "Atajos.KeyDistance", new[] { "Screen distance", "Lower / raise «Screen distance»." } },
+            { "Atajos.KeyWidth", new[] { "Screen width", "Lower / raise «Screen width»." } },
+            { "Atajos.KeyScale", new[] { "Head tracking scale", "Lower / raise «Head tracking scale»." } },
+            { "Atajos.KeyDepth", new[] { "3D depth", "Lower / raise «3D depth»." } },
+            { "Atajos.KeyHud", new[] { "HUD depth", "Lower / raise «HUD depth»." } },
+            { "Atajos.KeyMenus", new[] { "Menu depth", "Lower / raise «Menu depth»." } },
+            { "Atajos.KeyOthers", new[] { "Others", "F6 toggles 2D mode, Num5 switches between Follow and Lock, Num0 or Home recentre (on the controller, LB+RB for 1 s). L3+R3 or the menu key open this menu." } },
         };
 
         static readonly Dictionary<string, string> values = new Dictionary<string, string>
         {
             { "Sí", "Yes" }, { "No", "No" }, { "Personalizado", "Custom" }, { "Pantalla grande", "Big screen" }, { "Cine", "Cinema" },
             { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
-            { "Ambos", "Both" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
+            { "Ambos", "Both" }, { "Suave", "Smooth" }, { "Por pasos", "In steps" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
         };
 
         // Textos sueltos del menú y del estado.
@@ -105,6 +121,11 @@ namespace SilksongVR
             { "pie", "↑↓ select   ←→ change   Enter/A accept   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
             { "Apagado", "Off" }, { "Falló (ver descripción)", "Failed (see description)" }, { "Arrancando…", "Starting…" }, { "Estado", "State" },
             { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
+            { "Recentrado", "Recentred" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
+            { "Igualdad de ojos: no se dibujó el juego", "Eye equality: the game was not drawn" }, { "Igualdad de ojos", "Eye equality" },
+            { "de píxeles distintos", "of pixels differ" }, { "Mods en conflicto", "Conflicting mods" },
+            { "Prueba de velocidad: el juego está en pausa", "Speed test: the game is paused" },
+            { "Prueba de velocidad: 10 s… (cierra el menú)", "Speed test: 10 s… (close the menu)" }, { "Velocidad del juego", "Game speed" },
         };
 
         static string Row(Setting s, int i)

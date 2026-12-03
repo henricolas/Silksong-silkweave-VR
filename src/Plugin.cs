@@ -55,6 +55,9 @@ namespace SilksongVR
             Rig.Smoothing = Settings.Get<FloatSetting>("Head tracking.Smoothing");
             Rig.FollowTime = Settings.Get<FloatSetting>("Head tracking.FollowTime");
             Rig.ScreenMode = Settings.Get<ChoiceSetting>("Stage.ScreenMode");
+            Rig.FollowStyle = Settings.Get<ChoiceSetting>("Stage.FollowStyle");
+            Shortcuts.Keyboard = Settings.Get<BoolSetting>("Atajos.Keyboard");
+            Shortcuts.Pad = Settings.Get<BoolSetting>("Atajos.Pad");
             Rig.ClampToRoom = Settings.Get<BoolSetting>("Head tracking.ClampToRoom");
             Rig.HudDepth = Settings.Get<FloatSetting>("Profundidad.Hud");
             Rig.UiDepth = Settings.Get<FloatSetting>("Profundidad.Ui");
@@ -115,10 +118,14 @@ namespace SilksongVR
             catch (Exception) { InputBridge.MenuKey = KeyCode.Insert; }
         }
 
+        void Start() { Checks.WarnConflictsOnce(); }
+
         void Update()
         {
             InputBridge.Tick();
             Settings.Tick();
+            Shortcuts.Tick(menu != null && menu.IsOpen);
+            Checks.Tick();
         }
 
         void OnApplicationQuit() { Settings.SaveNow(); }
@@ -325,6 +332,62 @@ namespace SilksongVR
             lang.Changed += () => Loc.English = lang.Value == "English";
             Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
                 "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
+
+            // Lo que faltaba de la guía (Fases 2, 5, 6 y 8).
+            Settings.AddChoice(Stage, "FollowStyle", "Forma de seguir", "Suave", new[] { "Suave", "Por pasos" },
+                "En modo Follow. Suave: la pantalla va siempre poco a poco hacia delante de ti. Por pasos: se queda quieta hasta que "
+                + "te giras más de 25° o te mueves más de 35 cm, y entonces vuelve delante de ti.", phase: 9);
+            Settings.AddAction(Img, "SpeedTest", "Prueba de velocidad", "Probar", Checks.StartSpeedTest,
+                "Compara 10 s del tiempo del juego con el reloj real: con el ritmo del casco debe dar 100 %. Cierra el menú y "
+                + "juega con normalidad mientras tanto (sin pausar).", phase: 9);
+            Settings.AddInfo(Dev, "Conflicts", "Mods en conflicto", () => { var c = Checks.Conflicts; return c == "" ? Loc.T("Ninguno") : c; },
+                "Otros mods que también mueven la cámara (Sterallax6DOF, DebugMod) y pueden estropear el estéreo. Si sale alguno, "
+                + "desactívalo para jugar en VR.", phase: 9);
+            Settings.AddAction(Dev, "EyeEquality", "Prueba de igualdad de ojos", "Probar", () => Rig?.RequestEqualityTest(),
+                "Con la VR activa, dibuja un frame con los dos ojos en el mismo punto y compara las imágenes. Deben salir iguales; "
+                + "si no, algo del juego cambia entre el render de un ojo y el otro.", phase: 9);
+
+            const string Keys = "Atajos";
+            Settings.AddBool(Keys, "Keyboard", "Atajos de teclado", true,
+                "Teclas rápidas para cambiar opciones sin abrir el menú (al estilo Sterallax). Cada pulsación da un paso y muestra "
+                + "el valor nuevo. Las teclas se cambian en el .cfg, sección Atajos.", phase: 9);
+            Settings.AddBool(Keys, "Pad", "Atajos de mando en pausa", true,
+                "Con el juego en pausa o en el menú principal: LT cambia entre Follow y Lock, RT recentra.", phase: 9);
+            Shortcuts.Add("Distancia", "Stage.Distance", "Keypad6", "Keypad9");
+            Shortcuts.Add("Ancho", "Stage.Width", "Keypad7", "Keypad8");
+            Shortcuts.Add("Cabeza", "Head tracking.Scale", "Keypad1", "Keypad4");
+            Shortcuts.Add("Profundidad", "Stage.Depth", "KeypadMinus", "KeypadPlus");
+            Shortcuts.Add("Hud", "Profundidad.Hud", "LeftBracket", "RightBracket");
+            Shortcuts.Add("Menus", "Profundidad.Menus", "O", "P");
+            foreach (var k in new[] { "Stage.Distance", "Stage.Width", "Head tracking.Scale", "Stage.Depth", "Profundidad.Hud", "Profundidad.Menus" })
+            {
+                var target = Settings.Get<Setting>(k);
+                string kk = k;
+                Settings.AddInfo(Keys, "Key" + k.Substring(k.IndexOf('.') + 1), target.Label, () => Shortcuts.KeysOf(kk),
+                    "Bajar / subir «" + target.Label + "».", phase: 9);
+            }
+            Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
+                "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
+                + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
+
+            // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
+            Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
+            Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Stage.PopOut", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Flat");
+            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset");
+            Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
+                "Head tracking.Scale", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
+            Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
+            Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
+            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight");
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
+            Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
+                "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
+            Settings.Layout("Menú", "Menú.Size", "Menú.Height", "Menú.PauseGame", "Menú.OpenKey", "Menú.Sounds", "Menú.Language", "Menú.Reset");
+            Settings.Layout("VR", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Desarrollo.Conflicts", "Desarrollo.TestPattern", "Desarrollo.FlipY", "Desarrollo.MenuFlip");
+            Settings.Layout("Diagnóstico", "Desarrollo.EyeCapture", "Desarrollo.Burst", "Desarrollo.Dump", "Desarrollo.DebugHud", "Desarrollo.EyeEquality",
+                "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
+            Settings.FinishLayout();
         }
     }
 }

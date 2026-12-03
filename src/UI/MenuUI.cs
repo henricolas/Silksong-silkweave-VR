@@ -22,6 +22,16 @@ namespace SilksongVR
         public IntSetting Sounds;
         MenuSound sound;
 
+        // Aviso breve en pantalla y en el casco (atajos, recentrado, resultados de pruebas), también con el menú cerrado.
+        static string toastText;
+        static float toastUntil;
+        public static void Toast(string text, float seconds = 2.5f)
+        {
+            toastText = text;
+            toastUntil = Time.unscaledTime + seconds;
+        }
+        public bool ToastVisible => toastText != null && Time.unscaledTime < toastUntil;
+
         void Awake() { sound = gameObject.AddComponent<MenuSound>(); }
 
         void Beep(System.Action<MenuSound> play)
@@ -34,7 +44,7 @@ namespace SilksongVR
         int tab, row;
         float scroll;
         float savedTimeScale = -1f;
-        GUIStyle panel, title, tabOn, tabOff, rowLabel, rowValue, rowSel, desc, footer, pending;
+        GUIStyle panel, title, tabOn, tabOff, rowLabel, rowValue, rowSel, desc, footer, pending, toast;
         Texture2D bg, selBg, tabBg;
 
         List<Setting> Rows => Settings.InTab(Settings.Tabs[tab]).ToList();
@@ -122,19 +132,20 @@ namespace SilksongVR
             tabBg = Solid(new Color(1f, 1f, 1f, 0.12f));
             panel = new GUIStyle { normal = { background = bg } };
             title = new GUIStyle { fontSize = 22, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
-            tabOn = new GUIStyle { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white, background = selBg } };
-            tabOff = new GUIStyle { fontSize = 17, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.75f, 0.75f, 0.8f), background = tabBg } };
+            tabOn = new GUIStyle { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white, background = selBg } };
+            tabOff = new GUIStyle { fontSize = 16, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.75f, 0.75f, 0.8f), background = tabBg } };
             rowLabel = new GUIStyle { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 0, 0, 0), normal = { textColor = Color.white } };
             rowValue = new GUIStyle(rowLabel) { alignment = TextAnchor.MiddleRight, padding = new RectOffset(0, 12, 0, 0) };
             rowSel = new GUIStyle { normal = { background = selBg } };
             pending = new GUIStyle(rowLabel) { normal = { textColor = new Color(0.55f, 0.55f, 0.6f) } };
             desc = new GUIStyle { fontSize = 16, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.9f) } };
             footer = new GUIStyle { fontSize = 14, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.6f, 0.6f, 0.65f) } };
+            toast = new GUIStyle { fontSize = 22, alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white, background = bg } };
         }
 
         void OnGUI()
         {
-            if (!IsOpen) return;
+            if (!IsOpen && !ToastVisible) return;
             EnsureStyles();
 
             // Diseño a 1920x1080, escalado al tamaño real de la pantalla y al ajuste "Tamaño del menú".
@@ -160,14 +171,26 @@ namespace SilksongVR
                 var prev = RenderTexture.active;
                 RenderTexture.active = VrTarget;
                 GL.Clear(false, true, new Color(0f, 0f, 0f, 0f));
-                DrawPanel(new Rect(x, y, w, h));
+                DrawAll(new Rect(x, y, w, h), vw, vh);
                 RenderTexture.active = prev;
                 VrTargetFrame = Time.frameCount;
             }
 
-            DrawPanel(new Rect(x, y, w, h));
+            DrawAll(new Rect(x, y, w, h), vw, vh);
             GUI.matrix = old;
             PanelScreenRect = new Rect(x * scale, y * scale, w * scale, h * scale);
+        }
+
+        void DrawAll(Rect r, float vw, float vh)
+        {
+            if (IsOpen) DrawPanel(r);
+            if (ToastVisible)
+            {
+                // Con el menú abierto, debajo de él; si no, en el tercio inferior.
+                float tw = 640f, th = 56f;
+                float ty = IsOpen ? r.yMax + 12f : vh * 0.68f;
+                GUI.Label(new Rect((vw - tw) / 2f, ty, tw, th), toastText, toast);
+            }
         }
 
         void DrawPanel(Rect r)
@@ -175,15 +198,16 @@ namespace SilksongVR
             GUI.Box(r, GUIContent.none, panel);
             GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), "SilksongVR " + Version, title);
 
-            // Pestañas
-            float tabY = r.y + 54, tabW = (r.width - 40) / Settings.Tabs.Count;
-            for (int i = 0; i < Settings.Tabs.Count; i++)
-                GUI.Label(new Rect(r.x + 20 + i * tabW + 2, tabY, tabW - 4, 34), Loc.Tab(Settings.Tabs[i]), i == tab ? tabOn : tabOff);
+            // Pestañas: en dos filas si son muchas.
+            int n = Settings.Tabs.Count, perRow = n > 7 ? (n + 1) / 2 : n, tabRows = (n + perRow - 1) / perRow;
+            float tabY = r.y + 54, tabW = (r.width - 40) / perRow;
+            for (int i = 0; i < n; i++)
+                GUI.Label(new Rect(r.x + 20 + (i % perRow) * tabW + 2, tabY + (i / perRow) * 36f, tabW - 4, 32), Loc.Tab(Settings.Tabs[i]), i == tab ? tabOn : tabOff);
 
             // Filas (con desplazamiento si no caben)
             var rows = Rows;
             const float rowH = 38f;
-            float listY = tabY + 48, listH = 400f;
+            float listY = tabY + tabRows * 36f + 12f, listH = 400f - (tabRows - 1) * 36f;
             int visible = Mathf.FloorToInt(listH / rowH);
             if (row < scroll) scroll = row;
             if (row >= scroll + visible) scroll = row - visible + 1;

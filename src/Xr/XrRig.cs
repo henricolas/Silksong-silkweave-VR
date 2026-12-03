@@ -18,7 +18,7 @@ namespace SilksongVR
     {
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
-        public ChoiceSetting ScreenMode;
+        public ChoiceSetting ScreenMode, FollowStyle;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
@@ -262,14 +262,26 @@ namespace SilksongVR
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
         // así el horizonte queda siempre nivelado). Los movimientos rápidos siguen dando paralaje; los lentos recolocan la pantalla.
+        bool snapping;
         void Follow(NativeBridge.FrameInfo info)
         {
             var a = new Vector3(info.eye0.px, info.eye0.py, info.eye0.pz);
             var b = new Vector3(info.eye1.px, info.eye1.py, info.eye1.pz);
             var forward = new Quaternion(info.eye0.qx, info.eye0.qy, info.eye0.qz, info.eye0.qw) * new Vector3(0f, 0f, -1f);
             var turn = Quaternion.Euler(0f, Mathf.Atan2(-forward.x, -forward.z) * Mathf.Rad2Deg, 0f);
+            var head = (a + b) * 0.5f;
+            // Por pasos: la pantalla se queda quieta hasta que te giras más de 25° o te mueves más de 35 cm, y entonces
+            // vuelve delante de ti (con el mismo tiempo de seguimiento) hasta quedar centrada.
+            if (FollowStyle != null && FollowStyle.Index == 1)
+            {
+                float angle = Quaternion.Angle(viewTurn, turn), moved = (viewPoint - head).magnitude;
+                if (!snapping && (angle > 25f || moved > 0.35f)) snapping = true;
+                if (snapping && angle < 1.5f && moved < 0.02f) snapping = false;
+                if (!snapping) return;
+            }
             float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / Mathf.Max(0.05f, FollowTime != null ? FollowTime.Value : 1.5f));
-            viewPoint = Vector3.Lerp(viewPoint, (a + b) * 0.5f, k);
+            if (FollowStyle != null && FollowStyle.Index == 1) k = Mathf.Max(k, Time.unscaledDeltaTime * 2.5f);
+            viewPoint = Vector3.Lerp(viewPoint, head, k);
             viewTurn = Quaternion.Slerp(viewTurn, turn, k);
             PushStage();
         }
@@ -446,6 +458,51 @@ namespace SilksongVR
             return sb.ToString();
         }
 
+        // Prueba de igualdad de ojos (guía, Fase 5): en el próximo frame los dos ojos se dibujan desde el mismo punto. Si el
+        // juego no cambia nada entre el render de un ojo y el del otro, las dos imágenes deben salir iguales; si salen
+        // distintas, algo avanza por render (partículas, animaciones) y un ojo ve un estado distinto del otro.
+        bool equalityNext;
+        public void RequestEqualityTest()
+        {
+            if (!Active) { MenuUI.Toast(Loc.T("La VR no está activa")); return; }
+            equalityNext = true;
+        }
+
+        void CompareEyes(bool drewGame)
+        {
+            if (!drewGame) { MenuUI.Toast(Loc.T("Igualdad de ojos: no se dibujó el juego")); return; }
+            var a = ReadSmall(eyeRender[0]);
+            var b = ReadSmall(eyeRender[1]);
+            int differ = 0, maxDiff = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                int d = Mathf.Max(Mathf.Abs(a[i].r - b[i].r), Mathf.Max(Mathf.Abs(a[i].g - b[i].g), Mathf.Abs(a[i].b - b[i].b)));
+                if (d > 3) differ++;
+                if (d > maxDiff) maxDiff = d;
+            }
+            float pct = 100f * differ / Mathf.Max(1, a.Length);
+            string msg = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                Loc.T("Igualdad de ojos") + ": {0:F2} % " + Loc.T("de píxeles distintos") + " (máx. {1})", pct, maxDiff);
+            Plugin.Log.LogInfo(msg + (pct < 0.5f ? ": los ojos ven el mismo estado del juego" : ": hay cosas que cambian entre un ojo y otro (revisa las capturas F11)"));
+            MenuUI.Toast(msg, 5f);
+        }
+
+        static Color32[] ReadSmall(RenderTexture src)
+        {
+            int w = src.width / 2, h = src.height / 2;
+            var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(src, tmp);
+            var old = RenderTexture.active;
+            RenderTexture.active = tmp;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+            RenderTexture.active = old;
+            RenderTexture.ReleaseTemporary(tmp);
+            var px = tex.GetPixels32();
+            Destroy(tex);
+            return px;
+        }
+
         // Guarda en SilksongVR_Debug/ lo que recibe cada ojo en el próximo frame de VR (F11 o el menú de Desarrollo).
         public void RequestEyeCapture()
         {
@@ -542,6 +599,7 @@ namespace SilksongVR
                 {
                     wantRecenter = false;
                     TakeView(info);
+                    MenuUI.Toast(Loc.T("Recentrado"), 1.5f);
                 }
 
                 if (info.viewsValid != 0 && !wantRecenter && ScreenMode != null && ScreenMode.Value == "Follow") Follow(info);
@@ -552,7 +610,12 @@ namespace SilksongVR
                 {
                     sw.Reset();
                     sw.Start();
-                    bool drewGame = !TestPattern.Value && RenderGame(info);
+                    bool sameTest = equalityNext;
+                    if (sameTest) { equalityNext = false; EyeRenderer.SameEyes = true; }
+                    bool drewGame;
+                    try { drewGame = !TestPattern.Value && RenderGame(info); }
+                    finally { EyeRenderer.SameEyes = false; }
+                    if (sameTest) CompareEyes(drewGame);
                     if (!drewGame)
                     {
                         if (TestPattern.Value) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
@@ -700,7 +763,7 @@ namespace SilksongVR
         {
             // Fase 9: el HUD de depuración F10 también llega al casco, por el mismo camino (debajo del menú).
             if (Diag != null && Diag.VrTarget != null && Diag.VrTargetFrame >= Time.frameCount - 1) DrawFull(Diag.VrTarget);
-            if (Menu == null || !Menu.IsOpen) return;
+            if (Menu == null || !(Menu.IsOpen || Menu.ToastVisible)) return;
             var src = Menu.VrTarget;
             if (src == null || Menu.VrTargetFrame < Time.frameCount - 1) return;
             Texture tex = src;
