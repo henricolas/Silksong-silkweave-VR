@@ -118,3 +118,25 @@ Equipo de pruebas: RTX 3070 8 GB, monitor 2560x1440 a 240 Hz en ventana a pantal
 
 1. Volcado en una tienda (no se pudo hacer en esta sesión). Se puede dejar para la Fase 7.
 2. Comprobar con la prueba de paralaje que no aparecen bordes ni huecos en los lados del fondo con desplazamientos grandes (±2 o ±3).
+
+## VR: prueba de la Fase 4 *(en vivo, 2026-12-03)*
+
+Patrón de prueba rojo/azul en el casco: **se ve bien** (orientación correcta con «Invertir imagen vertical» = Sí, ojos correctos).
+
+| Dato | Valor |
+|---|---|
+| Runtime | SteamVR/OpenXR 2.19.6 (`steamxr_win64.json`, el runtime activo; no hizo falta el fallback) |
+| Casco | "SteamVR/OpenXR : cv", vendor 10462 (0x28DE, Valve): **Steam Frame**, a **120 Hz** |
+| GPU | RTX 3070; el casco pide la misma GPU que el juego (mismo LUID) |
+| Resolución recomendada | **2480x2480 por ojo** |
+| Textura de ojo de Unity | formato 27 = `R8G8B8A8_TYPELESS` (no hace falta el fallback de formato) |
+| Swapchain | formato 29 = `R8G8B8A8_UNORM_SRGB` |
+| Espacio de color de Unity | **Gamma** (como Ori: los bytes se copian tal cual a la swapchain sRGB) |
+| Modos de fondo | opaque, alpha_blend (el «Transparent» funcionaría con alpha blend) |
+| Capa usada | Panel (quads), modo Auto en SteamVR |
+| Ritmo | 120 pares/s estables, **0 frames saltados** en ~90 s; parar y volver a arrancar funciona |
+
+Para la Fase 5:
+- Con 2480 px por ojo y un stage de 2,2 m a 1,7 m, el ancho de imagen que iguala la densidad del casco será mayor que los 1920 actuales: hay que calcularlo como `UpdateResolution` de OriVR.
+- Con 120 Hz y dos renders del juego por frame (cada uno de tres cámaras), el presupuesto es de 8,3 ms por frame. Será el primer punto que medir.
+- Falta probar el modo Steady (capa de proyección) en SteamVR.
