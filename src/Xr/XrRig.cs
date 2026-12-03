@@ -19,6 +19,7 @@ namespace SilksongVR
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode, FollowStyle;
+        public static float TurnParallax;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
@@ -735,6 +736,15 @@ namespace SilksongVR
             var smooth = SmoothHead(head);
             e0 += smooth - head;
             e1 += smooth - head;
+            // Ideas 3: paralaje al girar. Hacia donde miras (respecto al frente de la pantalla), la cabeza se desplaza un poco más,
+            // hasta 25 cm a 90°: igual para los dos ojos, así solo cambia el punto de vista, no la separación.
+            if (TurnParallax > 0f && info.viewsValid != 0)
+            {
+                var q = Quaternion.Inverse(StageRot) * new Quaternion(info.eye0.qx, info.eye0.qy, info.eye0.qz, info.eye0.qw);
+                var f = q * new Vector3(0f, 0f, -1f);  // OpenXR: mirar al frente es -z
+                var shift = new Vector3(f.x, f.y, 0f) * (0.25f * TurnParallax);
+                smooth += shift; e0 += shift; e1 += shift;
+            }
             try { ok = EyeRenderer.Render(smooth, e0, e1, EffWidth, eyeRender[0], eyeRender[1]); }
             catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
             if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("No hay cámaras del juego (carga o cambio de escena): negro con la UI sin cámara encima"); }

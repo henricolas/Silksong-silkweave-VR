@@ -19,7 +19,7 @@ namespace SilksongVR
         // Clave → (nombre, descripción, texto del botón)
         static readonly Dictionary<string, string[]> rows = new Dictionary<string, string[]>
         {
-            { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Changing any of those values by hand goes back to Custom." } },
+            { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Portal: fills almost all your view, with soft edges, like looking through a window (costs more performance since it is bigger). Changing any of those values by hand goes back to Custom." } },
             { "Stage.Distance", new[] { "Screen distance", "Distance in metres between your head and the game screen." } },
             { "Stage.Width", new[] { "Screen width", "Width of the screen in metres. Bigger and further feels like a cinema; smaller and closer, like a diorama." } },
             { "Stage.Depth", new[] { "3D depth", "Strength of the 3D effect. 1 is natural; higher makes the world smaller and deeper. Above about 1.3 the far background can make your eyes look outwards (it looks flat or double): F11 measures it." } },
@@ -91,6 +91,8 @@ namespace SilksongVR
             { "Menú.Language", new[] { "Language", "Language of this menu." } },
             { "Menú.Reset", new[] { "Reset values", "Puts every option in every tab back to its default value.", "Reset" } },
 
+            { "Profundidad.Comfort", new[] { "Background comfort", "How much the farthest background is separated compared with the comfortable limit, live: 100% is the point where your eyes would have to look outwards. Raise the depth until it nears «at the limit» for the most comfortable 3D." } },
+            { "Head tracking.TurnParallax", new[] { "Turn parallax", "When you turn your head, the scene also shifts a little, as if you moved it to that side: you look «around» what is in front of you. 0% only gives the natural parallax of moving your head." } },
             { "Stage.FollowStyle", new[] { "Follow style", "In Follow mode. Smooth: the screen always drifts back in front of you. In steps: it stays still until you turn more than 25° or move more than 35 cm, and then it moves back in front of you." } },
             { "Imagen.SpeedTest", new[] { "Speed test", "Compares 10 s of game time with the real clock: with headset pacing it should read 100%. Close the menu and play normally meanwhile (without pausing).", "Test" } },
             { "Desarrollo.Conflicts", new[] { "Conflicting mods", "Other mods that also move the camera (Sterallax6DOF, DebugMod) and can break the stereo. If any shows up, disable it to play in VR." } },
@@ -121,7 +123,7 @@ namespace SilksongVR
             { "pie", "↑↓ select   ←→ change   Enter/A accept   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
             { "Apagado", "Off" }, { "Falló (ver descripción)", "Failed (see description)" }, { "Arrancando…", "Starting…" }, { "Estado", "State" },
             { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
-            { "Recentrado", "Recentred" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
+            { "Recentrado", "Recentred" }, { "cómodo", "comfortable" }, { "al límite", "at the limit" }, { "los ojos divergen", "eyes diverge" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
             { "Igualdad de ojos: no se dibujó el juego", "Eye equality: the game was not drawn" }, { "Igualdad de ojos", "Eye equality" },
             { "de píxeles distintos", "of pixels differ" }, { "Mods en conflicto", "Conflicting mods" },
             { "Prueba de velocidad: el juego está en pausa", "Speed test: the game is paused" },

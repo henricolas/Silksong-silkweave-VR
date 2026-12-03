@@ -68,6 +68,30 @@ namespace SilksongVR
         static readonly float[] lastEyeX = new float[2], lastEyeDist = new float[2];
         static float lastHalfW, lastPlaneZ, lastUpm, lastIpd;
         static int lastWidth;
+        static float lastStageWidth;
+        static bool lastFlat;
+
+        // Ideas 3: separación en el stage del fondo más lejano (que dibuja BlurCamera, con su propia profundidad) dividida
+        // entre la distancia real de los ojos. 1 = los ojos tendrían que ir paralelos; más, mirar hacia fuera. -1 sin datos.
+        public static float FarRatio
+        {
+            get
+            {
+                if (lastWidth == 0 || lastIpd < 0.001f) return -1f;
+                if (lastFlat) return 0f;
+                float dM = (PlaneX(1, FarthestContent) - PlaneX(0, FarthestContent)) / (2f * lastHalfW) * lastStageWidth;
+                return dM * BackgroundDepth / lastIpd;
+            }
+        }
+
+        public static string ComfortText()
+        {
+            if (Plugin.Rig == null || !Plugin.Rig.Active) return "-";
+            float r = FarRatio;
+            if (r < 0f) return "-";
+            string state = r < 0.85f ? Loc.T("cómodo") : r <= 1.0f ? Loc.T("al límite") : Loc.T("los ojos divergen");
+            return Mathf.RoundToInt(r * 100f) + " % · " + state;
+        }
 
         // Separación entre ojos en la imagen (píxeles) y profundidad aparente detrás del stage para objetos a varias
         // distancias del plano jugable (unidades del juego; negativo = primer plano). Igual geometría que EyeProjection.
@@ -145,6 +169,8 @@ namespace SilksongVR
             lastUpm = unitsPerMetre;
             lastIpd = (eyeLocal1 - eyeLocal0).magnitude;
             lastWidth = rt0.width;
+            lastStageWidth = stageWidth;
+            lastFlat = (MonoCinematics && gc.IsInCinematic) || Flat;
             // Movimiento de la cabeza en unidades del juego, igual para los dos ojos. Con ClampToRoom no deja que el centro de
             // la vista salga de los límites de la sala que usa la propia cámara del juego (CameraController).
             var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);

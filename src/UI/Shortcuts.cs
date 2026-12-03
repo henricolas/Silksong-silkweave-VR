@@ -54,7 +54,9 @@ namespace SilksongVR
         static void Show(Setting s)
         {
             if (s == null) return;
-            MenuUI.Toast(Loc.Label(s) + ":  " + Loc.Value(s));
+            string extra = s.Key == "Depth" || s.Key == "Intensity" || s.Key == "PopOut" || s.Key == "BackgroundDepth"
+                ? "   (" + EyeRenderer.ComfortText() + ")" : "";
+            MenuUI.Toast(Loc.Label(s) + ":  " + Loc.Value(s) + extra);
         }
 
         static void Step(string key, int dir)

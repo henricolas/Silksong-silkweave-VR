@@ -138,6 +138,8 @@ namespace SilksongVR
             { "Diorama", new[] { 1.0f, 1.4f, 1.4f, 0.4f } },
             { "Pantalla grande", new[] { 1.8f, 2.9f, 1.15f, 0.3f } },
             { "Cine", new[] { 5.0f, 8.3f, 1.0f, 0.2f } },
+            // Ideas 3: una ventana que llena casi toda la vista, con el plano de juego sobre ella y bordes suaves al máximo.
+            { "Portal", new[] { 1.0f, 2.4f, 1.1f, 0.0f, 1.0f } },
         };
         static bool applyingPreset;
 
@@ -150,7 +152,12 @@ namespace SilksongVR
             {
                 if (applyingPreset || !presets.TryGetValue(preset.Value, out var v)) return;
                 applyingPreset = true;
-                try { for (int i = 0; i < fields.Length; i++) fields[i].Value = v[i]; }
+                try
+                {
+                    for (int i = 0; i < fields.Length; i++) fields[i].Value = v[i];
+                    // Quinto valor opcional: bordes suaves (no devuelve el perfil a «Personalizado» si se cambia luego).
+                    if (v.Length > 4) Settings.Get<FloatSetting>("Stage.SoftEdge").Value = v[4];
+                }
                 finally { applyingPreset = false; }
                 Log.LogInfo("Perfil de pantalla: " + preset.Value);
             };
@@ -170,9 +177,10 @@ namespace SilksongVR
         {
             const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Room = "Sala", Dev = "Desarrollo", Menu = "Menú";
 
-            Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine" },
+            Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine", "Portal" },
                 "Ajusta de golpe distancia, ancho, profundidad y salida de la pantalla. Diorama: pequeña y cerca, mucha profundidad. "
-                + "Pantalla grande: como una tele grande. Cine: una pantalla de cine lejana. Cambiar cualquiera de esos valores a mano "
+                + "Pantalla grande: como una tele grande. Cine: una pantalla de cine lejana. Portal: llena casi toda la vista, con "
+                + "bordes suaves, como mirar por una ventana (cuesta más rendimiento por ser más grande). Cambiar cualquiera de esos valores a mano "
                 + "vuelve a «Personalizado».", phase: 9);
             Settings.AddFloat(Stage, "Distance", "Distancia de la pantalla", 1.5f, 0.5f, 6f, 0.1f,
                 "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 4, format: "0.0", unit: " m");
@@ -366,6 +374,15 @@ namespace SilksongVR
                 Settings.AddInfo(Keys, "Key" + k.Substring(k.IndexOf('.') + 1), target.Label, () => Shortcuts.KeysOf(kk),
                     "Bajar / subir «" + target.Label + "».", phase: 9);
             }
+            // Ideas 3, tanda A
+            Settings.AddInfo(Depth, "Comfort", "Comodidad del fondo", () => EyeRenderer.ComfortText(),
+                "Cuánto separa el fondo más lejano respecto al límite cómodo, en directo: 100 % es el punto en que los ojos tendrían que "
+                + "mirar hacia fuera. Sube la profundidad hasta que se acerque a «al límite» para el máximo 3D cómodo.", phase: 9);
+            var turn = Settings.AddFloat(Head, "TurnParallax", "Paralaje al girar", 0f, 0f, 1f, 0.05f,
+                "Al girar la cabeza, la escena se desplaza también un poco, como si la movieras hacia ese lado: miras «alrededor» de lo "
+                + "que tienes delante. 0 % solo da el paralaje natural de mover la cabeza.", phase: 9, format: "0%");
+            turn.Changed += () => XrRig.TurnParallax = turn.Value;
+            XrRig.TurnParallax = turn.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
@@ -373,10 +390,10 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Stage.PopOut", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Stage.PopOut", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
-                "Head tracking.Scale", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
+                "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight");
