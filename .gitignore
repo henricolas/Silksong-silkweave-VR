@@ -1,0 +1,30 @@
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.pdb
+
+# C++ / CMake
+native/build/
+CMakeCache.txt
+CMakeFiles/
+*.ilk
+*.exp
+*.lib
+
+# Salida del build y paquetes
+build/
+dist/
+*.zip
+
+# Herramientas y referencias locales
+reference/
+debug/
+*.log
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
