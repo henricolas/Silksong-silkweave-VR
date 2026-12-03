@@ -81,7 +81,7 @@ SilksongVR/
 | Función | Origen | Notas |
 |---|---|---|
 | OpenXR (SteamVR, Virtual Desktop/VDXR, Quest, Pimax…) | OriVR | Sustituye al overlay OpenVR de Sterallax. |
-| Estéreo real desde un tick | OriVR | La cámara de Silksong es en perspectiva con sprites a distintas Z, así que el paralaje es real. **Verificar en Fase 2.** |
+| Estéreo real desde un tick | OriVR | La cámara de Silksong es en perspectiva con sprites a distintas Z, así que el paralaje es real. **Verificar en Fase 3.** |
 | Stage/diorama, capa de proyección o quad | OriVR | "Steady" para VD, "Panel" para el resto. |
 | Head tracking 6DOF que mueve la cámara | Sterallax | Encima del stage de OriVR. |
 | Follow / Lock de la pantalla, distancia, tamaño | Sterallax + OriVR | OriVR ya tiene distancia/tamaño; añadir FOLLOW. |
@@ -120,7 +120,25 @@ Cada fase termina con algo que se puede probar. No pases a la siguiente sin cump
 
 **Salida:** el log muestra "SilksongVR loaded" y el archivo `.cfg` se genera con valores por defecto.
 
-### Fase 2: Investigación del juego *(3–5 días, crítica)*
+### Fase 2: Menú de opciones del mod *(3–4 días)*
+
+Se crea pronto para poder **ver y cambiar todas las opciones en vivo** mientras se desarrolla el resto, sin recompilar ni editar el `.cfg`. Al principio se dibuja en la pantalla del PC; cuando exista VR (Fase 5) se dibujará también en el casco.
+
+1. **Registro de ajustes** (`Settings.cs`): cada opción se declara una sola vez (sección, nombre, tipo, rango, paso, valor por defecto, descripción) sobre `Config.Bind`. El menú, el `.cfg` y los atajos leen de ese registro, así que **cada fase posterior solo añade sus opciones al registro** y aparecen solas en el menú.
+2. **Aplicación en vivo:** cada ajuste avisa al cambiar (evento `OnChanged`), y los sistemas aplican el valor en el momento. El guardado en `.cfg` va con un pequeño retardo para no escribir en cada pulsación.
+3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". Se dibuja sobre una `RenderTexture` propia, de modo que en la Fase 5 esa misma textura se coloca en el casco sin rehacer el menú. Pestañas desde el principio, aunque algunas estén vacías:
+   - **Stage:** distancia, tamaño, profundidad, pop-out, follow/lock, recentrar.
+   - **Profundidad:** HUD, UI, menús, intensidad general (las 3 profundidades de Sterallax).
+   - **Head tracking:** escala, suavizado, overscan.
+   - **Imagen:** resolución, sharpen, modo (Steady/Panel/Auto), surround, frame catch-up.
+   - **Desarrollo:** volcado F12, HUD de depuración F10, FPS, estado de OpenXR, botones de prueba de cada fase.
+   - **Menú:** tamaño, altura, sonidos, restablecer valores.
+4. **Input básico** (`InputBridge.cs`): abrir/cerrar con **Insert** o **L3+R3**, navegar con flechas/Enter/Esc y con la cruceta/A/B del mando (InControl). Mientras el menú está abierto, el juego se pausa y no recibe entrada (primera versión sencilla; se afina en la Fase 3 cuando se conozca bien `InputHandler`).
+5. **Atajos rápidos** al estilo Sterallax (teclado numérico y combinaciones de mando) generados desde el mismo registro y configurables en el `.cfg`.
+
+**Salida:** en el juego en plano, Insert abre el menú; cambiar un valor se ve en el log al instante y se mantiene al reiniciar el juego.
+
+### Fase 3: Investigación del juego *(3–5 días, crítica)*
 
 Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herramientas.
 
@@ -131,11 +149,12 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 5. **Input:** `InputHandler`, `HeroActions` (InControl), cómo leer L3/R3, LT/RT, y cómo bloquear la entrada del juego mientras el menú del mod está abierto (equivalente a `PadBridge`).
 6. **Tiempo y física:** `Time.timeScale`, `fixedDeltaTime`, sincronización propia del juego (OriVR tuvo que desactivar la de Ori).
 7. **API gráfica:** confirmar D3D11 (OriVRNative usa D3D11; si fuese D3D12, hay que adaptar el nativo).
-8. Escribir `Diagnostics.cs` con un volcado F12 a archivo (cámaras ordenadas por depth, canvas, sorting layers, timescale): será la herramienta de depuración de todo el proyecto.
+8. Escribir `Diagnostics.cs` con un volcado F12 a archivo (cámaras ordenadas por depth, canvas, sorting layers, timescale): será la herramienta de depuración de todo el proyecto. Se lanza también desde la pestaña **Desarrollo** del menú.
+9. Afinar el bloqueo de entrada del menú del mod con los parches correctos sobre InControl / `InputHandler`.
 
 **Salida:** documento `docs/game-notes.md` con nombres de tipos, rutas de GameObjects, capas y rangos de Z. Volcado F12 funcionando.
 
-### Fase 3: Nativo OpenXR a 64 bits *(4–7 días)*
+### Fase 4: Nativo OpenXR a 64 bits *(4–7 días)*
 
 1. Portar `OriVRNative.cpp` → `SilksongVRNative.cpp` con CMake `-A x64` y el loader x64.
 2. Quitar lo específico de 32 bits (comprobación de capas implícitas de 32 bits, fallback de runtime de 32 bits). Mantener: creación de sesión D3D11 sobre el device de Unity, swapchains, `xrWaitFrame` en el hilo principal, `GL.IssuePluginEvent` en el hilo de render, capa de proyección/quad, logs no fatales (si OpenXR falla, el juego sigue en plano).
@@ -144,17 +163,18 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 **Salida:** en SteamVR **y** en Virtual Desktop se ve un panel rojo en el ojo izquierdo y uno azul en el derecho, estable, sin cuelgues al salir.
 
-### Fase 4: Estéreo del juego (diorama) *(5–8 días)*
+### Fase 5: Estéreo del juego (diorama) *(5–8 días)*
 
 1. Portar el núcleo de `XrRig.cs`: dos `RenderTexture`, renderizar la cámara principal dos veces por tick con cada ojo desplazado y **proyección off-axis** hacia el rectángulo del stage, para que el plano de gameplay (z≈0) quede en el stage, el fondo detrás y el primer plano delante.
 2. Evitar el render plano original del juego (OriVR lo hace con parches de post-procesado) sin desactivar la cámara (`Camera.main` debe seguir existiendo).
 3. Efectos que avanzan por frame (partículas, cola de comandos, velocidad de cámara): asegurar que el segundo ojo ve el mismo estado (ver los comentarios de OriVR sobre *plant sway* y velocidad de cámara).
 4. Ajustes: distancia del stage, tamaño, profundidad (separación), pop-out.
 5. Prueba de igualdad de ojos (ambos ojos en la misma posición → imágenes idénticas), como `RenderTests` de OriVR.
+6. **Menú en el casco:** colocar la `RenderTexture` del menú de la Fase 2 delante del stage (en ambos ojos, sin paralaje) para ajustar todo sin quitarse el casco.
 
-**Salida:** se juega Silksong en estéreo con profundidad correcta, sin parpadeo entre ojos, a la frecuencia del casco.
+**Salida:** se juega Silksong en estéreo con profundidad correcta, sin parpadeo entre ojos, a la frecuencia del casco, y el menú del mod se ve y se usa dentro del casco.
 
-### Fase 5: Head tracking 6DOF y modos de pantalla *(3–5 días)*
+### Fase 6: Head tracking 6DOF y modos de pantalla *(3–5 días)*
 
 1. `HeadTracking.cs`: la pose de la cabeza (relativa al punto de recentrado) desplaza la cámara del juego con una escala `world-units/m` configurable (0 = desactivado). Esto da la sensación de "asomarse" al diorama, que es lo que caracteriza a Sterallax.
 2. Recentrado: al arrancar (con splash breve), con un atajo y desde el menú.
@@ -163,9 +183,9 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 **Salida:** al inclinarse se ve más del nivel por los lados, sin mareo; FOLLOW/LOCK y recentrado funcionan con teclado y mando.
 
-### Fase 6: HUD, menús y cinemáticas *(5–8 días)*
+### Fase 7: HUD, menús y cinemáticas *(5–8 días)*
 
-1. `HudLayers.cs`: clasificar lo que se dibuja (mundo / HUD / menú / fundido), usando los datos de la Fase 2.
+1. `HudLayers.cs`: clasificar lo que se dibuja (mundo / HUD / menú / fundido), usando los datos de la Fase 3.
 2. HUD (máscaras, seda, rosario, herramientas): profundidad propia y desplazamiento uniforme por ojo; opción de colocarlo algo por delante del stage.
 3. Menús (inventario, mapa, tienda, misiones, pausa, título, créditos, objetos recogidos): profundidad de menú independiente; los canvas `ScreenSpaceOverlay` deben pasar a la RT de cada ojo.
 4. Cinemáticas: detectarlas y mostrarlas en mono, centradas en el stage, corrigiendo la relación de aspecto.
@@ -173,7 +193,7 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 **Salida:** ningún elemento de UI desaparece ni se ve doble en VR; las cinemáticas se ven bien.
 
-### Fase 7: Ritmo de frames y rendimiento *(2–4 días)*
+### Fase 8: Ritmo de frames y rendimiento *(2–4 días)*
 
 1. Un tick de juego por frame del casco, con *frame catch-up* (hasta N ticks si llega tarde) y detección de frecuencia real (lógica de OriVR para Steam Frame / VD).
 2. Forzar VSync off y quitar el límite de FPS mientras VR está activo; vigilar que el menú del juego no los reactive.
@@ -183,26 +203,14 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 **Salida:** 90 Hz estables en el equipo de pruebas, velocidad del juego correcta (comparar con un cronómetro).
 
-### Fase 8: Menú VR e input *(3–5 días)*
-
-1. Portar `MenuUI.cs` y `MenuSound.cs`; pestañas propuestas:
-   - **Stage:** distancia, tamaño, profundidad, pop-out, follow/lock, recentrar.
-   - **Profundidad:** HUD, UI, menús, intensidad general (las 3 profundidades de Sterallax).
-   - **Head tracking:** escala, suavizado, overscan.
-   - **Imagen:** resolución, sharpen, modo (Steady/Panel/Auto), surround, frame catch-up.
-   - **Menú:** sonidos, tamaño, altura, restablecer valores.
-2. `InputBridge.cs`: abrir con L3+R3 o Insert; bloquear la entrada del juego mientras está abierto (parches Harmony sobre InControl / `InputHandler`).
-3. Atajos rápidos al estilo Sterallax (teclado numérico y combinaciones de mando), configurables en `.cfg`.
-4. Mandos PlayStation: opcional (Steam Input ya los presenta como Xbox).
-
-**Salida:** se configura todo sin quitarse el casco.
-
-### Fase 9: Imagen y extras *(2–3 días)*
+### Fase 9: Imagen y extras *(3–4 días)*
 
 - Sharpening CAS (ya en el nativo de OriVR).
 - Surround: negro / verde (chroma de Virtual Desktop para passthrough) / transparente.
-- Opcional: DLSS/FSR ahora que el juego es de 64 bits (baja prioridad).
 - HUD de depuración F10 dentro del casco.
+- Pulido del menú: sonidos (`MenuSound.cs` de OriVR), revisar textos y descripciones de todas las opciones.
+- Opcional: mandos PlayStation sin Steam Input (lector HID de OriVR).
+- Opcional: DLSS/FSR ahora que el juego es de 64 bits (baja prioridad).
 
 ### Fase 10: Empaquetado, pruebas y publicación *(3–5 días)*
 
@@ -229,8 +237,8 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 | Riesgo | Mitigación |
 |---|---|
-| La cámara de Silksong no da paralaje real en alguna capa (p. ej. fondos ortográficos o renderizados aparte). | Fase 2 lo confirma pronto. Si ocurre, fallback por capas al estilo Sterallax: desplazamiento por *sorting layer* sobre la imagen mono. |
-| El juego usa D3D12 o Vulkan en vez de D3D11. | Comprobar en Fase 2; adaptar el binding gráfico de OpenXR (`XR_KHR_D3D12_enable`). |
+| La cámara de Silksong no da paralaje real en alguna capa (p. ej. fondos ortográficos o renderizados aparte). | Fase 3 lo confirma pronto. Si ocurre, fallback por capas al estilo Sterallax: desplazamiento por *sorting layer* sobre la imagen mono. |
+| El juego usa D3D12 o Vulkan en vez de D3D11. | Comprobar en Fase 3; adaptar el binding gráfico de OpenXR (`XR_KHR_D3D12_enable`). |
 | Doble render cuesta demasiado. | Resolución automática, límite de partículas, overscan opcional. |
 | Actualizaciones del juego rompen los parches. | Parches Harmony mínimos y defensivos, nombres de tipos centralizados, todo con *try/catch* y fallback a plano. |
 | Licencia de Sterallax. | Solo inspiración funcional; nada de código descompilado. |
@@ -238,7 +246,9 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 ## 5. Orden recomendado
 
-**MVP** = Fases 0 → 1 → 2 → 3 → 4 (estéreo jugable en el casco).
-Después, por valor para el jugador: 6 (HUD/menús) → 7 (pacing) → 5 (6DOF) → 8 (menú VR) → 9 → 10.
+**MVP** = Fases 0 → 1 → 2 → 3 → 4 → 5 (menú de opciones desde el principio y estéreo jugable en el casco).
+Después, por valor para el jugador: 7 (HUD/menús) → 8 (pacing) → 6 (6DOF) → 9 → 10.
+
+**Regla para todas las fases a partir de la 2:** cada opción nueva se añade al registro de ajustes, y así aparece en el menú desde el primer día.
 
 Estimación total: **6 a 9 semanas** a tiempo parcial para una versión 1.0.
