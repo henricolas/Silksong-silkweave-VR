@@ -207,9 +207,58 @@ namespace SilksongVR
         {
             NativeBridge.DrainLog();
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
+            if (InputBridge.KeyDown(KeyCode.F9)) RequestBurst();
         }
 
         bool captureNext;
+
+        // Ráfaga: el ojo izquierdo cada 3 frames durante unos 2 s, a media resolución, con el estado de las cámaras en el
+        // log. Sirve para transiciones (abrir/cerrar inventario, mapa) que no se pueden pillar con una sola captura.
+        int burstLeft, burstFrame, burstIndex;
+        string burstStamp;
+
+        public void RequestBurst()
+        {
+            if (!Active) { Plugin.Log.LogInfo("Ráfaga: la VR no está activa"); return; }
+            burstLeft = 24;
+            burstFrame = 0;
+            burstIndex = 0;
+            burstStamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            Plugin.Log.LogInfo("Ráfaga de capturas empezada: burst_" + burstStamp + "_NN.png");
+        }
+
+        void BurstStep()
+        {
+            if (burstFrame++ % 3 != 0) return;
+            burstLeft--;
+            try
+            {
+                string dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.dataPath), "SilksongVR_Debug");
+                System.IO.Directory.CreateDirectory(dir);
+                var half = RenderTexture.GetTemporary(eyeRender[0].width / 2, eyeRender[0].height / 2, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(eyeRender[0], half);
+                string name = string.Format("burst_{0}_{1:00}.png", burstStamp, burstIndex++);
+                SavePng(half, System.IO.Path.Combine(dir, name));
+                RenderTexture.ReleaseTemporary(half);
+                Plugin.Log.LogInfo("Ráfaga " + name + ": " + CameraStateLine());
+            }
+            catch (Exception e) { Plugin.Log.LogError("Ráfaga: " + e); burstLeft = 0; }
+        }
+
+        // Estado de las cámaras del juego en una línea (para la ráfaga).
+        static string CameraStateLine()
+        {
+            var gc = GameCameras.SilentInstance;
+            if (gc == null || gc.mainCamera == null) return "sin cámaras";
+            var sb = new StringBuilder();
+            sb.AppendFormat("frame {0}, timeScale {1:F2}", Time.frameCount, Time.timeScale);
+            foreach (var c in gc.mainCamera.GetComponentsInChildren<Camera>(true))
+                sb.AppendFormat("; {0} {1} {2:F1}-{3:F1}", c.name, c.isActiveAndEnabled ? "on" : "off", c.nearClipPlane, c.farClipPlane);
+            if (gc.hudCamera != null) sb.AppendFormat("; HudCamera {0}", gc.hudCamera.isActiveAndEnabled ? "on" : "off");
+            var plane = GameObject.Find("BlurPlane");
+            sb.AppendFormat("; BlurPlane {0}", plane != null && plane.activeInHierarchy ? "on" : "off");
+            return sb.ToString();
+        }
 
         // Guarda en SilksongVR_Debug/ lo que recibe cada ojo en el próximo frame de VR (F11 o el menú de Desarrollo).
         public void RequestEyeCapture()
@@ -310,6 +359,7 @@ namespace SilksongVR
                     if (!drewGame) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
                     DrawMenu();
                     if (captureNext) { captureNext = false; SaveEyeCapture(); }
+                    if (burstLeft > 0) BurstStep();
                     for (int e = 0; e < 2; e++) CopyOut(e);
                     sw.Stop();
                     renderMsSum += (float)sw.Elapsed.TotalMilliseconds;
@@ -318,6 +368,7 @@ namespace SilksongVR
                 }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 submittedPairs++;
+                MotionProbe.Sample();
                 float dt = Time.unscaledDeltaTime;
                 if (dt > worstFrame) worstFrame = dt;
                 if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;
@@ -342,6 +393,7 @@ namespace SilksongVR
                         + "frames largos {6}, peor {7:F1} ms, escena {8}",
                         (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
+                    Plugin.Log.LogInfo(MotionProbe.Report());
                     worstFrame = 0f;
                     longFrames = 0;
                     pairsAtStat = submittedPairs;

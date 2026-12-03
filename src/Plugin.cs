@@ -50,6 +50,7 @@ namespace SilksongVR
             Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.MenuFlip");
             Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
             Rig.Menu = menu;
+            MotionProbe.InterpolateHero = Settings.Get<BoolSetting>("Desarrollo.InterpolateHero");
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale })
                 s.Changed += Rig.ApplyStage;
 
@@ -147,6 +148,10 @@ namespace SilksongVR
                 "Si este menú se ve boca abajo dentro del casco (y el juego no), cambia esta opción.");
             Settings.AddAction(Dev, "EyeCapture", "Captura de los ojos (F11)", "Capturar", () => Rig?.RequestEyeCapture(),
                 "Con la VR activa, guarda en SilksongVR_Debug/ la imagen de cada ojo (y la captura del menú si está abierto) para revisarla.");
+            Settings.AddAction(Dev, "Burst", "Ráfaga de capturas (F9)", "Capturar", () => Rig?.RequestBurst(),
+                "Con la VR activa, guarda el ojo izquierdo cada 3 frames durante unos 2 segundos (24 imágenes). Púlsalo justo antes de abrir o cerrar el inventario.");
+            Settings.AddBool(Dev, "InterpolateHero", "Interpolar físicas del personaje", false,
+                "Prueba para los tirones de cámara: el personaje se mueve con físicas a 50 Hz; con esto Unity suaviza su posición entre pasos.");
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,
