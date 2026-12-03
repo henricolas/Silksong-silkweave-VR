@@ -145,6 +145,8 @@ namespace SilksongVR
                 "Si en el casco la imagen sale boca abajo (con el patrón: la marca blanca abajo), cambia esta opción.");
             Settings.AddBool(Dev, "FlipMenu", "Invertir menú en el casco", false,
                 "Si este menú se ve boca abajo dentro del casco (y el juego no), cambia esta opción.");
+            Settings.AddAction(Dev, "EyeCapture", "Captura de los ojos (F11)", "Capturar", () => Rig?.RequestEyeCapture(),
+                "Con la VR activa, guarda en SilksongVR_Debug/ la imagen de cada ojo (y la captura del menú si está abierto) para revisarla.");
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,
