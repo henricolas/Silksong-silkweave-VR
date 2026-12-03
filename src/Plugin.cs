@@ -415,9 +415,9 @@ namespace SilksongVR
                 phase: 9, format: "0.00");
             relief.Changed += () => DepthBoost.Relief = relief.Value;
             DepthBoost.Relief = relief.Value;
-            var fg = Settings.AddFloat(Depth, "Foreground", "Profundidad del primer plano", 1f, 1f, 2.5f, 0.1f,
-                "Experimental. La decoración que está delante del plano jugable (ramas, cadenas, niebla cercana) sale más hacia ti: "
-                + "100 % es como el juego, 200 % la acerca el doble. Visto con un solo ojo no cambia el encuadre.", phase: 9, format: "0%");
+            var fg = Settings.AddFloat(Depth, "Foreground", "Profundidad del primer plano", 1f, 0f, 2.5f, 0.1f,
+                "Experimental. La decoración que está delante del plano jugable (ramas, cadenas, niebla cercana): 100 % es como el "
+                + "juego, 200 % la acerca el doble y por debajo de 100 % se aplana hacia el plano jugable (0 %: sobre él). Visto con un solo ojo no cambia el encuadre.", phase: 9, format: "0%");
             fg.Changed += () => DepthBoost.Foreground = fg.Value;
             DepthBoost.Foreground = fg.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),

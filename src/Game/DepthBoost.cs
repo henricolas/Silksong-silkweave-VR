@@ -15,13 +15,13 @@ namespace SilksongVR
         public static float Relief;          // unidades del juego hacia la cámara (0 = apagado)
         public static float Foreground = 1f; // multiplicador de la Z del primer plano (1 = apagado)
 
-        struct Saved { public Transform t; public Vector3 pos, scale; }
+        struct Saved { public Transform t; public Vector3 pos, scale; public Rigidbody2D rb; public Vector2 rbPos; public float rbRot; }
         static readonly List<Saved> saved = new List<Saved>();
         static readonly List<Transform> actors = new List<Transform>(), front = new List<Transform>();
         static readonly HashSet<Transform> set = new HashSet<Transform>();
         static float nextScan;
 
-        public static bool Enabled => Relief > 0.01f || Foreground > 1.01f;
+        public static bool Enabled => Relief > 0.01f || Mathf.Abs(Foreground - 1f) > 0.01f;
 
         // Lista de objetos a mover, renovada dos veces por segundo (solo los visibles en el último frame del monitor).
         static void Scan(Camera main)
@@ -35,7 +35,7 @@ namespace SilksongVR
                 foreach (var hm in UnityEngine.Object.FindObjectsByType<HealthManager>(FindObjectsSortMode.None))
                     if (hm != null && hm.isActiveAndEnabled && Mathf.Abs(hm.transform.position.z) < 2f) actors.Add(hm.transform);
             }
-            if (Foreground > 1.01f)
+            if (Mathf.Abs(Foreground - 1f) > 0.01f)
             {
                 int mask = main.cullingMask;
                 foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
@@ -84,7 +84,12 @@ namespace SilksongVR
             if (t == null) return;
             var p = t.position;
             if (Mathf.Abs(newZ - p.z) < 0.001f) return;
-            saved.Add(new Saved { t = t, pos = p, scale = t.localScale });
+            // Con Rigidbody2D (Hornet, enemigos), lo que se ve es la posición interpolada, no la del cuerpo. Al devolver el
+            // transform, la física copiaría esa posición (que va un poco por detrás) al cuerpo y lo frenaría en cada frame:
+            // Hornet iba a cámara lenta y a tirones. Se guarda también la del cuerpo para devolvérsela tal cual.
+            var rb = t.GetComponent<Rigidbody2D>();
+            saved.Add(new Saved { t = t, pos = p, scale = t.localScale, rb = rb,
+                rbPos = rb != null ? rb.position : Vector2.zero, rbRot = rb != null ? rb.rotation : 0f });
             // Visto desde la cámara, un objeto a distancia D se ve con tamaño 1/D: al acercarlo se encoge y se acerca al
             // centro en la misma proporción, y el ojo central lo sigue viendo igual.
             float k = (newZ - cam.z) / (p.z - cam.z);
@@ -94,12 +99,27 @@ namespace SilksongVR
 
         public static void Restore()
         {
+            if (saved.Count == 0) return;
+            bool bodies = false;
             for (int i = saved.Count - 1; i >= 0; i--)
             {
                 var s = saved[i];
                 if (s.t == null) continue;
                 s.t.localScale = s.scale;
                 s.t.position = s.pos;
+                if (s.rb != null) bodies = true;
+            }
+            if (bodies)
+            {
+                // Primero se pasa a la física el transform ya devuelto (para que no lo haga en el próximo paso), y luego cada
+                // cuerpo recupera su posición real.
+                Physics2D.SyncTransforms();
+                foreach (var s in saved)
+                {
+                    if (s.rb == null) continue;
+                    s.rb.position = s.rbPos;
+                    s.rb.rotation = s.rbRot;
+                }
             }
             saved.Clear();
         }
