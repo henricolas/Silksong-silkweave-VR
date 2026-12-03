@@ -126,7 +126,7 @@ Se crea pronto para poder **ver y cambiar todas las opciones en vivo** mientras 
 
 1. **Registro de ajustes** (`Settings.cs`): cada opción se declara una sola vez (sección, nombre, tipo, rango, paso, valor por defecto, descripción) sobre `Config.Bind`. El menú, el `.cfg` y los atajos leen de ese registro, así que **cada fase posterior solo añade sus opciones al registro** y aparecen solas en el menú.
 2. **Aplicación en vivo:** cada ajuste avisa al cambiar (evento `OnChanged`), y los sistemas aplican el valor en el momento. El guardado en `.cfg` va con un pequeño retardo para no escribir en cada pulsación.
-3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". Se dibuja sobre una `RenderTexture` propia, de modo que en la Fase 5 esa misma textura se coloca en el casco sin rehacer el menú. Pestañas desde el principio, aunque algunas estén vacías:
+3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". La lógica (selección, navegación, valores) está separada del dibujo: de momento se dibuja con IMGUI en la pantalla del PC, y en la Fase 5 el mismo menú se dibujará sobre una `RenderTexture` para el casco. Pestañas desde el principio, aunque algunas estén vacías:
    - **Stage:** distancia, tamaño, profundidad, pop-out, follow/lock, recentrar.
    - **Profundidad:** HUD, UI, menús, intensidad general (las 3 profundidades de Sterallax).
    - **Head tracking:** escala, suavizado, overscan.

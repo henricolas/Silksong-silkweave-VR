@@ -1,0 +1,139 @@
+using System;
+using BepInEx;
+using HarmonyLib;
+using UnityEngine;
+
+namespace SilksongVR
+{
+    [BepInPlugin(Guid, "SilksongVR", Version)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "silksongvr.mod";
+        public const string Version = "0.1.0";
+
+        internal static BepInEx.Logging.ManualLogSource Log;
+
+        MenuUI menu;
+        Diagnostics diagnostics;
+
+        void Awake()
+        {
+            Log = Logger;
+            Settings.Init(Config);
+            RegisterSettings();
+
+            diagnostics = gameObject.AddComponent<Diagnostics>();
+            diagnostics.ShowHud = Settings.Get<BoolSetting>("Desarrollo.DebugHud");
+            diagnostics.ParallaxTest = Settings.Get<FloatSetting>("Desarrollo.ParallaxTest");
+            diagnostics.ParallaxWobble = Settings.Get<BoolSetting>("Desarrollo.ParallaxWobble");
+
+            menu = gameObject.AddComponent<MenuUI>();
+            menu.Version = Version;
+            menu.Size = Settings.Get<FloatSetting>("Menú.Size");
+            menu.Height = Settings.Get<FloatSetting>("Menú.Height");
+            menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
+
+            var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
+            ApplyMenuKey(key);
+            key.Changed += () => ApplyMenuKey(key);
+
+            // Sin parches todavía; la instancia queda lista para las fases siguientes.
+            new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
+
+            // Que el componente sobreviva a los cambios de escena.
+            gameObject.hideFlags = HideFlags.HideAndDontSave;
+            DontDestroyOnLoad(gameObject);
+
+            Settings.SaveNow(force: true);
+            Log.LogInfo("SilksongVR " + Version + " cargado. Unity " + Application.unityVersion + ", " + IntPtr.Size * 8 + " bits. "
+                + "Insert o L3+R3 abre el menú, F10 HUD de depuración, F12 volcado.");
+        }
+
+        static void ApplyMenuKey(ChoiceSetting key)
+        {
+            try { InputBridge.MenuKey = (KeyCode)Enum.Parse(typeof(KeyCode), key.Value, true); }
+            catch (Exception) { InputBridge.MenuKey = KeyCode.Insert; }
+        }
+
+        void Update()
+        {
+            InputBridge.Tick();
+            Settings.Tick();
+        }
+
+        void OnApplicationQuit() { Settings.SaveNow(); }
+
+        // Todas las opciones del mod. Las de fases posteriores ya se guardan en el .cfg y se ven en el menú,
+        // marcadas como pendientes hasta que su fase las implemente.
+        static void RegisterSettings()
+        {
+            const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Dev = "Desarrollo", Menu = "Menú";
+
+            Settings.AddFloat(Stage, "Distance", "Distancia de la pantalla", 1.5f, 0.5f, 6f, 0.1f,
+                "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 5, format: "0.0", unit: " m");
+            Settings.AddFloat(Stage, "Width", "Ancho de la pantalla", 2.2f, 0.5f, 10f, 0.1f,
+                "Ancho del escenario en metros. Más grande y más lejos se parece a un cine; más pequeño y cerca, a un diorama.", phase: 5, format: "0.0", unit: " m");
+            Settings.AddFloat(Stage, "Depth", "Profundidad 3D", 1.5f, 0f, 4f, 0.05f,
+                "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo.", phase: 5);
+            Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0f, 0f, 1f, 0.05f,
+                "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
+            Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
+                "Lock: la pantalla queda fija en la sala. Follow: la pantalla te sigue con la cabeza, con suavizado.", phase: 6);
+            Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Log.LogInfo("Recentrar: disponible desde la Fase 5"),
+                "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking.", phase: 5);
+
+            Settings.AddFloat(Depth, "Intensity", "Intensidad general", 1f, 0f, 2f, 0.05f,
+                "Multiplica todas las profundidades a la vez (mundo, HUD, UI y menús).", phase: 5);
+            Settings.AddFloat(Depth, "Hud", "Profundidad del HUD", 0.3f, -1f, 1f, 0.05f,
+                "Dónde flota el HUD (máscaras, seda, rosarios): 0 sobre la pantalla, positivo hacia ti.", phase: 7);
+            Settings.AddFloat(Depth, "Ui", "Profundidad de la UI", 0.2f, -1f, 1f, 0.05f,
+                "Profundidad de textos y avisos en pantalla (diálogos, objetos recogidos).", phase: 7);
+            Settings.AddFloat(Depth, "Menus", "Profundidad de los menús", 0.4f, -1f, 1f, 0.05f,
+                "Profundidad de inventario, mapa, tienda, pausa y menú de título.", phase: 7);
+            Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
+                "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
+
+            Settings.AddFloat(Head, "Scale", "Escala del head tracking", 6f, 0f, 30f, 0.5f,
+                "Cuántas unidades del juego se mueve la cámara por cada metro que mueves la cabeza. 0 lo desactiva.", phase: 6, format: "0.0");
+            Settings.AddFloat(Head, "Smoothing", "Suavizado", 0.2f, 0f, 0.9f, 0.05f,
+                "Suaviza los movimientos de la cabeza que llegan a la cámara. 0 es inmediato.", phase: 6);
+            Settings.AddBool(Head, "Overscan", "Marco ampliado (150 %)", true,
+                "Renderiza un marco más grande para que al asomarte no aparezcan bordes negros. Cuesta rendimiento.", phase: 8);
+            Settings.AddBool(Head, "ClampToRoom", "Limitar a la sala", true,
+                "Impide que el head tracking muestre lo que hay fuera de los bordes de la sala del juego.", phase: 6);
+
+            Settings.AddFloat(Img, "Resolution", "Resolución", 1f, 0.5f, 2f, 0.05f,
+                "1 iguala la densidad de píxeles del casco en la pantalla. Más alto cuesta rendimiento.", phase: 8, format: "0%");
+            Settings.AddFloat(Img, "Sharpen", "Nitidez", 0.3f, 0f, 1f, 0.05f,
+                "Filtro de nitidez (tipo CAS). Demasiado alto se ve duro.", phase: 9);
+            Settings.AddChoice(Img, "Picture", "Modo de imagen", "Auto", new[] { "Auto", "Steady", "Panel" },
+                "Auto: Steady en Virtual Desktop y Panel en el resto. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido.", phase: 5);
+            Settings.AddChoice(Img, "Surround", "Alrededor", "Black", new[] { "Black", "Green", "Transparent" },
+                "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 9);
+            Settings.AddBool(Img, "CatchUp", "Recuperar frames", true,
+                "Si el PC pierde un frame del casco, el juego recupera el tiempo en el siguiente y nunca va a cámara lenta.", phase: 8);
+
+            Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
+                "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
+            Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,
+                "Muestra FPS, escena, datos de la cámara principal y timeScale en una esquina.");
+            Settings.AddFloat(Dev, "ParallaxTest", "Prueba de paralaje", 0f, -3f, 3f, 0.1f,
+                "Desplaza la cámara principal en X solo al dibujar. Si el fondo y el primer plano se mueven distinto, el estéreo real funcionará. Déjalo en 0 para jugar.", format: "+0.0;-0.0;0");
+            Settings.AddBool(Dev, "ParallaxWobble", "Alternar lado de la prueba", true,
+                "Con la prueba de paralaje activa, cambia de lado cada medio segundo (como un ojo y otro) para ver mejor la profundidad.");
+            Settings.AddBool(Dev, "VerboseLog", "Log detallado", false,
+                "Escribe más información en BepInEx/LogOutput.log. Útil para informar de errores.");
+
+            Settings.AddFloat(Menu, "Size", "Tamaño del menú", 1f, 0.5f, 2f, 0.05f, "Hace el menú más grande o más pequeño.");
+            Settings.AddFloat(Menu, "Height", "Altura del menú", 0f, -0.5f, 0.5f, 0.05f, "Sube o baja el menú.");
+            Settings.AddBool(Menu, "PauseGame", "Pausar con el menú abierto", true,
+                "Detiene el juego mientras el menú del mod está abierto.");
+            Settings.AddChoice(Menu, "OpenKey", "Tecla del menú", "Insert", new[] { "Insert", "F1", "F2", "F8", "Home", "End" },
+                "Tecla que abre y cierra este menú. En el mando, mantén L3+R3.");
+            Settings.AddInt(Menu, "Sounds", "Sonidos", 2, 0, 3, 1,
+                "Sonido al moverse por el menú: 0 apagado, 1 bajo, 2 medio, 3 alto.", phase: 9);
+            Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
+                "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
+        }
+    }
+}

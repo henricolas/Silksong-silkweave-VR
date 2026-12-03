@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SilksongVR</AssemblyName>
+    <RootNamespace>SilksongVR</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>build\</OutputPath>
+    <DebugType>none</DebugType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Carpeta del juego. Cámbiala con: dotnet build -p:SilksongDir="..." -->
+    <SilksongDir Condition="'$(SilksongDir)' == ''">E:\SteamLibrary\steamapps\common\Hollow Knight Silksong</SilksongDir>
+    <Managed>$(SilksongDir)\Hollow Knight Silksong_Data\Managed</Managed>
+    <!-- Copia el DLL a BepInEx\plugins\SilksongVR después de compilar. Desactívalo con -p:Deploy=false -->
+    <Deploy Condition="'$(Deploy)' == ''">true</Deploy>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(SilksongDir)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(SilksongDir)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(Managed)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(Managed)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TeamCherry.TK2D"><HintPath>$(Managed)\TeamCherry.TK2D.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Deploy)' == 'true' And Exists('$(SilksongDir)\BepInEx')">
+    <MakeDir Directories="$(SilksongDir)\BepInEx\plugins\SilksongVR" />
+    <!-- Con el juego abierto el DLL está bloqueado: se avisa en vez de fallar la compilación. -->
+    <Copy SourceFiles="$(OutputPath)SilksongVR.dll" DestinationFolder="$(SilksongDir)\BepInEx\plugins\SilksongVR" Retries="0" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="CopiedFiles" ItemName="DeployedFiles" />
+    </Copy>
+    <Message Importance="high" Condition="'@(DeployedFiles)' != ''" Text="SilksongVR copiado a $(SilksongDir)\BepInEx\plugins\SilksongVR" />
+    <Warning Condition="'@(DeployedFiles)' == ''" Text="No se pudo copiar SilksongVR.dll: cierra el juego y vuelve a compilar." />
+  </Target>
+</Project>

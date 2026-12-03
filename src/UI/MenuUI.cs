@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace SilksongVR
+{
+    // Menú de opciones del mod. Se construye solo a partir del registro de ajustes (Settings): pestañas, filas,
+    // valor y descripción. La lógica (selección, navegación) está separada del dibujo para que la Fase 5 pueda
+    // llevar el mismo menú al casco. De momento se dibuja con IMGUI en la pantalla del PC.
+    internal class MenuUI : MonoBehaviour
+    {
+        public bool IsOpen { get; private set; }
+        public string Version = "";
+        public FloatSetting Size, Height;
+        public BoolSetting PauseGame;
+
+        int tab, row;
+        float scroll;
+        float savedTimeScale = -1f;
+        GUIStyle panel, title, tabOn, tabOff, rowLabel, rowValue, rowSel, desc, footer, pending;
+        Texture2D bg, selBg, tabBg;
+
+        List<Setting> Rows => Settings.InTab(Settings.Tabs[tab]).ToList();
+
+        public void Toggle() { if (IsOpen) Close(); else Open(); }
+
+        public void Open()
+        {
+            if (IsOpen || Settings.Tabs.Count == 0) return;
+            IsOpen = true;
+            InputBridge.BlockGame();
+            if (PauseGame != null && PauseGame.Value && Time.timeScale > 0f)
+            {
+                savedTimeScale = Time.timeScale;
+                Time.timeScale = 0f;
+            }
+            Plugin.Log.LogInfo("Menú del mod abierto");
+        }
+
+        public void Close()
+        {
+            if (!IsOpen) return;
+            IsOpen = false;
+            // Solo se restaura si nadie más ha cambiado el timeScale mientras tanto (por ejemplo la pausa del juego).
+            if (savedTimeScale >= 0f && Time.timeScale == 0f) Time.timeScale = savedTimeScale;
+            savedTimeScale = -1f;
+            InputBridge.ReleaseGame();
+            Settings.SaveNow();
+            Plugin.Log.LogInfo("Menú del mod cerrado");
+        }
+
+        void Update()
+        {
+            if (InputBridge.MenuTogglePressed()) { Toggle(); return; }
+            if (!IsOpen) return;
+
+            var rows = Rows;
+            var nav = InputBridge.ReadNav(out bool fast);
+            if (rows.Count == 0 && nav >= InputBridge.Nav.Up && nav <= InputBridge.Nav.Right) return;
+            if (rows.Count == 0 && nav == InputBridge.Nav.Accept) return;
+            switch (nav)
+            {
+                case InputBridge.Nav.Up: row = (row - 1 + rows.Count) % rows.Count; break;
+                case InputBridge.Nav.Down: row = (row + 1) % rows.Count; break;
+                case InputBridge.Nav.Left: rows[row].Step(-1, fast); break;
+                case InputBridge.Nav.Right: rows[row].Step(1, fast); break;
+                case InputBridge.Nav.Accept: rows[row].Activate(); break;
+                case InputBridge.Nav.TabPrev: SwitchTab(-1); break;
+                case InputBridge.Nav.TabNext: SwitchTab(1); break;
+                case InputBridge.Nav.Back: Close(); break;
+            }
+        }
+
+        void SwitchTab(int dir)
+        {
+            tab = (tab + dir + Settings.Tabs.Count) % Settings.Tabs.Count;
+            row = 0;
+            scroll = 0f;
+        }
+
+        static Texture2D Solid(Color c)
+        {
+            var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, c);
+            t.Apply();
+            return t;
+        }
+
+        void EnsureStyles()
+        {
+            if (panel != null) return;
+            bg = Solid(new Color(0.05f, 0.05f, 0.08f, 0.92f));
+            selBg = Solid(new Color(0.75f, 0.2f, 0.25f, 0.55f));
+            tabBg = Solid(new Color(1f, 1f, 1f, 0.12f));
+            panel = new GUIStyle { normal = { background = bg } };
+            title = new GUIStyle { fontSize = 22, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+            tabOn = new GUIStyle { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white, background = selBg } };
+            tabOff = new GUIStyle { fontSize = 17, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.75f, 0.75f, 0.8f), background = tabBg } };
+            rowLabel = new GUIStyle { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 0, 0, 0), normal = { textColor = Color.white } };
+            rowValue = new GUIStyle(rowLabel) { alignment = TextAnchor.MiddleRight, padding = new RectOffset(0, 12, 0, 0) };
+            rowSel = new GUIStyle { normal = { background = selBg } };
+            pending = new GUIStyle(rowLabel) { normal = { textColor = new Color(0.55f, 0.55f, 0.6f) } };
+            desc = new GUIStyle { fontSize = 16, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.9f) } };
+            footer = new GUIStyle { fontSize = 14, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.6f, 0.6f, 0.65f) } };
+        }
+
+        void OnGUI()
+        {
+            if (!IsOpen) return;
+            EnsureStyles();
+
+            // Diseño a 1920x1080, escalado al tamaño real de la pantalla y al ajuste "Tamaño del menú".
+            float scale = Screen.height / 1080f * (Size != null ? Size.Value : 1f);
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float w = 820f, h = 680f;
+            float vw = Screen.width / scale, vh = Screen.height / scale;
+            float x = (vw - w) / 2f;
+            float y = (vh - h) / 2f + (Height != null ? -Height.Value * vh * 0.5f : 0f);
+            DrawPanel(new Rect(x, y, w, h));
+            GUI.matrix = old;
+        }
+
+        void DrawPanel(Rect r)
+        {
+            GUI.Box(r, GUIContent.none, panel);
+            GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), "SilksongVR " + Version, title);
+
+            // Pestañas
+            float tabY = r.y + 54, tabW = (r.width - 40) / Settings.Tabs.Count;
+            for (int i = 0; i < Settings.Tabs.Count; i++)
+                GUI.Label(new Rect(r.x + 20 + i * tabW + 2, tabY, tabW - 4, 34), Settings.Tabs[i], i == tab ? tabOn : tabOff);
+
+            // Filas (con desplazamiento si no caben)
+            var rows = Rows;
+            const float rowH = 38f;
+            float listY = tabY + 48, listH = 400f;
+            int visible = Mathf.FloorToInt(listH / rowH);
+            if (row < scroll) scroll = row;
+            if (row >= scroll + visible) scroll = row - visible + 1;
+            GUI.BeginGroup(new Rect(r.x + 20, listY, r.width - 40, listH));
+            for (int i = (int)scroll; i < rows.Count && i < scroll + visible; i++)
+            {
+                var s = rows[i];
+                var rr = new Rect(0, (i - scroll) * rowH, r.width - 40, rowH - 2);
+                if (i == row) GUI.Box(rr, GUIContent.none, rowSel);
+                var labelStyle = s.Pending ? pending : rowLabel;
+                GUI.Label(rr, s.Label + (s.Pending ? "  (Fase " + s.Phase + ")" : ""), labelStyle);
+                string value = s is ActionSetting ? "[ " + s.Display + " ]" : "‹  " + s.Display + "  ›";
+                GUI.Label(rr, value, s.Pending ? new GUIStyle(pending) { alignment = TextAnchor.MiddleRight, padding = new RectOffset(0, 12, 0, 0) } : rowValue);
+            }
+            GUI.EndGroup();
+            if (rows.Count > visible)
+                GUI.Label(new Rect(r.x + 20, listY + listH - 4, r.width - 40, 20), (row + 1) + " / " + rows.Count, footer);
+
+            // Descripción de la fila seleccionada
+            if (row < rows.Count)
+            {
+                var s = rows[row];
+                string text = s.Description + (s.Pending ? "\nTodavía no tiene efecto: se aplicará en la Fase " + s.Phase + "." : "");
+                GUI.Label(new Rect(r.x + 24, listY + listH + 14, r.width - 48, 110), text, desc);
+            }
+
+            GUI.Label(new Rect(r.x, r.yMax - 34, r.width, 26),
+                "↑↓ elegir   ←→ cambiar   Enter/A aceptar   RePág/AvPág o LB/RB pestañas   Esc/B cerrar   " + InputBridge.MenuKey + " o L3+R3 abrir/cerrar",
+                footer);
+        }
+    }
+}
