@@ -27,6 +27,7 @@ namespace SilksongVR
         public ChoiceSetting Picture, Surround;
         public BoolSetting FlipY, TestPattern, FlipMenu, LimitDivergence;
         public MenuUI Menu;
+        public Diagnostics Diag;
 
         public int EyeWidth { get; private set; } = 1920;
         public int EyeHeight { get; private set; } = 1080;
@@ -596,6 +597,8 @@ namespace SilksongVR
         // transparente). Aquí se pega esa textura entera en cada ojo, sin paralaje, sobre el stage.
         void DrawMenu()
         {
+            // Fase 9: el HUD de depuración F10 también llega al casco, por el mismo camino (debajo del menú).
+            if (Diag != null && Diag.VrTarget != null && Diag.VrTargetFrame >= Time.frameCount - 1) DrawFull(Diag.VrTarget);
             if (Menu == null || !Menu.IsOpen) return;
             var src = Menu.VrTarget;
             if (src == null || Menu.VrTargetFrame < Time.frameCount - 1) return;
@@ -611,6 +614,11 @@ namespace SilksongVR
                 Graphics.Blit(src, menuFlipped, new Vector2(1f, -1f), new Vector2(0f, 1f));
                 tex = menuFlipped;
             }
+            DrawFull(tex);
+        }
+
+        void DrawFull(Texture tex)
+        {
             for (int e = 0; e < 2; e++)
             {
                 var target = eyeRender[e];

@@ -21,6 +21,9 @@ namespace SilksongVR
         public BoolSetting ShowHud;
         public FloatSetting ParallaxTest;
         public BoolSetting ParallaxWobble;
+        // Con VR activa, el HUD F10 se dibuja también aquí (tamaño de pantalla, fondo transparente) para llevarlo al casco.
+        public RenderTexture VrTarget { get; private set; }
+        public int VrTargetFrame { get; private set; } = -1;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         float fps, fpsTimer;
@@ -107,10 +110,35 @@ namespace SilksongVR
                     cam.fieldOfView, cam.transform.position.x, cam.transform.position.y, cam.transform.position.z);
             float off = CurrentParallaxOffset();
             if (off != 0f) sb.AppendFormat(Inv, "Prueba de paralaje: {0:+0.00;-0.00} unidades\n", off);
+            var rig = Plugin.Rig;
+            bool vr = rig != null && rig.Active;
+            if (vr) sb.AppendFormat("VR: {0}\nRendimiento: {1}\n", rig.Status, rig.PerfText);
             sb.Append("F10 ocultar   F12 volcado");
             var content = new GUIContent(sb.ToString());
             var size = hudStyle.CalcSize(content);
-            GUI.Label(new Rect(10, 10, size.x, size.y), content, hudStyle);
+            var rect = new Rect(10, 10, size.x, size.y);
+            if (vr && Event.current.type == EventType.Repaint)
+            {
+                if (VrTarget == null || VrTarget.width != Screen.width || VrTarget.height != Screen.height)
+                {
+                    if (VrTarget != null) { VrTarget.Release(); Destroy(VrTarget); }
+                    VrTarget = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32)
+                        { name = "SilksongVR debug HUD", hideFlags = HideFlags.HideAndDontSave };
+                    VrTarget.Create();
+                }
+                var prev = RenderTexture.active;
+                RenderTexture.active = VrTarget;
+                GL.Clear(false, true, new Color(0f, 0f, 0f, 0f));
+                // En el casco, un poco más hacia dentro: las esquinas del stage quedan fuera de la vista al mirar al centro.
+                float s = Screen.height / 1080f * 1.3f;
+                var old = GUI.matrix;
+                GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width * 0.06f, Screen.height * 0.08f, 0f), Quaternion.identity, new Vector3(s, s, 1f));
+                GUI.Label(new Rect(0, 0, size.x, size.y), content, hudStyle);
+                GUI.matrix = old;
+                RenderTexture.active = prev;
+                VrTargetFrame = Time.frameCount;
+            }
+            GUI.Label(rect, content, hudStyle);
         }
 
         static Texture2D SolidTex(Color c)

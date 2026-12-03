@@ -19,6 +19,17 @@ namespace SilksongVR
         public string Version = "";
         public FloatSetting Size, Height;
         public BoolSetting PauseGame;
+        public IntSetting Sounds;
+        MenuSound sound;
+
+        void Awake() { sound = gameObject.AddComponent<MenuSound>(); }
+
+        void Beep(System.Action<MenuSound> play)
+        {
+            if (sound == null) return;
+            sound.Level = Sounds != null ? Sounds.Value : 2;
+            play(sound);
+        }
 
         int tab, row;
         float scroll;
@@ -40,6 +51,7 @@ namespace SilksongVR
                 savedTimeScale = Time.timeScale;
                 Time.timeScale = 0f;
             }
+            Beep(m => m.Open());
             Plugin.Log.LogInfo("Menú del mod abierto");
         }
 
@@ -52,6 +64,7 @@ namespace SilksongVR
             savedTimeScale = -1f;
             InputBridge.ReleaseGame();
             Settings.SaveNow();
+            Beep(m => m.Close());
             Plugin.Log.LogInfo("Menú del mod cerrado");
         }
 
@@ -66,15 +79,24 @@ namespace SilksongVR
             if (rows.Count == 0 && nav == InputBridge.Nav.Accept) return;
             switch (nav)
             {
-                case InputBridge.Nav.Up: row = (row - 1 + rows.Count) % rows.Count; break;
-                case InputBridge.Nav.Down: row = (row + 1) % rows.Count; break;
-                case InputBridge.Nav.Left: rows[row].Step(-1, fast); break;
-                case InputBridge.Nav.Right: rows[row].Step(1, fast); break;
-                case InputBridge.Nav.Accept: rows[row].Activate(); break;
-                case InputBridge.Nav.TabPrev: SwitchTab(-1); break;
-                case InputBridge.Nav.TabNext: SwitchTab(1); break;
+                case InputBridge.Nav.Up: row = (row - 1 + rows.Count) % rows.Count; Beep(m => m.Move()); break;
+                case InputBridge.Nav.Down: row = (row + 1) % rows.Count; Beep(m => m.Move()); break;
+                case InputBridge.Nav.Left: Change(rows[row], () => rows[row].Step(-1, fast)); break;
+                case InputBridge.Nav.Right: Change(rows[row], () => rows[row].Step(1, fast)); break;
+                case InputBridge.Nav.Accept: Change(rows[row], () => rows[row].Activate(), always: rows[row] is ActionSetting); break;
+                case InputBridge.Nav.TabPrev: SwitchTab(-1); Beep(m => m.Tab()); break;
+                case InputBridge.Nav.TabNext: SwitchTab(1); Beep(m => m.Tab()); break;
                 case InputBridge.Nav.Back: Close(); break;
             }
+        }
+
+        // Suena «cambiar» si el valor cambió y el tono grave si ya estaba en su límite (o la opción está pendiente o es informativa).
+        void Change(Setting s, System.Action act, bool always = false)
+        {
+            string before = s.Display;
+            act();
+            // Sonidos: el nivel nuevo se oye al cambiarlo.
+            Beep(m => { if (always || s.Display != before) m.Change(); else m.Refused(); });
         }
 
         void SwitchTab(int dir)

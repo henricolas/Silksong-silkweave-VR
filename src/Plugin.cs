@@ -33,6 +33,7 @@ namespace SilksongVR
             menu.Size = Settings.Get<FloatSetting>("Menú.Size");
             menu.Height = Settings.Get<FloatSetting>("Menú.Height");
             menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
+            menu.Sounds = Settings.Get<IntSetting>("Menú.Sounds");
 
             Rig = gameObject.AddComponent<XrRig>();
             Rig.PluginDir = System.IO.Path.GetDirectoryName(Info.Location);
@@ -61,6 +62,7 @@ namespace SilksongVR
             Rig.RefreshRate = Settings.Get<ChoiceSetting>("Imagen.RefreshRate");
             Rig.CatchUp = Settings.Get<BoolSetting>("Imagen.CatchUp");
             Rig.Menu = menu;
+            Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate })
                 s.Changed += Rig.ApplyStage;
 
@@ -134,8 +136,6 @@ namespace SilksongVR
                 "Suaviza los movimientos de la cabeza que llegan a la cámara. 0 es inmediato; valores altos añaden retraso.", phase: 6);
             Settings.AddFloat(Head, "FollowTime", "Tiempo de Follow", 1.5f, 0.2f, 5f, 0.1f,
                 "En modo Follow, cuánto tarda la pantalla en recolocarse delante de ti (segundos). Más bajo la pega a la cabeza y quita paralaje.", phase: 6, format: "0.0", unit: " s");
-            Settings.AddBool(Head, "Overscan", "Marco ampliado (150 %)", true,
-                "Renderiza un marco más grande para que al asomarte no aparezcan bordes negros. Cuesta rendimiento.", phase: 8);
             Settings.AddBool(Head, "ClampToRoom", "Limitar a la sala", true,
                 "Impide que el head tracking muestre lo que hay fuera de los bordes de la sala del juego.", phase: 6);
 
@@ -158,7 +158,7 @@ namespace SilksongVR
                 + "Frecuencias que ofrece el casco al final.", phase: 8);
 
             Settings.AddInfo(Dev, "VrStatus", "Estado de VR", () => Rig == null ? "-" : Rig.Status,
-                "Estado de OpenXR. Si falla, el motivo aparece aquí al seleccionar «VR de prueba» y en BepInEx/LogOutput.log.");
+                "Estado de OpenXR. Si falla, el motivo aparece aquí al pulsar «VR» y en BepInEx/LogOutput.log.");
             Settings.AddAction(Dev, "VrTest", "VR", "Iniciar / detener", () => Rig?.Toggle(),
                 "Arranca o para la VR: el juego en 3D dentro del casco. Necesita SteamVR (o Virtual Desktop) en marcha y el casco puesto. "
                 + "El juego sigue también en el monitor.");
@@ -175,7 +175,8 @@ namespace SilksongVR
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,
-                "Muestra FPS, escena, datos de la cámara principal y timeScale en una esquina.");
+                "Muestra FPS, escena, datos de la cámara principal y timeScale en una esquina; con la VR activa, también el estado de VR "
+                + "y el rendimiento, y se ve dentro del casco.");
             Settings.AddFloat(Dev, "ParallaxTest", "Prueba de paralaje", 0f, -3f, 3f, 0.1f,
                 "Desplaza la cámara principal en X solo al dibujar. Si el fondo y el primer plano se mueven distinto, el estéreo real funcionará. Déjalo en 0 para jugar.", format: "+0.0;-0.0;0");
             Settings.AddBool(Dev, "ParallaxWobble", "Alternar lado de la prueba", true,
@@ -190,7 +191,8 @@ namespace SilksongVR
             Settings.AddChoice(Menu, "OpenKey", "Tecla del menú", "Insert", new[] { "Insert", "F1", "F2", "F8", "Home", "End" },
                 "Tecla que abre y cierra este menú. En el mando, mantén L3+R3.");
             Settings.AddInt(Menu, "Sounds", "Sonidos", 2, 0, 3, 1,
-                "Sonido al moverse por el menú: 0 apagado, 1 bajo, 2 medio, 3 alto.", phase: 9);
+                "Sonidos de este menú al moverte, cambiar valores, abrir y cerrar: 0 apagado, 1 bajo, 2 medio, 3 alto. "
+                + "Un tono grave avisa de que un valor ya está en su límite.", phase: 9);
             Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
                 "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
         }
