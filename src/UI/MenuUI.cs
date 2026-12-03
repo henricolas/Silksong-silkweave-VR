@@ -178,7 +178,7 @@ namespace SilksongVR
             // Pestañas
             float tabY = r.y + 54, tabW = (r.width - 40) / Settings.Tabs.Count;
             for (int i = 0; i < Settings.Tabs.Count; i++)
-                GUI.Label(new Rect(r.x + 20 + i * tabW + 2, tabY, tabW - 4, 34), Settings.Tabs[i], i == tab ? tabOn : tabOff);
+                GUI.Label(new Rect(r.x + 20 + i * tabW + 2, tabY, tabW - 4, 34), Loc.Tab(Settings.Tabs[i]), i == tab ? tabOn : tabOff);
 
             // Filas (con desplazamiento si no caben)
             var rows = Rows;
@@ -194,8 +194,8 @@ namespace SilksongVR
                 var rr = new Rect(0, (i - scroll) * rowH, r.width - 40, rowH - 2);
                 if (i == row) GUI.Box(rr, GUIContent.none, rowSel);
                 var labelStyle = s.Pending ? pending : rowLabel;
-                GUI.Label(rr, s.Label + (s.Pending ? "  (Fase " + s.Phase + ")" : ""), labelStyle);
-                string value = s is ActionSetting ? "[ " + s.Display + " ]" : "‹  " + s.Display + "  ›";
+                GUI.Label(rr, Loc.Label(s) + (s.Pending ? "  (" + Loc.T("Fase") + " " + s.Phase + ")" : ""), labelStyle);
+                string value = s is ActionSetting ? "[ " + Loc.Value(s) + " ]" : "‹  " + Loc.Value(s) + "  ›";
                 GUI.Label(rr, value, s.Pending ? new GUIStyle(pending) { alignment = TextAnchor.MiddleRight, padding = new RectOffset(0, 12, 0, 0) } : rowValue);
             }
             GUI.EndGroup();
@@ -206,12 +206,12 @@ namespace SilksongVR
             if (row < rows.Count)
             {
                 var s = rows[row];
-                string text = s.Description + (s.Pending ? "\nTodavía no tiene efecto: se aplicará en la Fase " + s.Phase + "." : "");
+                string text = Loc.Desc(s) + (s.Pending ? "\n" + Loc.Pending(s.Phase) : "");
                 GUI.Label(new Rect(r.x + 24, listY + listH + 14, r.width - 48, 110), text, desc);
             }
 
             GUI.Label(new Rect(r.x, r.yMax - 34, r.width, 26),
-                "↑↓ elegir   ←→ cambiar   Enter/A aceptar   RePág/AvPág o LB/RB pestañas   Esc/B cerrar   " + InputBridge.MenuKey + " o L3+R3 abrir/cerrar",
+                Loc.Footer(InputBridge.MenuKey.ToString()),
                 footer);
         }
     }

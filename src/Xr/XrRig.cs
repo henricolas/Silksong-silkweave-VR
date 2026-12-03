@@ -129,12 +129,12 @@ namespace SilksongVR
         {
             get
             {
-                if (!Active) return StartProblem != null ? "Falló (ver descripción)" : "Apagado";
+                if (!Active) return Loc.T(StartProblem != null ? "Falló (ver descripción)" : "Apagado");
                 int s = NativeBridge.Loaded ? NativeBridge.State() : -1;
                 string layer = NativeBridge.Loaded ? (NativeBridge.ActiveLayer() == 1 ? "Steady" : NativeBridge.ActiveLayer() == 0 ? "Panel" : "-") : "-";
                 return s == NativeBridge.StateReady
-                    ? string.Format("{0:F0} Hz · {1} · {2}x{3} · ojos {4:F1} ms", RefreshHz, layer, EyeWidth, EyeHeight, EyeRenderMs)
-                    : s == NativeBridge.StateStarting ? "Arrancando…" : "Estado " + s;
+                    ? string.Format("{0:F0} Hz · {1} · {2}x{3} · {5} {4:F1} ms", RefreshHz, layer, EyeWidth, EyeHeight, EyeRenderMs, Loc.T("ojos"))
+                    : s == NativeBridge.StateStarting ? Loc.T("Arrancando…") : Loc.T("Estado") + " " + s;
             }
         }
 
@@ -600,8 +600,8 @@ namespace SilksongVR
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     float fps = (submittedPairs - pairsAtStat) / 5f;
-                    PerfText = string.Format("{0:F0}/{1:F0} fps · perdidos {2} · ojos {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
-                        AvailableRates.Length > 0 ? " · casco: " + AvailableRates : "");
+                    PerfText = string.Format("{0:F0}/{1:F0} fps · {5} {2} · {6} {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
+                        AvailableRates.Length > 0 ? " · " + Loc.T("casco") + ": " + AvailableRates : "", Loc.T("perdidos"), Loc.T("ojos"));
                     Plugin.Log.LogInfo(string.Format("Ritmo: frames del casco perdidos {0}, ritmo del casco {1}", missedFrames, pacing ? "activo" : "apagado"));
                     missedFrames = 0;
                     worstFrame = 0f;

@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+
+namespace SilksongVR
+{
+    // Fase 9: idioma del menú. Los textos se escriben en español en el registro de ajustes (Plugin.RegisterSettings); aquí
+    // está su versión en inglés, por «Pestaña.Clave». Lo que no tenga traducción se muestra en español.
+    internal static class Loc
+    {
+        public static bool English;
+
+        static readonly Dictionary<string, string> tabs = new Dictionary<string, string>
+        {
+            { "Stage", "Stage" }, { "Profundidad", "Depth" }, { "Head tracking", "Head tracking" }, { "Imagen", "Picture" },
+            { "Sala", "Room" }, { "Desarrollo", "Developer" }, { "Menú", "Menu" },
+        };
+
+        // Clave → (nombre, descripción, texto del botón)
+        static readonly Dictionary<string, string[]> rows = new Dictionary<string, string[]>
+        {
+            { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Changing any of those values by hand goes back to Custom." } },
+            { "Stage.Distance", new[] { "Screen distance", "Distance in metres between your head and the game screen." } },
+            { "Stage.Width", new[] { "Screen width", "Width of the screen in metres. Bigger and further feels like a cinema; smaller and closer, like a diorama." } },
+            { "Stage.Depth", new[] { "3D depth", "Strength of the 3D effect. 1 is natural; higher makes the world smaller and deeper. Above about 1.3 the far background can make your eyes look outwards (it looks flat or double): F11 measures it." } },
+            { "Stage.PopOut", new[] { "Pop-out", "0 keeps the gameplay plane on the screen. Higher brings the scene towards you and softens far backgrounds." } },
+            { "Stage.ScreenMode", new[] { "Screen mode", "Lock: the screen stays fixed in the room. Follow: the screen slowly moves back in front of you (see Follow time)." } },
+            { "Stage.CameraZoom", new[] { "Pull camera back (experimental)", "Moves the game camera back to show more of the level around you, everything smaller, on the same screen. 100% is the game as it is. At the edges of rooms you may see what lies outside them, and some objects may pop in when they enter the original framing." } },
+            { "Stage.Height", new[] { "Screen height", "Raises or lowers the screen relative to your eyes (metres). 0 keeps it at head height when recentring." } },
+            { "Stage.Tilt", new[] { "Tilt", "Raises the screen and tilts it towards you, to play reclined (about 30°) or lying down (about 70°). It turns around your head, so the distance stays the same. Negative lowers it." } },
+            { "Stage.SoftEdge", new[] { "Soft edges", "Fades the edges of the screen into the surroundings and rounds the corners, so the picture does not end so abruptly. Steady picture mode only." } },
+            { "Stage.Curve", new[] { "Curvature", "Curves the screen towards you, like a curved monitor. 100% curves it around your head. The 3D is computed for a flat screen, so with a lot of curve the sides may look slightly distorted. Steady picture mode only." } },
+            { "Stage.Glow", new[] { "Ambient light", "Lights up the area around the screen with the colours of its edges, heavily blurred (like Ambilight). Steady only." } },
+            { "Stage.GlowSize", new[] { "Ambient light size", "How far the ambient light reaches from the edge, relative to the screen width." } },
+            { "Stage.GlowBlur", new[] { "Ambient light blur", "How much the ambient light colours are blurred: low follows what is at the edge more closely, high is a soft, even light." } },
+            { "Stage.CinemaScale", new[] { "Screen during cutscenes", "During cutscenes the screen grows to this size (and moves back a little, like a cinema) and returns by itself when they end. 100% changes nothing." } },
+            { "Stage.InventoryCloser", new[] { "Closer in the inventory", "With the inventory or the map (also the quick map) open, the screen comes this share of the distance closer so they are easier to read, and goes back when they close. 0% changes nothing." } },
+            { "Stage.AutoRecenter", new[] { "Automatic recentre", "On load: recentres when you enter a game from the menu. When away: in Lock mode, if you spend 3 s more than 0.6 m from where you recentred or turned more than 50°, it recentres by itself." } },
+            { "Stage.Recenter", new[] { "Recentre", "Puts the screen in front of you again and resets head tracking. Shortcuts: Home or keypad 0, LB+RB held for 1 s.", "Recentre" } },
+
+            { "Profundidad.Intensity", new[] { "Overall intensity", "Multiplies every depth at once (world, HUD, UI and menus)." } },
+            { "Profundidad.LimitDivergence", new[] { "Limit far background", "Trims the 3D depth so the farthest background sits at infinity and never makes your eyes look outwards (with too much depth the background looks flat or double). It leaves a margin, so it trims some background even when it would not be needed." } },
+            { "Profundidad.Hud", new[] { "HUD depth", "Where the HUD floats (masks, silk, rosaries, tools): 1 halfway towards you, 0 on the screen, −1 at infinity." } },
+            { "Profundidad.Ui", new[] { "UI depth", "Depth of on-screen notices and texts (items picked up, messages): 1 halfway towards you, 0 on the screen, −1 at infinity." } },
+            { "Profundidad.Menus", new[] { "Menu depth", "Depth of the inventory, map, shop, pause and title menu: 1 halfway towards you, 0 on the screen, −1 at infinity." } },
+            { "Profundidad.HudSize", new[] { "HUD size", "Makes the corner HUD (masks, silk, rosaries, tools) bigger or smaller, towards the inside of the screen." } },
+            { "Profundidad.HudInset", new[] { "Move HUD inwards", "Moves the corner HUD towards the centre of the screen so it stays in view and is easier to read." } },
+            { "Profundidad.Flat", new[] { "2D mode (F6)", "Turns off 3D and head tracking: the picture looks flat on the screen. F6 switches it on and off at any time." } },
+            { "Profundidad.BackgroundDepth", new[] { "Background depth", "Depth of the far (blurred) background relative to the gameplay plane: 100% is the same, higher pushes it away, lower brings it closer to the screen." } },
+            { "Profundidad.MonoCinematics", new[] { "2D cutscenes", "Shows cutscene videos flat, without 3D, centred on the screen." } },
+
+            { "Head tracking.Scale", new[] { "Head tracking scale", "How many game units the camera moves for each metre you move your head (about 13 is natural with the default screen). 0 leaves only the 3D of the two eyes, without your head moving the scene." } },
+            { "Head tracking.Smoothing", new[] { "Smoothing", "Smooths the head movements that reach the camera. 0 is immediate; high values add delay." } },
+            { "Head tracking.FollowTime", new[] { "Follow time", "In Follow mode, how long the screen takes to move back in front of you (seconds). Lower sticks it to your head and removes parallax." } },
+            { "Head tracking.ClampToRoom", new[] { "Keep inside the room", "Stops head tracking from showing what lies beyond the edges of the game room." } },
+
+            { "Imagen.Resolution", new[] { "Resolution", "1 matches the headset pixel density on the screen. Higher costs performance." } },
+            { "Imagen.Sharpen", new[] { "Sharpening", "Sharpening filter (CAS-like). Too high looks harsh." } },
+            { "Imagen.Picture", new[] { "Picture mode", "Auto: Steady. Steady is more stable when turning your head; Panel may look slightly sharper but stutters on SteamVR." } },
+            { "Imagen.Surround", new[] { "Surroundings", "What you see around the screen: black, green (passthrough via Virtual Desktop chroma key) or transparent." } },
+            { "Imagen.Brightness", new[] { "Brightness", "Brightness of the picture in the headset (the monitor does not change). Steady picture mode only." } },
+            { "Imagen.Contrast", new[] { "Contrast", "Contrast of the picture in the headset. Useful if black looks grey (LCD) or the picture looks dull. Steady only." } },
+            { "Imagen.Saturation", new[] { "Saturation", "Colour intensity in the headset: 0 black and white, 100% as the game. Steady only." } },
+            { "Imagen.RefreshRate", new[] { "Headset refresh rate", "Hz the headset, and with it the game, runs at. Auto keeps SteamVR's. If your PC cannot keep up (missed frames in Performance), lower it to 90 or 72. If the headset does not offer that rate, the closest one is used." } },
+            { "Imagen.CatchUp", new[] { "Headset pacing", "Game time advances exactly as much as the headset picture: smoother motion. If the PC misses a frame, the game catches up on the next one and never goes into slow motion." } },
+            { "Imagen.Perf", new[] { "Performance", "Frames per second sent to the headset, headset frames missed in the last 5 s and how long the PC takes to draw the eyes. Rates the headset offers at the end." } },
+
+            { "Sala.Room", new[] { "Environment", "None: the screen floats in the Surroundings colour. Dark room: a dark glossy floor under the screen that reflects the picture, heavily blurred, and catches the ambient light. Steady picture mode only." } },
+            { "Sala.Reflection", new[] { "Floor reflection", "How much the screen is reflected on the room floor." } },
+            { "Sala.Sharpness", new[] { "Reflection sharpness", "Low: a very blurred reflection, like a matte floor. High: almost a mirror." } },
+            { "Sala.EyeHeight", new[] { "Eye height above the floor", "Where the virtual floor is: about 1.2 m seated, 1.6 m standing, less if you play reclined. Measured from the last recentre." } },
+
+            { "Desarrollo.VrStatus", new[] { "VR status", "OpenXR status. If it fails, the reason shows here after pressing VR, and in BepInEx/LogOutput.log." } },
+            { "Desarrollo.VrTest", new[] { "VR", "Starts or stops VR: the game in 3D inside the headset. Needs SteamVR (or Virtual Desktop) running and the headset on. The game keeps showing on the monitor too.", "Start / stop" } },
+            { "Desarrollo.TestPattern", new[] { "Test pattern", "Sends the Phase 4 pattern to the headset (red to the left eye, blue to the right, white mark at the top left) instead of the game." } },
+            { "Desarrollo.FlipY", new[] { "Flip picture vertically", "If the picture is upside down in the headset (with the pattern: the white mark at the bottom), change this option." } },
+            { "Desarrollo.MenuFlip", new[] { "Flip menu in the headset", "If this menu is upside down in the headset (and the game is not), change this option." } },
+            { "Desarrollo.EyeCapture", new[] { "Eye capture (F11)", "With VR active, saves each eye's picture (and the menu, if open) to SilksongVR_Debug/ for review.", "Capture" } },
+            { "Desarrollo.Burst", new[] { "Capture burst (F9)", "With VR active, saves the left eye every 3 frames for about 2 seconds (24 images). Press it just before opening or closing the inventory.", "Capture" } },
+            { "Desarrollo.Dump", new[] { "Diagnostic dump (F12)", "Writes cameras, canvases, sorting layers and the Z distribution of the scene to SilksongVR_Debug/ next to the game.", "Dump" } },
+            { "Desarrollo.DebugHud", new[] { "Debug HUD (F10)", "Shows FPS, scene, main camera data and timeScale in a corner; with VR active also the VR status and performance, and it shows inside the headset." } },
+            { "Desarrollo.ParallaxTest", new[] { "Parallax test", "Moves the main camera along X only while drawing. If background and foreground move differently, real stereo will work. Leave it at 0 to play." } },
+            { "Desarrollo.ParallaxWobble", new[] { "Alternate test side", "With the parallax test on, switches sides every half second (like one eye and the other) to see the depth better." } },
+            { "Desarrollo.VerboseLog", new[] { "Detailed log", "Writes more information to BepInEx/LogOutput.log. Useful to report bugs." } },
+
+            { "Menú.Size", new[] { "Menu size", "Makes the menu bigger or smaller." } },
+            { "Menú.Height", new[] { "Menu height", "Moves the menu up or down." } },
+            { "Menú.PauseGame", new[] { "Pause while open", "Stops the game while the mod menu is open." } },
+            { "Menú.OpenKey", new[] { "Menu key", "Key that opens and closes this menu. On a controller, hold L3+R3." } },
+            { "Menú.Sounds", new[] { "Sounds", "Sounds of this menu when moving, changing values, opening and closing: 0 off, 1 low, 2 medium, 3 high. A low tone warns that a value is already at its limit." } },
+            { "Menú.Language", new[] { "Language", "Language of this menu." } },
+            { "Menú.Reset", new[] { "Reset values", "Puts every option in every tab back to its default value.", "Reset" } },
+        };
+
+        static readonly Dictionary<string, string> values = new Dictionary<string, string>
+        {
+            { "Sí", "Yes" }, { "No", "No" }, { "Personalizado", "Custom" }, { "Pantalla grande", "Big screen" }, { "Cine", "Cinema" },
+            { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
+            { "Ambos", "Both" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
+        };
+
+        // Textos sueltos del menú y del estado.
+        static readonly Dictionary<string, string> texts = new Dictionary<string, string>
+        {
+            { "Fase", "Phase" },
+            { "pendiente", "Not active yet: it will apply in Phase {0}." },
+            { "pie", "↑↓ select   ←→ change   Enter/A accept   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
+            { "Apagado", "Off" }, { "Falló (ver descripción)", "Failed (see description)" }, { "Arrancando…", "Starting…" }, { "Estado", "State" },
+            { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
+        };
+
+        static string Row(Setting s, int i)
+        {
+            if (!English) return null;
+            return rows.TryGetValue(s.Tab + "." + s.Key, out var t) && t.Length > i ? t[i] : null;
+        }
+
+        public static string Tab(string tab) => English && tabs.TryGetValue(tab, out var t) ? t : tab;
+        public static string Label(Setting s) => Row(s, 0) ?? s.Label;
+        public static string Desc(Setting s) => Row(s, 1) ?? s.Description;
+
+        public static string Value(Setting s)
+        {
+            if (!English) return s.Display;
+            if (s is ActionSetting) return Row(s, 2) ?? s.Display;
+            return values.TryGetValue(s.Display, out var v) ? v : s.Display;
+        }
+
+        // Texto suelto: la clave es el texto en español.
+        public static string T(string spanish) => English && texts.TryGetValue(spanish, out var t) ? t : spanish;
+        public static string Pending(int phase) => English ? string.Format(texts["pendiente"], phase) : "Todavía no tiene efecto: se aplicará en la Fase " + phase + ".";
+        public static string Footer(string key) => English ? string.Format(texts["pie"], key)
+            : "↑↓ elegir   ←→ cambiar   Enter/A aceptar   RePág/AvPág o LB/RB pestañas   Esc/B cerrar   " + key + " o L3+R3 abrir/cerrar";
+    }
+}

@@ -319,6 +319,10 @@ namespace SilksongVR
             Settings.AddInt(Menu, "Sounds", "Sonidos", 2, 0, 3, 1,
                 "Sonidos de este menú al moverte, cambiar valores, abrir y cerrar: 0 apagado, 1 bajo, 2 medio, 3 alto. "
                 + "Un tono grave avisa de que un valor ya está en su límite.", phase: 9);
+            var lang = Settings.AddChoice(Menu, "Language", "Idioma", "Español", new[] { "Español", "English" },
+                "Idioma de este menú.", phase: 9);
+            Loc.English = lang.Value == "English";
+            lang.Changed += () => Loc.English = lang.Value == "English";
             Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
                 "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
         }
