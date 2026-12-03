@@ -61,7 +61,7 @@ Equipo de pruebas: RTX 3070 8 GB, monitor 2560x1440 a 240 Hz en ventana a pantal
 - La cámara principal está en **z = -38.10**; el plano jugable (Hornet, terreno), en **z ≈ 0**, es decir, a 38 unidades.
 - Rango de Z de los renderers: de **-24** (primer plano) a **+153** (fondo lejano). La profundidad está repartida de forma continua, y en el menú de título también.
 - **Consecuencia para el estéreo (Fase 5):** para cada ojo hay que renderizar las tres cámaras (Darkness → Blur → principal) desde la posición de ese ojo, no solo la principal. El fondo sale de una RT de 640x360: hará falta una RT de Blur por ojo, y quizá subir su resolución.
-- **Prueba de paralaje v1:** solo movía la cámara principal y lo hacía después de que BlurCamera ya hubiera dibujado, así que el fondo quedaba fijo. Corregido: ahora se mueve `tk2dCamera` (y sus hijas) durante el render de cada cámara del conjunto. **Pendiente: volver a probar.**
+- **Prueba de paralaje:** la v1 solo movía la cámara principal y lo hacía después de que BlurCamera ya hubiera dibujado, así que el fondo quedaba fijo. La v2 mueve `tk2dCamera` (y sus hijas) durante el render de cada cámara del conjunto, y así el fondo y el primer plano se desplazan con su profundidad. **El paralaje es real en todas las capas del mundo.**
 
 ### HUD y menús
 
@@ -76,8 +76,19 @@ Equipo de pruebas: RTX 3070 8 GB, monitor 2560x1440 a 240 Hz en ventana a pantal
 - `fixedDeltaTime = 0.02` (50 Hz de física).
 - Los volcados se hicieron desde el menú del mod, por eso `timeScale=0` (la pausa del mod).
 
-## Pendiente
+### Fondo difuminado: BlurPlane *(volcado 14:46)*
 
-1. Repetir la prueba de paralaje con la corrección (¿se mueve ya el fondo?).
-2. Revisar la sección "Fondo difuminado (BlurPlane)" del nuevo volcado: si `BlurPlane` es hija de la cámara o el juego la recoloca cada frame.
-3. Volcados con el mapa abierto, en una tienda y durante una cinemática.
+- `BlurPlane` es un objeto raíz (**no** es hijo de la cámara), en z = 19 (justo en el corte near/far de 57.1 respecto a la cámara), con una posición X/Y que no está centrada en la cámara.
+- Material `ScreenSpaceBlit`, shader **`Custom/Screen-Space Blit`**, textura `LightBlurredBackground`: el plano solo sirve para que se dibuje algo, y el shader pega la RT de BlurCamera **en coordenadas de pantalla**. Su posición en el mundo no importa.
+- `CameraBlurPlane` (en la cámara principal) aparece desactivado; parece que solo prepara el plano.
+- **Consecuencia:** el paralaje del fondo sale entero de cómo se renderiza BlurCamera. Con la prueba corregida, el fondo se desplaza.
+- **Requisitos para el estéreo (Fase 5):**
+  1. Una RT de Blur **por ojo**, renderizada desde la posición de ese ojo antes que la cámara principal del mismo ojo.
+  2. BlurCamera tiene que usar **la misma matriz de proyección** (off-axis) que la cámara principal de ese ojo. Si no, el blit en pantalla no casa con el primer plano.
+  3. Darkness Camera igual (su RT se combina también en pantalla).
+  4. Plantearse subir la RT de Blur de 640x360 a algo más alto en VR (opción de calidad).
+
+## Pendiente (no bloquea la Fase 4)
+
+1. Volcados con el mapa abierto, en una tienda y durante una cinemática (los necesitará la Fase 7).
+2. Comprobar con la prueba de paralaje que no aparecen bordes ni huecos en los lados del fondo con desplazamientos grandes (±2 o ±3).
