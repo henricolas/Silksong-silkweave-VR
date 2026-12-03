@@ -21,9 +21,6 @@ namespace SilksongVR
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public BoolSetting MonoCinematics, CatchUp;
-        public FloatSetting Overscan;
-        // Ancho real del stage en metros: el de la opción por el ancho ultrapanorámico (la altura no cambia).
-        float StageWidth => Width.Value * (Overscan != null ? Mathf.Max(1f, Overscan.Value) : 1f);
         public ChoiceSetting RefreshRate;
         public string PerfText { get; private set; } = "-";
         public BoolSetting ClampToRoom;
@@ -169,7 +166,7 @@ namespace SilksongVR
         void PushStage()
         {
             var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, StageWidth, StageWidth * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
         }
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
@@ -205,7 +202,6 @@ namespace SilksongVR
             if (NativeBridge.Loaded && RefreshRate != null)
                 NativeBridge.SetRefreshRate(float.TryParse(RefreshRate.Value, out float hz) ? hz : 0f);
             EyeRenderer.Separation = Depth.Value * k;
-            EyeRenderer.Overscan = Overscan != null ? Mathf.Max(1f, Overscan.Value) : 1f;
             EyeRenderer.PopOut = PopOut.Value;
             EyeRenderer.LimitDivergence = LimitDivergence == null || LimitDivergence.Value;
             EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
@@ -219,7 +215,7 @@ namespace SilksongVR
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
             NativeBridge.SetSurround(Surround.Index);
             var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, StageWidth, StageWidth * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
             UpdateResolution();
         }
 
@@ -228,8 +224,8 @@ namespace SilksongVR
         {
             int rec = NativeBridge.Loaded ? NativeBridge.RecommendedWidth() : 0;
             if (rec <= 0 || eyeTanSpan <= 0f) return EyeWidth;
-            int w = Mathf.RoundToInt(rec * (StageWidth / Distance.Value) / eyeTanSpan * Resolution.Value);
-            return Mathf.Clamp(w / 16 * 16, 960, 6144);
+            int w = Mathf.RoundToInt(rec * (Width.Value / Distance.Value) / eyeTanSpan * Resolution.Value);
+            return Mathf.Clamp(w / 16 * 16, 960, 4096);
         }
 
         // Rehace las texturas de ojo cuando el tamaño deseado se aleja más de un 3 % del actual.
@@ -237,10 +233,8 @@ namespace SilksongVR
         {
             if (!Active || NativeBridge.State() != NativeBridge.StateReady) return;
             int w = WantedWidth();
-            // Alto: el de una imagen 16:9 del ancho original (sin la parte ultrapanorámica).
-            float wide = Overscan != null ? Mathf.Max(1f, Overscan.Value) : 1f;
-            int h = Mathf.Clamp(Mathf.RoundToInt(w / wide * 9f / 16f), 540, 4096);
-            if (Mathf.Abs(w - EyeWidth) <= EyeWidth * 0.03f && Mathf.Abs(h - EyeHeight) <= EyeHeight * 0.03f) return;
+            if (Mathf.Abs(w - EyeWidth) <= EyeWidth * 0.03f) return;
+            int h = w * 9 / 16;
             DestroyEyeTextures();
             CreateEyeTextures(w, h);
             EyeWidth = w;
@@ -248,7 +242,7 @@ namespace SilksongVR
             NativeBridge.SetSize(w, h);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventResize);
             var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, StageWidth, StageWidth * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
             Plugin.Log.LogInfo(string.Format("Resolución por ojo: {0}x{1} (pantalla {2:F1} m a {3:F1} m, escala {4:P0})", w, h, Width.Value, Distance.Value, Resolution.Value));
         }
 
@@ -378,7 +372,7 @@ namespace SilksongVR
             }
             catch (Exception e) { Plugin.Log.LogError("Captura de los ojos: " + e); }
             Plugin.Log.LogInfo(string.Format("Profundidad (pantalla {0:F1} m a {1:F1} m, imagen {2}, Profundidad {3:F2} x Intensidad {4:F2}): {5}",
-                Width.Value, Distance.Value, WantSteady ? "Steady" : "Panel", Depth.Value, Intensity.Value, EyeRenderer.DepthReport(Distance.Value, StageWidth)));
+                Width.Value, Distance.Value, WantSteady ? "Steady" : "Panel", Depth.Value, Intensity.Value, EyeRenderer.DepthReport(Distance.Value, Width.Value)));
         }
 
         static void SavePng(RenderTexture rt, string path)
@@ -577,7 +571,7 @@ namespace SilksongVR
             var smooth = SmoothHead(head);
             e0 += smooth - head;
             e1 += smooth - head;
-            try { ok = EyeRenderer.Render(smooth, e0, e1, StageWidth, eyeRender[0], eyeRender[1]); }
+            try { ok = EyeRenderer.Render(smooth, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
             catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
             if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("No hay cámaras del juego (carga o cambio de escena): negro con la UI sin cámara encima"); }
             if (ok) loggedNoGame = false;
@@ -632,7 +626,7 @@ namespace SilksongVR
                 RenderTexture.active = target;
                 GL.PushMatrix();
                 GL.LoadPixelMatrix(0, target.width, target.height, 0);
-                Graphics.DrawTexture(EyeRenderer.CenterRect(target), tex);
+                Graphics.DrawTexture(new Rect(0, 0, target.width, target.height), tex);
                 GL.PopMatrix();
                 RenderTexture.active = old;
             }

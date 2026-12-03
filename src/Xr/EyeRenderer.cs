@@ -52,48 +52,6 @@ namespace SilksongVR
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
-        // Fase 9, pantalla ultrapanorámica: el stage es Overscan veces más ancho, con la misma altura, y muestra más escenario
-        // a los lados (como un monitor 21:9 o 32:9). La imagen del ojo ya llega con ese ancho, así que basta con usar su
-        // proporción. El HUD y la UI se quedan en el recuadro central 16:9.
-        public static float Overscan = 1f;
-        static Material copyMat;
-
-        // Recuadro central 16:9 (el encuadre original) en píxeles de rt, con y desde arriba.
-        public static Rect CenterRect(RenderTexture rt)
-        {
-            float w = rt.width / Mathf.Max(1f, Overscan);
-            return new Rect((rt.width - w) * 0.5f, 0f, w, rt.height);
-        }
-
-        // Copia src estirada al recuadro central de dst (o a todo dst sin marco ampliado).
-        public static void DrawCenter(Texture src, RenderTexture dst)
-        {
-            if (Overscan <= 1.001f) { Graphics.Blit(src, dst); return; }
-            var old = RenderTexture.active;
-            RenderTexture.active = dst;
-            GL.PushMatrix();
-            GL.LoadPixelMatrix(0, dst.width, dst.height, 0);
-            // Copia opaca, sin mezclar por alfa: el alfa de la imagen del ojo no es fiable.
-            if (copyMat == null)
-            {
-                var sh = Shader.Find("Hidden/BlitCopy");
-                if (sh != null) copyMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
-            }
-            if (copyMat != null) Graphics.DrawTexture(CenterRect(dst), src, copyMat);
-            else Graphics.DrawTexture(CenterRect(dst), src);
-            GL.PopMatrix();
-            RenderTexture.active = old;
-        }
-
-        // Copia el recuadro central de src a todo dst.
-        public static void CopyCenter(RenderTexture src, RenderTexture dst)
-        {
-            float k = Mathf.Max(1f, Overscan);
-            if (k <= 1.001f) { Graphics.Blit(src, dst); return; }
-            float s = 1f / k;
-            Graphics.Blit(src, dst, new Vector2(s, 1f), new Vector2((1f - s) * 0.5f, 0f));
-        }
-
         // Tiempo de CPU acumulado (ms) en las cámaras del mundo y en el HUD; XrRig los lee y los pone a cero.
         public static float WorldMs, HudMs;
 
@@ -250,16 +208,16 @@ namespace SilksongVR
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
                         var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt.format);
-                        CopyCenter(rt, big);
-                        RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, Overscan > 1.001f ? big : rt, frozenBlur) : null;
+                        Graphics.Blit(rt, big);
+                        RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
-                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth / Mathf.Max(1f, Overscan));
+                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth);
                         try { hud.Render(); }
                         finally { HudLayers.Restore(); }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
-                        DrawCenter(big, rt);
+                        Graphics.Blit(big, rt);
                         RenderTexture.ReleaseTemporary(big);
                     }
                     HudMs += Lap();
