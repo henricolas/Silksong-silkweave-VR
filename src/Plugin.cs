@@ -181,9 +181,9 @@ namespace SilksongVR
                 "Profundidad de avisos y textos en pantalla (objetos recogidos, mensajes): 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
             Settings.AddFloat(Depth, "Menus", "Profundidad de los menús", 0.4f, -1f, 1f, 0.05f,
                 "Profundidad de inventario, mapa, tienda, pausa y menú de título: 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
-            Settings.AddFloat(Depth, "HudSize", "Tamaño del HUD", 1f, 0.6f, 1.8f, 0.05f,
+            Settings.AddFloat(Depth, "HudSize", "Tamaño del HUD", 1f, 0.3f, 1.8f, 0.05f,
                 "Agranda o encoge el HUD de la esquina (máscaras, seda, rosarios, herramientas), hacia dentro de la pantalla.", phase: 9, format: "0%");
-            Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.4f, 0.02f,
+            Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.6f, 0.02f,
                 "Mueve el HUD de la esquina hacia el centro de la pantalla para que quede dentro de la vista y se lea mejor.", phase: 9, format: "0%");
             Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
