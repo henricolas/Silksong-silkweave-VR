@@ -12,8 +12,8 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
 | BepInEx | 5.4.23.6 x64: carga bien y no hace falta tocar `BepInEx.cfg` |
 | Input clásico de Unity | Disponible (UniverseLib inicia "Legacy Input support") |
 | Ensamblados | Código del juego en `Assembly-CSharp.dll`; **InControl va dentro de `Assembly-CSharp.dll`**; tk2d en `TeamCherry.TK2D.dll`; vídeos en `TeamCherry.Cinematics.dll` |
-| Pipeline | Built-in (no hay DLL de URP/HDRP) *(estático; confirmar con F12)* |
-| API gráfica | Hay una carpeta `D3D12/` (D3D12Core.dll), pero `boot.config` no fuerza ninguna API. **Pendiente: confirmar con F12** si se usa D3D11 o D3D12 |
+| Pipeline | **Built-in** (confirmado con F12) |
+| API gráfica | **Direct3D 11** (feature level 11.1), confirmado con F12. La carpeta `D3D12/` no se usa por defecto. El nativo de OriVR (D3D11) sirve tal cual |
 | Otros | Hay un `openvr_api.dll` 2.5.1 con un `openvr_api.dll.x86.bak` al lado: parece que otro mod o herramienta lo sustituyó. No lo tocamos |
 
 ## Cámaras *(estático)*
@@ -44,10 +44,40 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
 - `CinematicPlayer`: `myRenderer` (MeshRenderer donde se ve el vídeo), `autoScaleToHUDCamera`, `disableGameCam`, `videoType`, `cinematicVideoPlayer`.
 - `TeamCherry.Cinematics.DesktopCinematicVideoPlayer` / `EmbeddedCinematicVideoPlayer`.
 
-## Pendiente de completar con el volcado F12 *(en vivo)*
+## Resultados del volcado F12 *(en vivo, 2026-12-03)*
 
-1. API gráfica (D3D11 / D3D12) y pipeline.
-2. Lista de cámaras con depth, culling masks, FOV y Z.
-3. Distribución de Z de los renderers (fondo / jugable / primer plano) en 2 o 3 zonas distintas.
-4. Canvas y sus modos (`ScreenSpaceOverlay` / `ScreenSpaceCamera`) en el juego, la pausa, el inventario y el mapa.
-5. Resultado de la prueba de paralaje: ¿se mueven el fondo y el primer plano de forma distinta?
+Equipo de pruebas: RTX 3070 8 GB, monitor 2560x1440 a 240 Hz en ventana a pantalla completa, mando Xbox. Volcados en Tut_01 (juego, pausa e inventario) y en Menu_Title.
+
+### Cámaras del mundo: tres cámaras encadenadas, todas hijas de `tk2dCamera`
+
+| Cámara | Depth | Proyección | Near–far | Destino | Qué dibuja |
+|---|---|---|---|---|---|
+| `CameraParent/tk2dCamera/Darkness Camera` | 40 | perspectiva, FOV 24 | 10–1000 | RT `DarknessCameraEffect` | Solo `TransparentFX`: máscara de oscuridad |
+| `CameraParent/tk2dCamera/BlurCamera` | 45 | perspectiva, FOV 24 | **57.11–1000** | RT `LightBlurredBackground`, **640x360** | **Todo el fondo lejano** (z > ~19), difuminado |
+| `CameraParent/tk2dCamera` (principal) | 50 | perspectiva, FOV 24 | **10–57.11** | pantalla | Plano jugable y primer plano; pega el fondo difuminado con `BlurPlane` |
+| `HudCamera` | 100 | **ortográfica**, size 8.71 | 0.3–1000 | pantalla | HUD, inventario, mapa, menús (`UI`) |
+| `Map Camera` / `Decorator Camera` | 90/91 | ortográfica | | RT | Mapa (solo activas con el mapa abierto) |
+
+- La cámara principal está en **z = -38.10**; el plano jugable (Hornet, terreno), en **z ≈ 0**, es decir, a 38 unidades.
+- Rango de Z de los renderers: de **-24** (primer plano) a **+153** (fondo lejano). La profundidad está repartida de forma continua, y en el menú de título también.
+- **Consecuencia para el estéreo (Fase 5):** para cada ojo hay que renderizar las tres cámaras (Darkness → Blur → principal) desde la posición de ese ojo, no solo la principal. El fondo sale de una RT de 640x360: hará falta una RT de Blur por ojo, y quizá subir su resolución.
+- **Prueba de paralaje v1:** solo movía la cámara principal y lo hacía después de que BlurCamera ya hubiera dibujado, así que el fondo quedaba fijo. Corregido: ahora se mueve `tk2dCamera` (y sus hijas) durante el render de cada cámara del conjunto. **Pendiente: volver a probar.**
+
+### HUD y menús
+
+- `HudCamera` es **ortográfica**: el HUD y los menús no tienen paralaje propio. En la Fase 7 se necesita el enfoque por capas de Sterallax (desplazar por ojo).
+- **Inventario:** la cámara principal se **desactiva** (`activa=False`) y solo quedan BlurCamera (el mundo difuminado de fondo) y HudCamera. Los renderers del inventario van en la sorting layer `Inventory`, capa `UI`.
+- Canvas: `UICanvas` (ScreenSpaceCamera → HudCamera, planeDistance 20), `GenericMessageCanvas` (ScreenSpaceCamera, 10), y `LoadingCanvas` y `AchievementCanvas` (**ScreenSpaceOverlay**: no pasan por ninguna cámara; habrá que reenviarlos a mano).
+- Sorting layers, de atrás adelante: `Far BG 2`, `Far BG 1`, `Mid BG`, `Immediate BG`, `Actors`, `Player`, `Tiles`, `MID Dressing`, `Immediate FG`, `Scene Border`, `Far FG`, `Vignette`, `Over`, `HUD`, `Inventory`.
+
+### Otros
+
+- `vSyncCount=0`, `targetFrameRate=-1`: el juego no limita los FPS. Bien para VR.
+- `fixedDeltaTime = 0.02` (50 Hz de física).
+- Los volcados se hicieron desde el menú del mod, por eso `timeScale=0` (la pausa del mod).
+
+## Pendiente
+
+1. Repetir la prueba de paralaje con la corrección (¿se mueve ya el fondo?).
+2. Revisar la sección "Fondo difuminado (BlurPlane)" del nuevo volcado: si `BlurPlane` es hija de la cámara o el juego la recoloca cada frame.
+3. Volcados con el mapa abierto, en una tienda y durante una cinemática.

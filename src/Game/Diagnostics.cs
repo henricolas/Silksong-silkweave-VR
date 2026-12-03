@@ -27,6 +27,7 @@ namespace SilksongVR
         int fpsFrames;
         GUIStyle hudStyle;
         Camera shiftedCam;
+        Transform rigRoot;
         Vector3 shiftedFrom;
 
         void OnEnable() { Camera.onPreCull += PreCull; Camera.onPostRender += PostRender; }
@@ -52,20 +53,31 @@ namespace SilksongVR
             return ParallaxTest.Value;
         }
 
+        // Silksong dibuja el mundo con varias cámaras que cuelgan de tk2dCamera y se renderizan en este orden:
+        // Darkness Camera (40), BlurCamera (45, todo lo que está a más de 57 unidades: el fondo, a una textura
+        // que luego se pega en BlurPlane) y tk2dCamera (50, el plano jugable y el primer plano). Para que el fondo
+        // también se desplace, se mueve tk2dCamera (y con ella sus hijas) durante el render de cada una de ellas.
+        static bool IsRigCamera(Camera cam, Camera main)
+            => main != null && (cam == main || cam.transform.IsChildOf(main.transform));
+
         void PreCull(Camera cam)
         {
             float off = CurrentParallaxOffset();
-            if (off == 0f || cam != MainGameCamera()) return;
+            if (off == 0f || shiftedCam != null) return;
+            var main = MainGameCamera();
+            if (!IsRigCamera(cam, main)) return;
             shiftedCam = cam;
-            shiftedFrom = cam.transform.position;
-            cam.transform.position = shiftedFrom + cam.transform.right * off;
+            rigRoot = main.transform;
+            shiftedFrom = rigRoot.position;
+            rigRoot.position = shiftedFrom + rigRoot.right * off;
         }
 
         void PostRender(Camera cam)
         {
             if (cam != shiftedCam || shiftedCam == null) return;
-            cam.transform.position = shiftedFrom;
+            if (rigRoot != null) rigRoot.position = shiftedFrom;
             shiftedCam = null;
+            rigRoot = null;
         }
 
         static Camera MainGameCamera()
@@ -197,6 +209,26 @@ namespace SilksongVR
                     sb.AppendFormat(Inv, "    targetTexture={0} componentes={1}\n", c.targetTexture == null ? "(pantalla)" : c.targetTexture.name,
                         string.Join(",", c.GetComponents<Component>().Select(x => x == null ? "null" : x.GetType().Name)));
                 }
+            });
+
+            Section(sb, "Fondo difuminado (BlurCamera / BlurPlane)", () =>
+            {
+                var main = MainGameCamera();
+                foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                             .Where(r => r.name.Contains("BlurPlane")))
+                {
+                    var t = r.transform;
+                    sb.AppendFormat(Inv, "  {0} activo={1} pos={2} escala={3} capa={4} sorting={5}/{6}\n", Path0(t), r.enabled && r.gameObject.activeInHierarchy,
+                        V3(t.position), V3(t.lossyScale), LayerMask.LayerToName(r.gameObject.layer), r.sortingLayerName, r.sortingOrder);
+                    if (main != null)
+                        sb.AppendFormat(Inv, "    relativo a la cámara principal={0} hijoDeLaCámara={1} material={2} textura={3}\n",
+                            V3(main.transform.InverseTransformPoint(t.position)), t.IsChildOf(main.transform),
+                            r.sharedMaterial == null ? "-" : r.sharedMaterial.name + " / " + r.sharedMaterial.shader.name,
+                            r.sharedMaterial == null || r.sharedMaterial.mainTexture == null ? "-" : r.sharedMaterial.mainTexture.name);
+                }
+                if (main != null)
+                    foreach (var c in main.GetComponents<MonoBehaviour>().Where(c => c != null && c.GetType().Name.Contains("Blur")))
+                        sb.AppendLine("  componente en la cámara principal: " + c.GetType().FullName + " activo=" + c.enabled);
             });
 
             Section(sb, "Canvas", () =>
