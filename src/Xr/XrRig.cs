@@ -198,8 +198,7 @@ namespace SilksongVR
             {
                 if (Picture.Value == "Steady") return true;
                 if (Picture.Value == "Panel") return false;
-                string n = RuntimeName.ToLowerInvariant().Replace(" ", "").Replace("-", "").Replace("_", "");
-                return n.Contains("virtualdesktop") || n.Contains("vdxr");
+                return true;  // Auto: Steady. Panel daba tirones en SteamVR (Steam Frame) al mover la cabeza
             }
         }
 
@@ -245,6 +244,13 @@ namespace SilksongVR
             catch (Exception e) { Plugin.Log.LogError("Ráfaga: " + e); burstLeft = 0; }
         }
 
+        static string Path(Transform t)
+        {
+            string p = t.name;
+            for (int i = 0; i < 3 && t.parent != null; i++) { t = t.parent; p = t.name + "/" + p; }
+            return p;
+        }
+
         // Estado de las cámaras del juego en una línea (para la ráfaga).
         static string CameraStateLine()
         {
@@ -257,6 +263,31 @@ namespace SilksongVR
             if (gc.hudCamera != null) sb.AppendFormat("; HudCamera {0}", gc.hudCamera.isActiveAndEnabled ? "on" : "off");
             var plane = GameObject.Find("BlurPlane");
             sb.AppendFormat("; BlurPlane {0}", plane != null && plane.activeInHierarchy ? "on" : "off");
+            // Quién puede estar mostrando una foto plana del juego durante las transiciones:
+            try
+            {
+                foreach (var a in UnityEngine.Object.FindObjectsByType<CameraRenderScaledApply>(FindObjectsSortMode.None))
+                    sb.AppendFormat("; ScaledApply({0}) {1} activo={2} tex={3}", a.name, a.enabled ? "on" : "off", a.IsActive, a.Texture != null ? a.Texture.name : "-");
+                foreach (var c in UnityEngine.Object.FindObjectsByType<CameraCaptureRender>(FindObjectsSortMode.None))
+                    sb.AppendFormat("; CaptureRender({0}) {1}", c.name, c.isActiveAndEnabled ? "on" : "off");
+                foreach (var b in UnityEngine.Object.FindObjectsByType<CameraBlurPlane>(FindObjectsSortMode.None))
+                    sb.AppendFormat("; CameraBlurPlane({0}) {1}", b.name, b.isActiveAndEnabled ? "on" : "off");
+                // Renderers y RawImage visibles que pintan una RenderTexture (una foto de una cámara).
+                foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (!r.enabled || !r.gameObject.activeInHierarchy || r.sharedMaterial == null) continue;
+                    var m = r.sharedMaterial;
+                    foreach (var prop in m.GetTexturePropertyNameIDs())
+                    {
+                        var t = m.GetTexture(prop) as RenderTexture;
+                        if (t != null) { sb.AppendFormat("; RT en {0} [{1}] {2}={3}", Path(r.transform), LayerMask.LayerToName(r.gameObject.layer), m.shader != null ? m.shader.name : "?", t.name); break; }
+                    }
+                }
+                foreach (var ri in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.RawImage>(FindObjectsSortMode.None))
+                    if (ri.isActiveAndEnabled && ri.texture is RenderTexture)
+                        sb.AppendFormat("; RawImage {0}={1} alfa {2:F2}", Path(ri.transform), ri.texture.name, ri.color.a);
+            }
+            catch (Exception e) { sb.Append("; (error: " + e.Message + ")"); }
             return sb.ToString();
         }
 

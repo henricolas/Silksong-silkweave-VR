@@ -6,17 +6,13 @@ namespace SilksongVR
     // Mide lo regular que es el movimiento de la cámara del juego y del personaje frame a frame, para buscar tirones que
     // no son frames perdidos (el ritmo de VR es estable a 120 Hz). Sospecha: el personaje se mueve con físicas a 50 Hz
     // (fixedDeltaTime 0.02) y, si su Rigidbody2D no interpola, avanza a saltos: unos frames se mueve y otros no.
-    //
-    // También aplica la opción de desarrollo «Interpolar físicas del personaje».
+    // Resultado en el Steam Frame: el personaje ya interpola (Interpolate) y el ritmo era regular; los tirones venían del
+    // modo de imagen Panel.
     internal static class MotionProbe
     {
-        public static BoolSetting InterpolateHero;
-
         static Vector3 lastCam, lastHero;
         static bool haveLast;
         static Stat cam, hero;
-        static RigidbodyInterpolation2D? originalInterp;
-        static Rigidbody2D changedBody;
 
         struct Stat
         {
@@ -42,7 +38,6 @@ namespace SilksongVR
         // Una vez por frame de VR.
         public static void Sample()
         {
-            ApplyInterpolation();
             var gc = GameCameras.SilentInstance;
             var hc = HeroController.SilentInstance;
             if (gc == null || gc.mainCamera == null) { haveLast = false; return; }
@@ -70,26 +65,6 @@ namespace SilksongVR
             cam = default;
             hero = default;
             return s;
-        }
-
-        static void ApplyInterpolation()
-        {
-            bool want = InterpolateHero != null && InterpolateHero.Value;
-            Rigidbody2D body = null;
-            try { var hc = HeroController.SilentInstance; if (hc != null) body = hc.Body; } catch (Exception) { }
-            if (want && body != null && body.interpolation != RigidbodyInterpolation2D.Interpolate)
-            {
-                if (changedBody != body) { originalInterp = body.interpolation; changedBody = body; }
-                body.interpolation = RigidbodyInterpolation2D.Interpolate;
-                Plugin.Log.LogInfo("Interpolación de físicas del personaje activada (antes: " + originalInterp + ")");
-            }
-            else if (!want && changedBody != null && changedBody == body && originalInterp.HasValue)
-            {
-                body.interpolation = originalInterp.Value;
-                Plugin.Log.LogInfo("Interpolación de físicas del personaje restaurada a " + originalInterp.Value);
-                changedBody = null;
-                originalInterp = null;
-            }
         }
     }
 }

@@ -50,7 +50,6 @@ namespace SilksongVR
             Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.MenuFlip");
             Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
             Rig.Menu = menu;
-            MotionProbe.InterpolateHero = Settings.Get<BoolSetting>("Desarrollo.InterpolateHero");
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale })
                 s.Changed += Rig.ApplyStage;
 
@@ -129,7 +128,7 @@ namespace SilksongVR
             Settings.AddFloat(Img, "Sharpen", "Nitidez", 0.3f, 0f, 1f, 0.05f,
                 "Filtro de nitidez (tipo CAS). Demasiado alto se ve duro.", phase: 4);
             Settings.AddChoice(Img, "Picture", "Modo de imagen", "Auto", new[] { "Auto", "Steady", "Panel" },
-                "Auto: Steady en Virtual Desktop y Panel en el resto. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido.", phase: 4);
+                "Auto: Steady. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido pero en SteamVR da tirones.", phase: 4);
             Settings.AddChoice(Img, "Surround", "Alrededor", "Black", new[] { "Black", "Green", "Transparent" },
                 "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 4);
             Settings.AddBool(Img, "CatchUp", "Recuperar frames", true,
@@ -150,8 +149,6 @@ namespace SilksongVR
                 "Con la VR activa, guarda en SilksongVR_Debug/ la imagen de cada ojo (y la captura del menú si está abierto) para revisarla.");
             Settings.AddAction(Dev, "Burst", "Ráfaga de capturas (F9)", "Capturar", () => Rig?.RequestBurst(),
                 "Con la VR activa, guarda el ojo izquierdo cada 3 frames durante unos 2 segundos (24 imágenes). Púlsalo justo antes de abrir o cerrar el inventario.");
-            Settings.AddBool(Dev, "InterpolateHero", "Interpolar físicas del personaje", false,
-                "Prueba para los tirones de cámara: el personaje se mueve con físicas a 50 Hz; con esto Unity suaviza su posición entre pasos.");
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,
