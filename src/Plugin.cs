@@ -50,8 +50,12 @@ namespace SilksongVR
             Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.MenuFlip");
             Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
             Rig.LimitDivergence = Settings.Get<BoolSetting>("Profundidad.LimitDivergence");
+            Rig.Smoothing = Settings.Get<FloatSetting>("Head tracking.Smoothing");
+            Rig.FollowTime = Settings.Get<FloatSetting>("Head tracking.FollowTime");
+            Rig.ScreenMode = Settings.Get<ChoiceSetting>("Stage.ScreenMode");
+            Rig.ClampToRoom = Settings.Get<BoolSetting>("Head tracking.ClampToRoom");
             Rig.Menu = menu;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -99,9 +103,9 @@ namespace SilksongVR
             Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0.3f, 0f, 1f, 0.05f,
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
-                "Lock: la pantalla queda fija en la sala. Follow: la pantalla te sigue con la cabeza, con suavizado.", phase: 6);
+                "Lock: la pantalla queda fija en la sala. Follow: la pantalla se recoloca poco a poco delante de ti (ver «Tiempo de Follow»).", phase: 6);
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
-                "Vuelve a colocar la pantalla delante de ti (y, desde la Fase 6, pone a cero el head tracking).", phase: 4);
+                "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking. Atajos: Inicio o 0 del teclado numérico, LB+RB mantenidos 1 s.", phase: 4);
 
             Settings.AddFloat(Depth, "Intensity", "Intensidad general", 1f, 0f, 2f, 0.05f,
                 "Multiplica todas las profundidades a la vez (mundo, HUD, UI y menús).", phase: 5);
@@ -121,7 +125,9 @@ namespace SilksongVR
                 "Cuántas unidades del juego se mueve la cámara por cada metro que mueves la cabeza (unas 13 es lo natural con la pantalla por defecto). "
                 + "0 deja solo el 3D de los dos ojos, sin que la cabeza mueva la escena.", phase: 5, format: "0.0");
             Settings.AddFloat(Head, "Smoothing", "Suavizado", 0.2f, 0f, 0.9f, 0.05f,
-                "Suaviza los movimientos de la cabeza que llegan a la cámara. 0 es inmediato.", phase: 6);
+                "Suaviza los movimientos de la cabeza que llegan a la cámara. 0 es inmediato; valores altos añaden retraso.", phase: 6);
+            Settings.AddFloat(Head, "FollowTime", "Tiempo de Follow", 1.5f, 0.2f, 5f, 0.1f,
+                "En modo Follow, cuánto tarda la pantalla en recolocarse delante de ti (segundos). Más bajo la pega a la cabeza y quita paralaje.", phase: 6, format: "0.0", unit: " s");
             Settings.AddBool(Head, "Overscan", "Marco ampliado (150 %)", true,
                 "Renderiza un marco más grande para que al asomarte no aparezcan bordes negros. Cuesta rendimiento.", phase: 8);
             Settings.AddBool(Head, "ClampToRoom", "Limitar a la sala", true,

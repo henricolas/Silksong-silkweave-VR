@@ -31,6 +31,23 @@ namespace SilksongVR
         public const float FarthestContent = 150f;  // z del fondo más lejano en los volcados (máx. 153 en Tut_01)
         public static float EffectiveSeparation { get; private set; } = 1f;
 
+        public static bool ClampToRoom = true;
+
+        static Vector3 ClampHead(GameCameras gc, Vector3 camPos, Vector3 head)
+        {
+            var cc = gc.cameraController;
+            if (cc == null) return head;
+            try
+            {
+                // Si la cámara del juego ya está fuera de los límites (zonas que lo permiten), no se recorta nada.
+                var here = cc.KeepWithinSceneBounds(camPos);
+                if (Mathf.Abs(here.x - camPos.x) > 0.01f || Mathf.Abs(here.y - camPos.y) > 0.01f) return head;
+                var moved = cc.KeepWithinSceneBounds(camPos + new Vector3(head.x, head.y, 0f));
+                return new Vector3(moved.x - camPos.x, moved.y - camPos.y, head.z);
+            }
+            catch (System.Exception) { return head; }
+        }
+
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
@@ -115,6 +132,10 @@ namespace SilksongVR
             lastUpm = unitsPerMetre;
             lastIpd = (eyeLocal1 - eyeLocal0).magnitude;
             lastWidth = rt0.width;
+            // Movimiento de la cabeza en unidades del juego, igual para los dos ojos. Con ClampToRoom no deja que el centro de
+            // la vista salga de los límites de la sala que usa la propia cámara del juego (CameraController).
+            var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
+            if (ClampToRoom) headUnits = ClampHead(gc, main.transform.position, headUnits);
             InEyeRender = true;
             lap.Restart();
             try
@@ -124,7 +145,7 @@ namespace SilksongVR
                     var rt = i == 0 ? rt0 : rt1;
                     var eye = i == 0 ? eyeLocal0 : eyeLocal1;
                     // Separación entre ojos y movimiento de la cabeza por separado, para poder ajustarlos cada uno.
-                    var local = (eye - headLocal) * (sep * unitsPerMetre) + headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
+                    var local = (eye - headLocal) * (sep * unitsPerMetre) + headUnits;
                     float x = local.x;
                     float y = local.y;
                     // Acercarse al stage (z positivo hacia delante en Unity) acerca la cámara al plano.

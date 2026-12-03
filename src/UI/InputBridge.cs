@@ -67,6 +67,21 @@ namespace SilksongVR
             return false;
         }
 
+        // Recentrar: Inicio o 0 del teclado numérico, o LB+RB mantenidos 1 s en el mando.
+        static float recenterTimer;
+        static bool recenterFired;
+        public static bool RecenterPressed()
+        {
+            if (KeyDown(KeyCode.Home) || KeyDown(KeyCode.Keypad0)) return true;
+            var pad = Pad;
+            if (pad == null) return false;
+            bool both = pad.LeftBumper.IsPressed && pad.RightBumper.IsPressed;
+            if (!both) { recenterTimer = 0f; recenterFired = false; return false; }
+            recenterTimer += Time.unscaledDeltaTime;
+            if (!recenterFired && recenterTimer >= 1f) { recenterFired = true; return true; }
+            return false;
+        }
+
         // Una pulsación de navegación por frame, con autorrepetición al mantener (solo direcciones).
         public static Nav ReadNav(out bool fast)
         {

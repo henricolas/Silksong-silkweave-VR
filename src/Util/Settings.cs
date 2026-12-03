@@ -123,7 +123,7 @@ namespace SilksongVR
     internal static class Settings
     {
         // Fase de desarrollo actual: las opciones de fases posteriores se muestran como pendientes.
-        public const int CurrentPhase = 5;
+        public const int CurrentPhase = 6;
 
         public static readonly List<string> Tabs = new List<string>();
         public static readonly List<Setting> All = new List<Setting>();

@@ -17,7 +17,9 @@ namespace SilksongVR
     internal class XrRig : MonoBehaviour
     {
         public string PluginDir;
-        public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale;
+        public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
+        public ChoiceSetting ScreenMode;
+        public BoolSetting ClampToRoom;
         public ChoiceSetting Picture, Surround;
         public BoolSetting FlipY, TestPattern, FlipMenu, LimitDivergence;
         public MenuUI Menu;
@@ -146,7 +148,40 @@ namespace SilksongVR
             }
         }
 
-        public void Recenter() { wantRecenter = true; firstValidView = -1f; }
+        public void Recenter() { wantRecenter = true; firstValidView = -1f; haveSmoothed = false; }
+
+        // Envía al nativo solo la posición del stage (para Follow, cada frame).
+        void PushStage()
+        {
+            var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+        }
+
+        // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
+        // así el horizonte queda siempre nivelado). Los movimientos rápidos siguen dando paralaje; los lentos recolocan la pantalla.
+        void Follow(NativeBridge.FrameInfo info)
+        {
+            var a = new Vector3(info.eye0.px, info.eye0.py, info.eye0.pz);
+            var b = new Vector3(info.eye1.px, info.eye1.py, info.eye1.pz);
+            var forward = new Quaternion(info.eye0.qx, info.eye0.qy, info.eye0.qz, info.eye0.qw) * new Vector3(0f, 0f, -1f);
+            var turn = Quaternion.Euler(0f, Mathf.Atan2(-forward.x, -forward.z) * Mathf.Rad2Deg, 0f);
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / Mathf.Max(0.05f, FollowTime != null ? FollowTime.Value : 1.5f));
+            viewPoint = Vector3.Lerp(viewPoint, (a + b) * 0.5f, k);
+            viewTurn = Quaternion.Slerp(viewTurn, turn, k);
+            PushStage();
+        }
+
+        // Suavizado de la cabeza: Smoothing es lo que se conserva del valor anterior en cada frame a 60 Hz (0 = inmediato).
+        Vector3 smoothedHead;
+        bool haveSmoothed;
+        Vector3 SmoothHead(Vector3 head)
+        {
+            float s = Smoothing != null ? Mathf.Clamp(Smoothing.Value, 0f, 0.95f) : 0f;
+            if (!haveSmoothed || s <= 0f) { smoothedHead = head; haveSmoothed = true; return head; }
+            float keep = Mathf.Pow(s, Time.unscaledDeltaTime * 60f);
+            smoothedHead = Vector3.Lerp(head, smoothedHead, keep);
+            return smoothedHead;
+        }
 
         // Pasa al nativo la posición y el tamaño del stage, y las opciones de imagen; y al renderizador, la profundidad.
         public void ApplyStage()
@@ -156,6 +191,7 @@ namespace SilksongVR
             EyeRenderer.PopOut = PopOut.Value;
             EyeRenderer.LimitDivergence = LimitDivergence == null || LimitDivergence.Value;
             EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
+            EyeRenderer.ClampToRoom = ClampToRoom == null || ClampToRoom.Value;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
@@ -208,6 +244,7 @@ namespace SilksongVR
             NativeBridge.DrainLog();
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
             if (InputBridge.KeyDown(KeyCode.F9)) RequestBurst();
+            if (Active && InputBridge.RecenterPressed()) { Recenter(); Plugin.Log.LogInfo("Recentrado pedido con atajo"); }
         }
 
         bool captureNext;
@@ -385,6 +422,8 @@ namespace SilksongVR
                     TakeView(info);
                 }
 
+                if (info.viewsValid != 0 && !wantRecenter && ScreenMode != null && ScreenMode.Value == "Follow") Follow(info);
+
                 if (info.shouldRender != 0)
                 {
                     sw.Reset();
@@ -453,7 +492,12 @@ namespace SilksongVR
                 e1 = new Vector3(0.0315f, 0f, 0f);
             }
             bool ok;
-            try { ok = EyeRenderer.Render((e0 + e1) * 0.5f, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
+            // Los dos ojos se mueven con la cabeza suavizada, pero conservan su separación real.
+            var head = (e0 + e1) * 0.5f;
+            var smooth = SmoothHead(head);
+            e0 += smooth - head;
+            e1 += smooth - head;
+            try { ok = EyeRenderer.Render(smooth, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
             catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
             if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("Todavía no hay cámaras del juego: se muestra el patrón de prueba"); }
             if (ok) loggedNoGame = false;
