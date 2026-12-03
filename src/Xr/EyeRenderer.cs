@@ -51,7 +51,15 @@ namespace SilksongVR
 
         // Fase 9: modo 2D (sin 3D ni head tracking, atajo F6) y profundidad del fondo lejano (BlurCamera) respecto al resto.
         public static bool Flat;
-        public static bool SameEyes;  // prueba de igualdad: los dos ojos desde el mismo punto
+        public static bool SameEyes;
+        // Ideas 3, tanda B
+        public static bool AutoDepth;          // profundidad automática por sala
+        public static float FloatingWindow;    // 0: sin ventana flotante; 1: tapa la separación del primer plano más cercano
+        static float autoSep = -1f;
+        // Z del fondo más lejano: la medida de la sala si la hay, si no la de los volcados.
+        public static float Far => RoomDepth.Far > 1f ? RoomDepth.Far : FarthestContent;
+        public static float Near => RoomDepth.Near < -1f ? RoomDepth.Near : -24f;
+        static Material maskMat;  // prueba de igualdad: los dos ojos desde el mismo punto
         // Experimental: aleja la cámara del juego (1 = como el juego). Los ojos se colocan Zoom veces más lejos del plano
         // jugable y la ventana al mundo crece igual: se ve más escenario, todo más pequeño, en la misma pantalla. Usa el
         // mismo mecanismo que acercar o alejar la cabeza (near/far corregidos), no cambia la proporción de la imagen.
@@ -79,7 +87,7 @@ namespace SilksongVR
             {
                 if (lastWidth == 0 || lastIpd < 0.001f) return -1f;
                 if (lastFlat) return 0f;
-                float dM = (PlaneX(1, FarthestContent) - PlaneX(0, FarthestContent)) / (2f * lastHalfW) * lastStageWidth;
+                float dM = (PlaneX(1, Far) - PlaneX(0, Far)) / (2f * lastHalfW) * lastStageWidth;
                 return dM * BackgroundDepth / lastIpd;
             }
         }
@@ -159,8 +167,17 @@ namespace SilksongVR
             float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
             float planeZ = PopOut * dist;
-            float gFar = 1f - (dist + planeZ) / (dist + FarthestContent);
+            float gFar = 1f - (dist + planeZ) / (dist + Far);
             float sep = Separation;
+            // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
+            // fondo aplicada), entre 0,3 y 2,5, y con un paso suave de una sala a otra.
+            if (AutoDepth && gFar > 0.01f)
+            {
+                float want = Mathf.Clamp(0.9f / (gFar * Mathf.Max(0.2f, BackgroundDepth)), 0.3f, 2.5f);
+                autoSep = autoSep < 0f ? want : Mathf.MoveTowards(autoSep, want, Time.unscaledDeltaTime * 1.5f);
+                sep = autoSep;
+            }
+            else autoSep = -1f;
             if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / gFar);
             EffectiveSeparation = sep;
 
@@ -244,6 +261,7 @@ namespace SilksongVR
                         cam.farClipPlane = savedFar;
                     }
 
+                    if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
                     WorldMs += Lap();
 
                     if (hud != null && hud.isActiveAndEnabled)
@@ -269,6 +287,47 @@ namespace SilksongVR
             }
             finally { InEyeRender = false; }
             return true;
+        }
+
+        // Ventana flotante (como en el cine 3D): lo que sale de la pantalla hacia ti y queda cortado por el borde confunde al
+        // cerebro (el borde está detrás pero lo tapa). Tapando una franja del borde izquierdo en el ojo izquierdo y del derecho
+        // en el derecho, el marco se ve tan cerca como el primer plano y deja de haber choque. El ancho es la separación del
+        // primer plano más cercano de la sala (del frame anterior), con un degradado para que no sea un corte duro. Se dibuja
+        // sobre el mundo y antes del HUD, así el HUD no se tapa.
+        static void DrawFloatingWindow(RenderTexture rt, int eye)
+        {
+            if (lastWidth == 0 || lastHalfW <= 0f) return;
+            float z = Near;
+            float frac = (PlaneX(0, z) - PlaneX(1, z)) / (2f * lastHalfW) * FloatingWindow;
+            if (frac <= 0.0005f) return;
+            float w = Mathf.Min(frac, 0.08f) * rt.width;
+            if (maskMat == null)
+            {
+                maskMat = new Material(Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
+                maskMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                maskMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                maskMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+                maskMat.SetInt("_ZWrite", 0);
+                maskMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+            }
+            var old = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0, rt.width, 0, rt.height);
+            maskMat.SetPass(0);
+            float h = rt.height, fade = w * 0.6f;
+            // Ojo izquierdo: borde izquierdo; ojo derecho: borde derecho. Negro entero y luego degradado hacia dentro.
+            float x0 = eye == 0 ? 0f : rt.width - w, x1 = eye == 0 ? w : rt.width;
+            GL.Begin(GL.QUADS);
+            GL.Color(Color.black);
+            GL.Vertex3(x0, 0, 0); GL.Vertex3(x1, 0, 0); GL.Vertex3(x1, h, 0); GL.Vertex3(x0, h, 0);
+            float inner = eye == 0 ? x1 : x0, outer = eye == 0 ? x1 + fade : x0 - fade;
+            GL.Color(Color.black); GL.Vertex3(inner, 0, 0);
+            GL.Color(new Color(0, 0, 0, 0)); GL.Vertex3(outer, 0, 0); GL.Vertex3(outer, h, 0);
+            GL.Color(Color.black); GL.Vertex3(inner, h, 0);
+            GL.End();
+            GL.PopMatrix();
+            RenderTexture.active = old;
         }
 
         // Frustum descentrado para un ojo desplazado (eyeX, eyeY) y a eyeDist del plano z = 0, que hace caer el rectángulo

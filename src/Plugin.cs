@@ -36,6 +36,7 @@ namespace SilksongVR
             menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
             menu.Sounds = Settings.Get<IntSetting>("Menú.Sounds");
 
+            RoomDepth.Hook();
             Rig = gameObject.AddComponent<XrRig>();
             Rig.PluginDir = System.IO.Path.GetDirectoryName(Info.Location);
             Rig.Distance = Settings.Get<FloatSetting>("Stage.Distance");
@@ -125,6 +126,7 @@ namespace SilksongVR
             InputBridge.Tick();
             Settings.Tick();
             Shortcuts.Tick(menu != null && menu.IsOpen);
+            RoomDepth.Tick();
             Checks.Tick();
         }
 
@@ -392,6 +394,20 @@ namespace SilksongVR
                 + "que tienes delante. 0 % solo da el paralaje natural de mover la cabeza.", phase: 9, format: "0%");
             turn.Changed += () => XrRig.TurnParallax = turn.Value;
             XrRig.TurnParallax = turn.Value;
+            // Ideas 3, tanda B (experimentales)
+            var autoDepth = Settings.AddBool(Depth, "AutoDepth", "Profundidad automática por sala", false,
+                "Experimental. Al entrar en cada sala mide hasta dónde llega su fondo y ajusta el 3D para que llegue al 90 % del límite "
+                + "cómodo: las salas poco profundas ganan volumen y las muy profundas no cansan la vista. Mientras está activa, "
+                + "«Profundidad 3D» no se usa (sí «Profundidad del fondo»).", phase: 9);
+            autoDepth.Changed += () => EyeRenderer.AutoDepth = autoDepth.Value;
+            EyeRenderer.AutoDepth = autoDepth.Value;
+            var floating = Settings.AddFloat(Depth, "FloatingWindow", "Ventana flotante", 0f, 0f, 1.5f, 0.1f,
+                "Experimental. Como en el cine 3D: tapa una franja del borde izquierdo en el ojo izquierdo y del derecho en el derecho, "
+                + "del ancho de la separación del primer plano más cercano. Así lo que sale de la pantalla y queda cortado por el borde "
+                + "no choca con el marco, y el borde se ve a la misma distancia. 100 % es el ancho exacto; el HUD no se tapa.",
+                phase: 9, format: "0%");
+            floating.Changed += () => EyeRenderer.FloatingWindow = floating.Value;
+            EyeRenderer.FloatingWindow = floating.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
@@ -399,7 +415,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Stage.PopOut", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
