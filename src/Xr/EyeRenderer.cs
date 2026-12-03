@@ -55,6 +55,9 @@ namespace SilksongVR
                 Plugin.Log.LogInfo("Cámaras del mundo por ojo: " + string.Join(", ", names) + (hud != null ? " + " + hud.name : ""));
             }
 
+            // Inventario y otras pantallas congeladas: ver FrozenView.
+            bool frozen = FrozenView.Active(out var frozenPlane, out var frozenCam, out float frozenBlur);
+
             float dist = -main.transform.position.z;  // el plano jugable es z = 0
             if (dist < 1f) dist = 38.1f;
             float aspect = rt0.width / (float)rt0.height;
@@ -88,7 +91,7 @@ namespace SilksongVR
 
                     foreach (var cam in worldCams)
                     {
-                        if (!cam.isActiveAndEnabled) continue;
+                        if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
                         var view = cam.worldToCameraMatrix;
                         float savedNear = cam.nearClipPlane, savedFar = cam.farClipPlane;
                         float n = Mathf.Max(savedNear + dz, 0.05f);
@@ -130,10 +133,12 @@ namespace SilksongVR
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
                         var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt.format);
                         Graphics.Blit(rt, big);
+                        RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
                         hud.Render();
                         hud.targetTexture = savedTarget;
+                        if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
                         Graphics.Blit(big, rt);
                         RenderTexture.ReleaseTemporary(big);
                     }
