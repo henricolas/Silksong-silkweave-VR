@@ -418,7 +418,7 @@ namespace SilksongVR
             // Partículas: pestaña propia
             const string Parts = "Partículas";
             void Part(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
-            var pCount = Settings.AddInt(Parts, "Count", "Cantidad", 60, 20, 200, 20,
+            var pCount = Settings.AddInt(Parts, "Count", "Cantidad", 60, 20, 400, 20,
                 "Cuántas motas hay a la vez.", phase: 9);
             Part(pCount, () => XrRig.ParticleCount = pCount.Value);
             var pSize = Settings.AddFloat(Parts, "Size", "Tamaño", 1f, 0.5f, 3f, 0.1f,
@@ -428,8 +428,8 @@ namespace SilksongVR
                 "Lo deprisa que flotan y suben. 0 % las deja quietas.", phase: 9, format: "0%");
             Part(pSpeed, () => XrRig.ParticleSpeed = pSpeed.Value);
             var pSpread = Settings.AddFloat(Parts, "Spread", "Alcance", 0f, 0f, 1f, 0.1f,
-                "0 %: solo entre tú y la pantalla. 100 %: por toda la sala, a los lados y por encima, más tenues cuanto más lejos "
-                + "de la pantalla.", phase: 9, format: "0%");
+                "0 %: solo entre tú y la pantalla. 100 %: por toda la sala, hasta 4 m a los lados, por encima y detrás de ti, "
+                + "más tenues cuanto más lejos de la pantalla. Con mucho alcance, sube la cantidad.", phase: 9, format: "0%");
             Part(pSpread, () => XrRig.ParticleSpread = pSpread.Value);
             var pBokeh = Settings.AddFloat(Parts, "Bokeh", "Desenfoque cercano", 0.6f, 0f, 1f, 0.1f,
                 "Las motas a menos de 60 cm de tus ojos se ven más grandes, suaves y tenues, como desenfocadas en una cámara.",
@@ -439,6 +439,15 @@ namespace SilksongVR
                 "Cuando la imagen se ilumina de golpe (golpes, explosiones, destellos), las motas brillan un instante.",
                 phase: 9, format: "0%");
             Part(pFlash, () => XrRig.ParticleFlash = pFlash.Value);
+            var pHead = Settings.AddFloat(Parts, "HeadReact", "Reacción a la cabeza", 0.5f, 0f, 1f, 0.1f,
+                "Al mover la cabeza deprisa, las motas cercanas se apartan y se dejan arrastrar, como si movieras el aire, y vuelven "
+                + "poco a poco.", phase: 9, format: "0%");
+            Part(pHead, () => XrRig.ParticleHead = pHead.Value);
+            var pTheme = Settings.AddFloat(Parts, "Themed", "Según la zona", 0f, 0f, 1f, 0.1f,
+                "Las motas cambian según los colores de la escena: brasas que suben en zonas cálidas o rojas, ceniza o nieve que "
+                + "cae en zonas frías o claras, esporas lentas en zonas verdes, y polvo en el resto. Cambian poco a poco.",
+                phase: 9, format: "0%");
+            Part(pTheme, () => XrRig.ParticleThemed = pTheme.Value);
             var gap = Settings.AddFloat(Room, "WallGap", "Separación de las paredes", 1.5f, 0.3f, 5f, 0.1f,
                 "Con «Sala con paredes»: distancia de los bordes de la pantalla a las paredes de los lados. Más lejos, la sala se "
                 + "siente más amplia.", phase: 9, unit: " m", format: "0.0");
@@ -459,7 +468,7 @@ namespace SilksongVR
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
-                "Partículas.Bokeh", "Partículas.Flash");
+                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");

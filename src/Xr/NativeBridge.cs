@@ -58,7 +58,8 @@ namespace SilksongVR
         public static SetFloatFn SetRoomSharpness;
         public static SetFloatFn SetParticles, SetWallGap;
         public static Float4Fn SetParticleLook;      // cantidad, tamaño, velocidad, alcance
-        public static SetSizeFloatFn SetParticleFx;  // desenfoque cercano, destellos  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
+        public static SetSizeFloatFn SetParticleFx;  // desenfoque cercano, destellos
+        public static SetSizeFloatFn SetParticleLife;  // reacción a la cabeza, motas según la zona  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
         public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
@@ -127,6 +128,7 @@ namespace SilksongVR
                 SetWallGap = Fn<SetFloatFn>(module, "SVR_SetWallGap");
                 SetParticleLook = Fn<Float4Fn>(module, "SVR_SetParticleLook");
                 SetParticleFx = Fn<SetSizeFloatFn>(module, "SVR_SetParticleFx");
+                SetParticleLife = Fn<SetSizeFloatFn>(module, "SVR_SetParticleLife");
             }
             catch (EntryPointNotFoundException e)
             {
