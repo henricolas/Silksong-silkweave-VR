@@ -3,14 +3,19 @@ using UnityEngine;
 
 namespace SilksongVR
 {
-    // Cuando no hay cámaras del juego (cargas entre escenas, salir al menú), los ojos se pintan de negro y encima se
-    // dibujan los canvas que estén a la vista sin cámara (ScreenSpaceOverlay, o ScreenSpaceCamera con su cámara destruida,
+    // Cuando no hay cámaras del juego (cargas, salir al menú, logos del arranque), se dibujan en plano las cámaras activas
+    // de la escena y encima los canvas que estén a la vista sin cámara (ScreenSpaceOverlay, o ScreenSpaceCamera con su cámara destruida,
     // como LoadingCanvas): así se ve la pantalla de carga en lugar del patrón de prueba. Es plano, igual en los dos ojos.
     internal static class FallbackUi
     {
         static Camera cam;
         struct Saved { public Canvas c; public RenderMode mode; public Camera cam; public float plane; }
         static readonly List<Saved> saved = new List<Saved>();
+        static Camera[] cams = new Camera[16];
+        static readonly System.Text.StringBuilder names = new System.Text.StringBuilder();
+        static string lastLog;
+        static readonly System.Comparison<Camera> byDepthCmp = (a, b) => (a == null ? 0f : a.depth).CompareTo(b == null ? 0f : b.depth);
+        static readonly IComparer<Camera> byDepth = Comparer<Camera>.Create(byDepthCmp);
 
         static Camera Cam()
         {
@@ -47,9 +52,32 @@ namespace SilksongVR
             }
             // Al tamaño de la pantalla, como el resto de la UI (si no, los canvas se reconstruyen enteros).
             var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt0.format);
+            var prev = RenderTexture.active;
+            RenderTexture.active = big;
+            GL.Clear(true, true, Color.black);
+            RenderTexture.active = prev;
+            // Las escenas sin GameCameras (logos y avisos del arranque, Pre_Menu_Intro) tienen sus propias cámaras, que
+            // dibujan en la pantalla del PC: se dibujan aquí también, en plano, por orden de profundidad.
+            int n = Camera.allCamerasCount;
+            if (cams.Length < n) cams = new Camera[n];
+            Camera.GetAllCameras(cams);
+            System.Array.Sort(cams, 0, n, byDepth);
+            names.Length = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var sc = cams[i];
+                if (sc == null || sc == c || sc.targetTexture != null) continue;
+                names.Append(sc.name).Append('(').Append(sc.depth).Append(") ");
+                var clear = sc.clearFlags;
+                sc.targetTexture = big;
+                try { sc.Render(); } finally { sc.targetTexture = null; sc.clearFlags = clear; }
+            }
+            c.clearFlags = CameraClearFlags.Depth;
             c.targetTexture = big;
             c.Render();
             c.targetTexture = null;
+            string list = names.ToString();
+            if (list != lastLog) { lastLog = list; Plugin.Log.LogInfo("Sin GameCameras se dibujan en plano: " + (list.Length > 0 ? list : "(ninguna cámara)") + "+ canvas sin cámara: " + saved.Count); }
             Graphics.Blit(big, rt0);
             Graphics.Blit(big, rt1);
             RenderTexture.ReleaseTemporary(big);
