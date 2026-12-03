@@ -20,7 +20,9 @@ namespace SilksongVR
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
-        public BoolSetting MonoCinematics;
+        public BoolSetting MonoCinematics, CatchUp;
+        public ChoiceSetting RefreshRate;
+        public string PerfText { get; private set; } = "-";
         public BoolSetting ClampToRoom;
         public ChoiceSetting Picture, Surround;
         public BoolSetting FlipY, TestPattern, FlipMenu, LimitDivergence;
@@ -49,6 +51,10 @@ namespace SilksongVR
         Vector3 viewPoint;
         Quaternion viewTurn = Quaternion.identity;
         bool loggedNoGame;
+        // Fase 8: ritmo del casco.
+        bool pacing;
+        double gameTime, lastDisplay;
+        int missedFrames;
 
         // Texto corto para el menú.
         public string Status
@@ -111,6 +117,7 @@ namespace SilksongVR
             if (Menu != null) Menu.WantVrTarget = false;
             Application.targetFrameRate = savedTargetFps;
             QualitySettings.vSyncCount = savedVsync;
+            StopPacing();
             try { CameraRenderScaled.RemoveForceFullResolution(this); } catch (Exception) { }
             OverlayCanvases.RestoreAll();
             HudLayers.Forget();
@@ -191,6 +198,8 @@ namespace SilksongVR
         public void ApplyStage()
         {
             float k = Intensity.Value;
+            if (NativeBridge.Loaded && RefreshRate != null)
+                NativeBridge.SetRefreshRate(float.TryParse(RefreshRate.Value, out float hz) ? hz : 0f);
             EyeRenderer.Separation = Depth.Value * k;
             EyeRenderer.PopOut = PopOut.Value;
             EyeRenderer.LimitDivergence = LimitDivergence == null || LimitDivergence.Value;
@@ -387,6 +396,7 @@ namespace SilksongVR
             float renderMsSum = 0f;
             int renderMsCount = 0;
             float worstFrame = 0f;  // el frame más largo del intervalo (los tirones se ven aquí)
+            double lastReal = 0;
             int longFrames = 0;     // frames que tardaron más de 1,5 periodos del casco
             var sw = new System.Diagnostics.Stopwatch();
             while (Active)
@@ -419,8 +429,12 @@ namespace SilksongVR
                 }
 
                 if (NativeBridge.BeginFrame(out var info, eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr()) == 0)
+                {
+                    StopPacing();
                     continue;  // sesión todavía sin arrancar o en pausa: el juego sigue en plano
+                }
                 if (info.periodMs > 0f) RefreshHz = 1000f / info.periodMs;
+                Pace(info);
 
                 // El stage se coloca cuando la sesión tiene el foco (estado 5). Antes, Virtual Desktop da una pose provisional.
                 if (info.viewsValid != 0 && wantRecenter && firstValidView < 0f) firstValidView = Time.realtimeSinceStartup;
@@ -455,7 +469,10 @@ namespace SilksongVR
                 submittedPairs++;
                 MotionProbe.Sample();
                 OverlayCanvases.Tick();
-                float dt = Time.unscaledDeltaTime;
+                // Tiempo real (con el ritmo del casco, unscaledDeltaTime es el paso que le damos al juego, no lo que tardó).
+                double nowReal = Time.realtimeSinceStartupAsDouble;
+                float dt = lastReal > 0 ? (float)(nowReal - lastReal) : 0f;
+                lastReal = nowReal;
                 if (dt > worstFrame) worstFrame = dt;
                 if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;
 
@@ -480,6 +497,11 @@ namespace SilksongVR
                         (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
                     Plugin.Log.LogInfo(MotionProbe.Report());
+                    float fps = (submittedPairs - pairsAtStat) / 5f;
+                    PerfText = string.Format("{0:F0}/{1:F0} fps · perdidos {2} · ojos {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
+                        AvailableRates.Length > 0 ? " · casco: " + AvailableRates : "");
+                    Plugin.Log.LogInfo(string.Format("Ritmo: frames del casco perdidos {0}, ritmo del casco {1}", missedFrames, pacing ? "activo" : "apagado"));
+                    missedFrames = 0;
                     worstFrame = 0f;
                     longFrames = 0;
                     pairsAtStat = submittedPairs;
@@ -487,6 +509,44 @@ namespace SilksongVR
                     renderMsCount = 0;
                     nextStat = Time.realtimeSinceStartup + 5f;
                 }
+            }
+        }
+
+        // Fase 8. Cada frame se muestra en el casco en info.displayTime. El paso de tiempo del frame siguiente se elige para
+        // que su estado del juego corresponda a la hora en que se verá (displayTime + un periodo): el movimiento avanza
+        // lo mismo en cada imagen aunque el PC tarde más o menos en cada frame. Si se pierde un frame del casco, la imagen
+        // llega un periodo tarde y ese periodo se suma al paso siguiente (recupera el tiempo, nunca cámara lenta).
+        void Pace(NativeBridge.FrameInfo info)
+        {
+            if (info.displayTime <= 0 || info.periodMs <= 0f) { StopPacing(); return; }
+            double t = info.displayTime / 1e9, period = info.periodMs / 1000.0;
+            if (lastDisplay > 0 && t - lastDisplay > period * 1.5) missedFrames += (int)Math.Round((t - lastDisplay) / period) - 1;
+            lastDisplay = t;
+            if (CatchUp == null || !CatchUp.Value) { StopPacing(keepDisplay: true); return; }
+            if (!pacing) { pacing = true; gameTime = t; }
+            double err = t - gameTime;  // lo que el estado del juego va por detrás de la imagen que se está mostrando
+            if (Math.Abs(err) > period * 6) { gameTime = t; err = 0; }  // tras una carga larga no se intenta recuperar todo
+            double step = Math.Min(period * 4, Math.Max(period * 0.25, period + err));
+            Time.captureDeltaTime = (float)step;
+            gameTime += step;
+        }
+
+        void StopPacing(bool keepDisplay = false)
+        {
+            if (pacing) Time.captureDeltaTime = 0f;
+            pacing = false;
+            if (!keepDisplay) lastDisplay = 0;
+        }
+
+        static readonly StringBuilder ratesBuf = new StringBuilder(128);
+        public string AvailableRates
+        {
+            get
+            {
+                if (!NativeBridge.Loaded || NativeBridge.RefreshRates == null) return "";
+                ratesBuf.Length = 0;
+                NativeBridge.RefreshRates(ratesBuf, ratesBuf.Capacity);
+                return ratesBuf.ToString().Trim();
             }
         }
 

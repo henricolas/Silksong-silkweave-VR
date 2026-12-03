@@ -58,8 +58,10 @@ namespace SilksongVR
             Rig.UiDepth = Settings.Get<FloatSetting>("Profundidad.Ui");
             Rig.MenuDepth = Settings.Get<FloatSetting>("Profundidad.Menus");
             Rig.MonoCinematics = Settings.Get<BoolSetting>("Profundidad.MonoCinematics");
+            Rig.RefreshRate = Settings.Get<ChoiceSetting>("Imagen.RefreshRate");
+            Rig.CatchUp = Settings.Get<BoolSetting>("Imagen.CatchUp");
             Rig.Menu = menu;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -145,8 +147,15 @@ namespace SilksongVR
                 "Auto: Steady. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido pero en SteamVR da tirones.", phase: 4);
             Settings.AddChoice(Img, "Surround", "Alrededor", "Black", new[] { "Black", "Green", "Transparent" },
                 "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 4);
-            Settings.AddBool(Img, "CatchUp", "Recuperar frames", true,
-                "Si el PC pierde un frame del casco, el juego recupera el tiempo en el siguiente y nunca va a cámara lenta.", phase: 8);
+            Settings.AddChoice(Img, "RefreshRate", "Frecuencia del casco", "Auto", new[] { "Auto", "72", "90", "120", "144" },
+                "Hz a los que va el casco y, con él, el juego. Auto deja la de SteamVR. Si el PC no llega (frames perdidos en «Rendimiento»), "
+                + "baja a 90 o 72. Si el casco no ofrece esa frecuencia se usa la más cercana.", phase: 8);
+            Settings.AddBool(Img, "CatchUp", "Ritmo del casco", true,
+                "El tiempo del juego avanza exactamente lo que avanza la imagen del casco: movimiento más regular. Si el PC pierde un frame, "
+                + "el juego recupera el tiempo en el siguiente y nunca va a cámara lenta.", phase: 8);
+            Settings.AddInfo(Img, "Perf", "Rendimiento", () => Rig == null ? "-" : Rig.PerfText,
+                "Frames por segundo enviados al casco, frames del casco perdidos en los últimos 5 s y lo que tarda el PC en dibujar los ojos. "
+                + "Frecuencias que ofrece el casco al final.", phase: 8);
 
             Settings.AddInfo(Dev, "VrStatus", "Estado de VR", () => Rig == null ? "-" : Rig.Status,
                 "Estado de OpenXR. Si falla, el motivo aparece aquí al seleccionar «VR de prueba» y en BepInEx/LogOutput.log.");

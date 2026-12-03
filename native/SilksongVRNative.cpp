@@ -44,6 +44,7 @@ struct FrameInfo {
     int sessionState;   // XrSessionState
     float periodMs;     // the runtime's frame period
     EyeView eye[2];
+    long long displayTime;  // predicted display time of this frame, in ns (XrTime)
 };
 #pragma pack(pop)
 
@@ -108,6 +109,14 @@ static ID3D11RasterizerState* g_noCull;
 static std::mutex g_frameLock;
 static std::deque<PendingFrame> g_frames;
 static unsigned long long g_submitted, g_submittedLayers, g_skippedAcquire;
+
+// Phase 8: headset refresh rate (XR_FB_display_refresh_rate, offered by SteamVR among others).
+static bool g_offersRefresh, g_hasRefresh;
+static PFN_xrEnumerateDisplayRefreshRatesFB p_enumRates;
+static PFN_xrGetDisplayRefreshRateFB p_getRate;
+static PFN_xrRequestDisplayRefreshRateFB p_requestRate;
+static std::vector<float> g_rates;
+static volatile LONG g_wantRateX100 = 0, g_appliedRateX100 = -1;  // 0: leave the runtime's choice
 
 struct Swap { XrSwapchain handle; std::vector<XrSwapchainImageD3D11KHR> images; };
 static Swap g_swap[2];
@@ -736,6 +745,8 @@ static bool StartXr() {
                     line += ' ';
                 }
                 if (!line.empty()) Log("extensions: %s", line.c_str());
+                for (uint32_t i = 0; i < n; i++)
+                    if (strcmp(props[i].extensionName, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME) == 0) g_offersRefresh = true;
                 Log("extensions offered: %u", n);
             }
         }
@@ -743,13 +754,13 @@ static bool StartXr() {
 
     PFN_xrCreateInstance createInstance;
     if (!GetFn("xrCreateInstance", createInstance)) return false;
-    const char* exts[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME};
+    const char* exts[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME};
     XrInstanceCreateInfo ici{XR_TYPE_INSTANCE_CREATE_INFO};
     strcpy_s(ici.applicationInfo.applicationName, "SilksongVR");
     ici.applicationInfo.applicationVersion = 1;
     strcpy_s(ici.applicationInfo.engineName, "Unity 6");
     ici.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
-    ici.enabledExtensionCount = 1;
+    ici.enabledExtensionCount = g_offersRefresh ? 2 : 1;
     ici.enabledExtensionNames = exts;
     XrResult created = createInstance(&ici, &g_inst);
     if (created == XR_ERROR_RUNTIME_UNAVAILABLE) {
@@ -852,6 +863,29 @@ static bool StartXr() {
     sci.next = &bind;
     sci.systemId = g_sys;
     XRCHECK(createSession(g_inst, &sci, &g_sess));
+
+    g_hasRefresh = false;
+    g_rates.clear();
+    g_appliedRateX100 = -1;
+    if (g_offersRefresh && GetFn("xrEnumerateDisplayRefreshRatesFB", p_enumRates) && GetFn("xrGetDisplayRefreshRateFB", p_getRate) &&
+        GetFn("xrRequestDisplayRefreshRateFB", p_requestRate)) {
+        uint32_t n = 0;
+        if (XR_SUCCEEDED(p_enumRates(g_sess, 0, &n, nullptr)) && n) {
+            g_rates.resize(n);
+            if (XR_SUCCEEDED(p_enumRates(g_sess, n, &n, g_rates.data()))) {
+                g_hasRefresh = true;
+                std::string line;
+                char b[32];
+                for (float r : g_rates) { snprintf(b, sizeof(b), "%.1f ", r); line += b; }
+                float cur = 0;
+                p_getRate(g_sess, &cur);
+                Log("refresh rates: %s(now %.1f Hz)", line.c_str(), cur);
+            }
+        }
+        if (!g_hasRefresh) Log("refresh rates: the runtime lists none");
+    } else {
+        Log("refresh rates: XR_FB_display_refresh_rate not offered, the rate is the one set in the runtime");
+    }
 
     PFN_xrCreateReferenceSpace createSpace;
     if (!GetFn("xrCreateReferenceSpace", createSpace)) return false;
@@ -1134,6 +1168,9 @@ API int SVR_BeginFrame(FrameInfo* out, void* left, void* right) {
                 g_running = 0;
                 p_endSession(g_sess);
             }
+        } else if (ev.type == XR_TYPE_EVENT_DATA_DISPLAY_REFRESH_RATE_CHANGED_FB) {
+            auto* c = (XrEventDataDisplayRefreshRateChangedFB*)&ev;
+            Log("refresh rate changed: %.1f -> %.1f Hz", c->fromDisplayRefreshRate, c->toDisplayRefreshRate);
         } else if (ev.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
             Log("the runtime is going away");
         }
@@ -1142,12 +1179,25 @@ API int SVR_BeginFrame(FrameInfo* out, void* left, void* right) {
     out->sessionState = (int)g_xrState;
     if (!g_running) return 0;
 
+    LONG want = g_wantRateX100;
+    if (g_hasRefresh && want != g_appliedRateX100) {
+        g_appliedRateX100 = want;
+        if (want > 0) {
+            // The closest rate the headset offers.
+            float best = 0, target = want / 100.0f;
+            for (float r : g_rates) if (best == 0 || fabsf(r - target) < fabsf(best - target)) best = r;
+            XrResult rr = p_requestRate(g_sess, best);
+            Log("refresh rate request %.1f Hz (asked %.1f): %d", best, target, (int)rr);
+        }
+    }
+
     XrFrameState fs{XR_TYPE_FRAME_STATE};
     XrResult r = p_waitFrame(g_sess, nullptr, &fs);
     if (XR_FAILED(r)) { Log("xrWaitFrame failed: %d", (int)r); return 0; }
     out->running = 1;
     out->shouldRender = fs.shouldRender ? 1 : 0;
     out->periodMs = (float)(fs.predictedDisplayPeriod / 1e6);
+    out->displayTime = fs.predictedDisplayTime;
     PendingFrame f{fs.predictedDisplayTime, fs.predictedDisplayPeriod, fs.shouldRender != 0, {(ID3D11Texture2D*)left, (ID3D11Texture2D*)right}, false};
     if (fs.shouldRender) {
         XrViewLocateInfo li{XR_TYPE_VIEW_LOCATE_INFO};
@@ -1191,4 +1241,15 @@ API void SVR_Stats(unsigned int* frames, unsigned int* layers, unsigned int* ski
     *frames = (unsigned int)g_submitted;
     *layers = (unsigned int)g_submittedLayers;
     *skipped = (unsigned int)g_skippedAcquire;
+}
+
+// Phase 8: 0 leaves the rate the runtime picked; any other value asks for the closest rate the headset offers.
+API void SVR_SetRefreshRate(float hz) { g_wantRateX100 = (LONG)(hz * 100.0f + 0.5f); }
+
+// The rates the headset offers, separated by spaces ("" if the runtime cannot change them).
+API void SVR_RefreshRates(char* text, int size) {
+    std::string line;
+    char b[32];
+    if (g_hasRefresh) for (float r : g_rates) { snprintf(b, sizeof(b), "%.0f ", r); line += b; }
+    strncpy_s(text, size, line.c_str(), _TRUNCATE);
 }

@@ -23,6 +23,7 @@ namespace SilksongVR
             public int running, shouldRender, viewsValid, sessionState;
             public float periodMs;
             public EyeView eye0, eye1;
+            public long displayTime;  // hora prevista en que el casco mostrará este frame (ns, XrTime)
         }
 
         [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string path);
@@ -46,13 +47,13 @@ namespace SilksongVR
         public static IntFn State, RecommendedWidth, LastError, ActiveLayer, CanSeeThrough;
         public static SetStageFn SetStage;
         public static SetSizeFn SetSize;
-        public static SetFloatFn SetSharpen;
+        public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
         public static StartFn Start;
         public static BeginFrameFn BeginFrame;
         public static PopLogFn PopLog;
         public static StatsFn Stats;
-        public static TextFn FailedLayers;
+        public static TextFn FailedLayers, RefreshRates;
         public static RuntimeInfoFn RuntimeInfo;
         public static DumpNextFn DumpNext;
 
@@ -101,6 +102,8 @@ namespace SilksongVR
                 FailedLayers = Fn<TextFn>(module, "SVR_FailedLayers");
                 SetSurround = Fn<SetIntFn>(module, "SVR_SetSurround");
                 CanSeeThrough = Fn<IntFn>(module, "SVR_CanSeeThrough");
+                SetRefreshRate = Fn<SetFloatFn>(module, "SVR_SetRefreshRate");
+                RefreshRates = Fn<TextFn>(module, "SVR_RefreshRates");
             }
             catch (EntryPointNotFoundException e)
             {
