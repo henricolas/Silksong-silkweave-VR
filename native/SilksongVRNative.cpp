@@ -94,6 +94,7 @@ static int g_glowMips;
 static volatile LONG g_room = 0;
 static volatile float g_floor[6] = {0, -1.2f, -2, 0, 1, 1.0f};  // origin x, y, z, turn y, w, stage bottom height above floor
 static volatile float g_roomReflect = 0.6f, g_roomDist = 2;      // reflection strength, distance from the player to the stage
+static volatile float g_roomSharp = 0.6f;                         // reflection sharpness 0..1 (which mip level it reads)
 static ID3D11PixelShader* g_floorPs;
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
@@ -422,7 +423,7 @@ cbuffer Stage : register(b0) {
     float4 glow;       // extra size around the stage as a fraction of its width and height, strength, blur mip level
     float4 glow2;      // glow size in metres, spread of the samples in x and y
     float4 room;       // floor width, how far behind the stage, how far in front (towards and past the player), stage bottom height
-    float4 room2;      // reflection strength, blur mip level, ambient light strength, 0
+    float4 room2;      // reflection strength, reflection mip level, ambient light strength, blur mip level for the light
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -453,7 +454,7 @@ float4 floorps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float v = saturate(1 - (d + room.w) / size.y);                           // mirrored: further away shows higher up
     float3 refl = glowSrc.SampleLevel(linearClamp, float2(saturate(u), v), room2.y).rgb;
     col += refl * room2.x * across * exp(-d / max(0.5 * size.y, 0.1));
-    float3 edge = glowSrc.SampleLevel(linearClamp, float2(saturate(u), 1), room2.y + 1).rgb;
+    float3 edge = glowSrc.SampleLevel(linearClamp, float2(saturate(u), 1), room2.w).rgb;
     col += edge * room2.z * 0.6 * exp(-length(float2(max(abs(p.x) - size.x * 0.5, 0), d)) / max(glow2.x, 0.2));
     float fade = saturate(1 - length(p / float2(room.x * 0.5, p.y < 0 ? room.y : room.z)));
     return float4(col, fade * fade * (3 - 2 * fade));
@@ -729,7 +730,10 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             fx[12] = fx[13] = 0;  // glow.xy: the floor mesh is not scaled in the vertex shader
             fx[16] = g_glowSize;
             fx[20] = kFloorW; fx[21] = kFloorBack; fx[22] = g_roomDist + 3; fx[23] = g_floor[5];
-            fx[24] = g_roomReflect; fx[25] = fmaxf(0.0f, (float)g_glowMips - 6.0f); fx[26] = g_glow; fx[27] = 0;
+            // Sharpness 0: about 50 pixels across (very blurred); 1: about 1000.
+            float sharp = fminf(fmaxf(g_roomSharp, 0.0f), 1.0f);
+            fx[24] = g_roomReflect; fx[25] = fmaxf(0.0f, (float)g_glowMips - (6.0f + 4.5f * sharp)); fx[26] = g_glow;
+            fx[27] = fmaxf(0.0f, (float)g_glowMips - 5.0f);
             FloorMesh(f.pose[e], f.fov[e], fcb);
             g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, fcb, 0, 0);
             g_ctx->PSSetShader(g_floorPs, nullptr, 0);
@@ -1344,6 +1348,8 @@ API void SVR_SetGlowBlur(float blur) { g_glowBlur = blur; }
 
 // Virtual room: mode 0 off, 1 dark room with a glossy floor. The floor origin is on the floor under the stage centre,
 // turned like the stage (quaternion y, w); stageBottom is the height of the stage's bottom edge above the floor.
+API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
+
 API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
     g_room = mode;
     g_floor[0] = ox; g_floor[1] = oy; g_floor[2] = oz; g_floor[3] = qy; g_floor[4] = qw; g_floor[5] = stageBottom;

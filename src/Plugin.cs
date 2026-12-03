@@ -76,6 +76,7 @@ namespace SilksongVR
             Rig.Height = Settings.Get<FloatSetting>("Stage.Height");
             Rig.Room = Settings.Get<ChoiceSetting>("Sala.Room");
             Rig.RoomReflection = Settings.Get<FloatSetting>("Sala.Reflection");
+            Rig.RoomSharpness = Settings.Get<FloatSetting>("Sala.Sharpness");
             Rig.FloorEyeHeight = Settings.Get<FloatSetting>("Sala.EyeHeight");
             Rig.CameraZoom = Settings.Get<FloatSetting>("Stage.CameraZoom");
             Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
@@ -87,7 +88,7 @@ namespace SilksongVR
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
                 Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
-                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight })
+                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight, Rig.RoomSharpness })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -276,6 +277,8 @@ namespace SilksongVR
                 + "refleja la imagen, muy difuminada, y recoge la luz ambiental. Solo con el modo de imagen Steady.", phase: 9);
             Settings.AddFloat(Room, "Reflection", "Reflejo en el suelo", 0.6f, 0f, 1f, 0.05f,
                 "Cuánto se refleja la pantalla en el suelo de la sala.", phase: 9, format: "0%");
+            Settings.AddFloat(Room, "Sharpness", "Nitidez del reflejo", 0.6f, 0f, 1f, 0.05f,
+                "Bajo: un reflejo muy difuminado, como un suelo mate. Alto: casi un espejo.", phase: 9, format: "0%");
             Settings.AddFloat(Room, "EyeHeight", "Altura de tus ojos sobre el suelo", 1.2f, 0.6f, 1.9f, 0.05f,
                 "Dónde está el suelo virtual: unos 1,2 m sentado, 1,6 m de pie, menos si juegas recostado. Se mide desde el último "
                 + "recentrado.", phase: 9, format: "0.00", unit: " m");
