@@ -74,6 +74,9 @@ namespace SilksongVR
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
             Rig.CinemaScale = Settings.Get<FloatSetting>("Stage.CinemaScale");
             Rig.Height = Settings.Get<FloatSetting>("Stage.Height");
+            Rig.Room = Settings.Get<ChoiceSetting>("Sala.Room");
+            Rig.RoomReflection = Settings.Get<FloatSetting>("Sala.Reflection");
+            Rig.FloorEyeHeight = Settings.Get<FloatSetting>("Sala.EyeHeight");
             Rig.CameraZoom = Settings.Get<FloatSetting>("Stage.CameraZoom");
             Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
             Rig.Flat = Settings.Get<BoolSetting>("Profundidad.Flat");
@@ -84,7 +87,7 @@ namespace SilksongVR
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
                 Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
-                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom })
+                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -157,7 +160,7 @@ namespace SilksongVR
         // marcadas como pendientes hasta que su fase las implemente.
         static void RegisterSettings()
         {
-            const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Dev = "Desarrollo", Menu = "Menú";
+            const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Room = "Sala", Dev = "Desarrollo", Menu = "Menú";
 
             Settings.AddChoice(Stage, "Preset", "Perfil", "Personalizado", new[] { "Personalizado", "Diorama", "Pantalla grande", "Cine" },
                 "Ajusta de golpe distancia, ancho, profundidad y salida de la pantalla. Diorama: pequeña y cerca, mucha profundidad. "
@@ -267,6 +270,15 @@ namespace SilksongVR
             Settings.AddInfo(Img, "Perf", "Rendimiento", () => Rig == null ? "-" : Rig.PerfText,
                 "Frames por segundo enviados al casco, frames del casco perdidos en los últimos 5 s y lo que tarda el PC en dibujar los ojos. "
                 + "Frecuencias que ofrece el casco al final.", phase: 8);
+
+            Settings.AddChoice(Room, "Room", "Entorno", "Ninguno", new[] { "Ninguno", "Sala oscura" },
+                "Ninguno: la pantalla flota en el color de «Alrededor». Sala oscura: un suelo oscuro y brillante bajo la pantalla que "
+                + "refleja la imagen, muy difuminada, y recoge la luz ambiental. Solo con el modo de imagen Steady.", phase: 9);
+            Settings.AddFloat(Room, "Reflection", "Reflejo en el suelo", 0.6f, 0f, 1f, 0.05f,
+                "Cuánto se refleja la pantalla en el suelo de la sala.", phase: 9, format: "0%");
+            Settings.AddFloat(Room, "EyeHeight", "Altura de tus ojos sobre el suelo", 1.2f, 0.6f, 1.9f, 0.05f,
+                "Dónde está el suelo virtual: unos 1,2 m sentado, 1,6 m de pie, menos si juegas recostado. Se mide desde el último "
+                + "recentrado.", phase: 9, format: "0.00", unit: " m");
 
             Settings.AddInfo(Dev, "VrStatus", "Estado de VR", () => Rig == null ? "-" : Rig.Status,
                 "Estado de OpenXR. Si falla, el motivo aparece aquí al pulsar «VR» y en BepInEx/LogOutput.log.");

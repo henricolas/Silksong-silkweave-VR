@@ -89,6 +89,13 @@ static ID3D11BlendState* g_blendAdd;    // the glow over the surround
 static ID3D11Texture2D* g_glowTex[2];   // copy of the eye image with all its mip levels (the small ones are the blur)
 static ID3D11ShaderResourceView* g_glowSrv[2];
 static int g_glowMips;
+// Virtual room (Phase 9): a dark glossy floor under the stage that reflects it, very blurred. The floor frame: origin on
+// the floor under the stage centre, turned like the stage (yaw only), x right, z towards the player.
+static volatile LONG g_room = 0;
+static volatile float g_floor[6] = {0, -1.2f, -2, 0, 1, 1.0f};  // origin x, y, z, turn y, w, stage bottom height above floor
+static volatile float g_roomReflect = 0.6f, g_roomDist = 2;      // reflection strength, distance from the player to the stage
+static ID3D11PixelShader* g_floorPs;
+static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
 static int g_recW, g_recH, g_newW, g_newH;
 static int64_t g_format;
@@ -414,6 +421,8 @@ cbuffer Stage : register(b0) {
     float4 surround;   // colour around the stage
     float4 glow;       // extra size around the stage as a fraction of its width and height, strength, blur mip level
     float4 glow2;      // glow size in metres, spread of the samples in x and y
+    float4 room;       // floor width, how far behind the stage, how far in front (towards and past the player), stage bottom height
+    float4 room2;      // reflection strength, blur mip level, ambient light strength, 0
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -433,6 +442,23 @@ float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float k = glow.z * (1 - d) * (1 - d);
     return float4(g * k, k);
 }
+// The floor: uv.x across, uv.y from the far end (0) to the near end (1). It reflects the bottom of the stage (mirrored and
+// blurred, fading with the distance) and catches the ambient light. It fades out at its edges.
+float4 floorps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float2 p = float2((uv.x - 0.5) * room.x, lerp(-room.y, room.z, uv.y));  // metres; the stage stands at p.y = 0
+    float3 col = float3(0.012, 0.012, 0.016);
+    float d = max(p.y, 0);                                                  // distance in front of the stage
+    float u = p.x / size.x + 0.5;
+    float across = saturate(1 - max(abs(u - 0.5) - 0.5, 0) * size.x / max(0.35 * size.x, 0.1));
+    float v = saturate(1 - (d + room.w) / size.y);                           // mirrored: further away shows higher up
+    float3 refl = glowSrc.SampleLevel(linearClamp, float2(saturate(u), v), room2.y).rgb;
+    col += refl * room2.x * across * exp(-d / max(0.5 * size.y, 0.1));
+    float3 edge = glowSrc.SampleLevel(linearClamp, float2(saturate(u), 1), room2.y + 1).rgb;
+    col += edge * room2.z * 0.6 * exp(-length(float2(max(abs(p.x) - size.x * 0.5, 0), d)) / max(glow2.x, 0.2));
+    float fade = saturate(1 - length(p / float2(room.x * 0.5, p.y < 0 ? room.y : room.z)));
+    return float4(col, fade * fade * (3 - 2 * fade));
+}
+
 float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 c = src.Sample(linearClamp, uv).rgb;
     if (size.z > 0.5) c = pow(max(c, 0), 1.0 / 2.2);
@@ -463,6 +489,10 @@ static bool CreateStagePass() {
     }
     g_dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &g_stageVs);
     g_dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &g_stagePs);
+    ID3DBlob* floorBlob = nullptr;
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "floorps", "ps_5_0", 0, 0, &floorBlob, &err)))
+        g_dev->CreatePixelShader(floorBlob->GetBufferPointer(), floorBlob->GetBufferSize(), nullptr, &g_floorPs);
+    else Log("virtual room off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
     ID3DBlob* glowBlob = nullptr;
     if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "glowps", "ps_5_0", 0, 0, &glowBlob, &err)))
         g_dev->CreatePixelShader(glowBlob->GetBufferPointer(), glowBlob->GetBufferSize(), nullptr, &g_glowPs);
@@ -482,7 +512,7 @@ static bool CreateStagePass() {
     bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
     g_dev->CreateBlendState(&bd, &g_blendAdd);
     D3D11_BUFFER_DESC cb{};
-    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 5);
+    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 7);
     cb.Usage = D3D11_USAGE_DEFAULT;
     cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     g_dev->CreateBuffer(&cb, nullptr, &g_stageCb);
@@ -592,6 +622,26 @@ static void StageMesh(const XrPosef& eye, const XrFovf& fov, float* out, float s
     }
 }
 
+// The floor in the eye's clip space, as a strip of columns like the stage (row 0 the far end, row 1 the near end).
+static void FloorMesh(const XrPosef& eye, const XrFovf& fov, float* out) {
+    XrQuaternionf turn{0, g_floor[3], 0, g_floor[4]};
+    XrQuaternionf inv{-eye.orientation.x, -eye.orientation.y, -eye.orientation.z, eye.orientation.w};
+    float l = tanf(fov.angleLeft), r = tanf(fov.angleRight), u = tanf(fov.angleUp), d = tanf(fov.angleDown);
+    const float n = 0.05f, f = 100.0f;
+    float front = g_roomDist + 3;
+    for (int i = 0; i < 2 * (kCols + 1); i++) {
+        int col = i >> 1;
+        V3 local{-kFloorW * 0.5f + kFloorW * col / kCols, 0, (i & 1) ? front : -kFloorBack};
+        V3 w = Rotate(turn, local);
+        V3 rel{g_floor[0] + w.x - eye.position.x, g_floor[1] + w.y - eye.position.y, g_floor[2] + w.z - eye.position.z};
+        V3 v = Rotate(inv, rel);
+        out[i * 4 + 0] = (2 * v.x + (l + r) * v.z) / (r - l);
+        out[i * 4 + 1] = (2 * v.y + (u + d) * v.z) / (u - d);
+        out[i * 4 + 2] = (f / (f - n)) * -v.z - f * n / (f - n);
+        out[i * 4 + 3] = -v.z;
+    }
+}
+
 // Draws the eye image onto the stage inside the eye's full view and fills one projection view. The pose and lens are
 // the ones this eye image was rendered from, so the runtime's correction for late head motion matches the picture.
 static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompositionLayerProjectionView& view) {
@@ -621,9 +671,9 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
     ID3D11ShaderResourceView* srv = nullptr;
     bool ok = rtv && SUCCEEDED(MakeSrv(image, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, &srv));
     if (ok) {
-        static float cb[4 * (2 * (kCols + 1) + 5)];
+        static float cb[4 * (2 * (kCols + 1) + 7)];
         float* extra = cb + 4 * 2 * (kCols + 1);
-        memset(extra, 0, sizeof(float) * 4 * 5);
+        memset(extra, 0, sizeof(float) * 4 * 7);
         extra[0] = g_bright; extra[1] = g_contrast; extra[2] = g_saturation; extra[3] = g_feather;
         extra[4] = g_stage[3]; extra[5] = g_stage[4]; extra[6] = srgb ? 1.0f : 0.0f; extra[7] = (float)kCols;
         ID3DDeviceContextState* unityState = nullptr;
@@ -636,10 +686,14 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         memcpy(extra + 8, surround, sizeof(surround));
         g_ctx->ClearRenderTargetView(rtv, surround);
         // Ambient light: copy the eye image, make its small mip levels (the blur) and draw a larger mesh behind the stage.
-        bool glow = g_glow > 0.001f && g_glowPs && g_glowSrv[e] && g_blendAdd && g_glowMips > 0;
-        if (glow) {
+        bool haveGlowTex = g_glowSrv[e] && g_glowMips > 0;
+        bool glow = g_glow > 0.001f && g_glowPs && g_blendAdd && haveGlowTex;
+        bool room = g_room != 0 && g_floorPs && haveGlowTex;
+        if (glow || room) {
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
+        }
+        if (glow) {
             float gm = g_glowSize;
             // cbuffer after vert[]: look 0-3, size 4-7, surround 8-11, glow 12-15, glow2 16-19.
             extra[12] = gm / fmaxf(g_stage[3], 0.01f);
@@ -667,6 +721,24 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->PSSetConstantBuffers(0, 1, &g_stageCb);  // the picture options and the stage size are read per pixel
         g_ctx->PSSetSamplers(0, 1, &g_linear);
         g_ctx->PSSetShaderResources(0, 1, &srv);
+        if (room) {
+            // The floor first (the glow and the stage go over it). Its own mesh and values in the same constant buffer.
+            static float fcb[4 * (2 * (kCols + 1) + 7)];
+            memcpy(fcb, cb, sizeof(fcb));
+            float* fx = fcb + 4 * 2 * (kCols + 1);
+            fx[12] = fx[13] = 0;  // glow.xy: the floor mesh is not scaled in the vertex shader
+            fx[16] = g_glowSize;
+            fx[20] = kFloorW; fx[21] = kFloorBack; fx[22] = g_roomDist + 3; fx[23] = g_floor[5];
+            fx[24] = g_roomReflect; fx[25] = fmaxf(0.0f, (float)g_glowMips - 6.0f); fx[26] = g_glow; fx[27] = 0;
+            FloorMesh(f.pose[e], f.fov[e], fcb);
+            g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, fcb, 0, 0);
+            g_ctx->PSSetShader(g_floorPs, nullptr, 0);
+            g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
+            g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
+            g_ctx->Draw(2 * (kCols + 1), 0);
+            g_ctx->PSSetShader(g_stagePs, nullptr, 0);
+            if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);  // the glow mesh again
+        }
         if (glow) {
             g_ctx->PSSetShader(g_glowPs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
@@ -1269,6 +1341,15 @@ API void SVR_SetStageTilt(float qx, float qy, float qz, float qw) { g_stageQx = 
 // Phase 9 picture options of the in-eye stage (Steady only).
 API void SVR_SetGlow(float strength, float sizeMetres) { g_glow = strength; g_glowSize = sizeMetres; }
 API void SVR_SetGlowBlur(float blur) { g_glowBlur = blur; }
+
+// Virtual room: mode 0 off, 1 dark room with a glossy floor. The floor origin is on the floor under the stage centre,
+// turned like the stage (quaternion y, w); stageBottom is the height of the stage's bottom edge above the floor.
+API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
+    g_room = mode;
+    g_floor[0] = ox; g_floor[1] = oy; g_floor[2] = oz; g_floor[3] = qy; g_floor[4] = qw; g_floor[5] = stageBottom;
+    g_roomReflect = reflection;
+    g_roomDist = playerDistance;
+}
 
 API void SVR_SetLook(float brightness, float contrast, float saturation, float softEdgeMetres, float curveRadiusMetres) {
     g_bright = brightness; g_contrast = contrast; g_saturation = saturation; g_feather = softEdgeMetres; g_curve = curveRadiusMetres;

@@ -52,7 +52,9 @@ namespace SilksongVR
         public static SetSizeFn SetSize;
         public static Float4Fn SetStageTilt;  // cuaternión completo del stage (x, y, z, w), después de SetStage
         public static Float5Fn SetLook;
-        public static SetFloatFn SetGlowBlur;  // desenfoque de la luz ambiental, 0 a 1
+        public static SetFloatFn SetGlowBlur;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetRoomFn(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance);
+        public static SetRoomFn SetRoom;  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
         public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
@@ -115,6 +117,7 @@ namespace SilksongVR
                 SetLook = Fn<Float5Fn>(module, "SVR_SetLook");
                 SetGlow = Fn<SetSizeFloatFn>(module, "SVR_SetGlow");
                 SetGlowBlur = Fn<SetFloatFn>(module, "SVR_SetGlowBlur");
+                SetRoom = Fn<SetRoomFn>(module, "SVR_SetRoom");
             }
             catch (EntryPointNotFoundException e)
             {

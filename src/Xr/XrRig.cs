@@ -23,7 +23,8 @@ namespace SilksongVR
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
         public BoolSetting Flat;
-        public FloatSetting CameraZoom;
+        public FloatSetting CameraZoom, RoomReflection, FloorEyeHeight;
+        public ChoiceSetting Room;
         public ChoiceSetting AutoRecenter;
 
         // Fase 9: tamaño y distancia efectivos del stage. Durante las cinemáticas la pantalla crece (y se aleja la mitad,
@@ -250,6 +251,12 @@ namespace SilksongVR
                 curve > 0.001f ? EffDistance / curve : 0f);
             NativeBridge.SetGlow(Glow != null ? Glow.Value : 0f, (GlowSize != null ? GlowSize.Value : 0.3f) * EffWidth);
             NativeBridge.SetGlowBlur(GlowBlur != null ? GlowBlur.Value : 0.5f);
+            // Sala virtual: el suelo está EyeHeight por debajo de los ojos al recentrar, bajo el centro de la pantalla y girado
+            // como ella (solo el giro horizontal: el suelo sigue horizontal aunque la pantalla se incline).
+            int room = Room != null ? Room.Index : 0;
+            float floorY = viewPoint.y - (FloorEyeHeight != null ? FloorEyeHeight.Value : 1.2f);
+            float bottom = Mathf.Max(0f, c.y - EffWidth * EyeHeight / Mathf.Max(1, EyeWidth) * 0.5f - floorY);
+            NativeBridge.SetRoom(room, c.x, floorY, c.z, viewTurn.y, viewTurn.w, bottom, RoomReflection != null ? RoomReflection.Value : 0.6f, EffDistance);
         }
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
