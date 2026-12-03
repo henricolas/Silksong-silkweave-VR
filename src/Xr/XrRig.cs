@@ -357,10 +357,14 @@ namespace SilksongVR
             }
             ScreenCapture.CaptureScreenshotIntoRenderTexture(menuCapture);
             float sw = Screen.width, sh = Screen.height;
-            // En D3D la captura llega con la fila 0 arriba, así que el recuadro se toma desde arriba y se dibuja girado
-            // (con altura negativa); sin girar salía boca abajo en el casco. «Invertir menú» quita el giro.
+            // En D3D la captura llega con la fila 0 arriba, así que el recuadro se toma desde arriba. Sin girar salía boca abajo
+            // en el casco; DrawTexture no acepta un recuadro de origen con altura negativa (pintaba otra zona), así que el
+            // recuadro se recorta y se gira con un Blit (como las imágenes de los ojos). «Invertir menú» quita el giro.
             var uv = new Rect(r.x / sw, r.y / sh, r.width / sw, r.height / sh);
-            if (FlipMenu == null || !FlipMenu.Value) uv = new Rect(uv.x, uv.yMax, uv.width, -uv.height);
+            bool turn = FlipMenu == null || !FlipMenu.Value;
+            var panel = RenderTexture.GetTemporary(Mathf.Max(1, (int)r.width), Mathf.Max(1, (int)r.height), 0, RenderTextureFormat.ARGB32);
+            if (turn) Graphics.Blit(menuCapture, panel, new Vector2(uv.width, -uv.height), new Vector2(uv.x, uv.yMax));
+            else Graphics.Blit(menuCapture, panel, new Vector2(uv.width, uv.height), new Vector2(uv.x, uv.y));
             for (int e = 0; e < 2; e++)
             {
                 var target = eyeRender[e];
@@ -369,10 +373,11 @@ namespace SilksongVR
                 GL.PushMatrix();
                 GL.LoadPixelMatrix(0, target.width, target.height, 0);
                 var dst = new Rect(r.x / sw * target.width, r.y / sh * target.height, r.width / sw * target.width, r.height / sh * target.height);
-                Graphics.DrawTexture(dst, menuCapture, uv, 0, 0, 0, 0);
+                Graphics.DrawTexture(dst, panel);
                 GL.PopMatrix();
                 RenderTexture.active = old;
             }
+            RenderTexture.ReleaseTemporary(panel);
         }
 
         void TakeView(NativeBridge.FrameInfo info)
