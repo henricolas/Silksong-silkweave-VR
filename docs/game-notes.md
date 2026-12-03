@@ -166,3 +166,12 @@ Probado en el Steam Frame: asomarse, límite a la sala, Follow/Lock y recentrado
 errores en el log. Ajustes que eligió el usuario: escala 7 uds/m, suavizado 0,8, tiempo de Follow 5 s, modo Lock.
 - El límite usa `CameraController.KeepWithinSceneBounds` sobre el movimiento de la cabeza (no sobre la separación entre
   ojos); si la cámara del juego ya está fuera de los límites, no se recorta.
+
+## VR: Fase 7 (HUD, menús, cinemáticas, cargas)
+
+| Problema | Causa | Solución |
+|---|---|---|
+| HUD/menús planos sobre la pantalla | HudCamera es ortográfica | `HudLayers`: desplazamiento horizontal por ojo y categoría (HUD, UI, menús); los fundidos de pantalla completa se quedan fijos |
+| LoadingCanvas y AchievementCanvas no llegan al casco | Son ScreenSpaceOverlay | `OverlayCanvases`: pasan a ScreenSpaceCamera sobre HudCamera mientras la VR está activa; se reenganchan si HudCamera se destruye |
+| Patrón de prueba al volver al título | `GameCameras.SilentInstance` apunta a la copia destruida | `GameRefs.Cameras` busca la copia nueva en la escena |
+| Negro en cargas y en los logos del arranque (`Pre_Menu_Intro`) | No hay GameCameras; la escena tiene sus propias cámaras | `FallbackUi`: dibuja en plano las cámaras activas de la escena y los canvas sin cámara |
