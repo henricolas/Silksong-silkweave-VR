@@ -641,12 +641,13 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
             float gm = g_glowSize;
-            extra[16] = gm / fmaxf(g_stage[3], 0.01f);
-            extra[17] = gm / fmaxf(g_stage[4], 0.01f);
-            extra[18] = g_glow;
-            extra[19] = fmaxf(0.0f, (float)g_glowMips - 6.0f);  // about 50 pixels across
-            extra[20] = gm;
-            StageMesh(f.pose[e], f.fov[e], cb, 1 + 2 * extra[16], 1 + 2 * extra[17]);
+            // cbuffer after vert[]: look 0-3, size 4-7, surround 8-11, glow 12-15, glow2 16-19.
+            extra[12] = gm / fmaxf(g_stage[3], 0.01f);
+            extra[13] = gm / fmaxf(g_stage[4], 0.01f);
+            extra[14] = g_glow;
+            extra[15] = fmaxf(0.0f, (float)g_glowMips - 6.0f);  // about 50 pixels across
+            extra[16] = gm;
+            StageMesh(f.pose[e], f.fov[e], cb, 1 + 2 * extra[12], 1 + 2 * extra[13]);
             g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         }
         D3D11_VIEWPORT vp{0, 0, (float)g_projW, (float)g_projH, 0, 1};
@@ -670,7 +671,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             ID3D11ShaderResourceView* none = nullptr;
             g_ctx->PSSetShaderResources(1, 1, &none);
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
-            extra[16] = extra[17] = extra[18] = 0;
+            extra[12] = extra[13] = extra[14] = 0;
         }
         StageMesh(f.pose[e], f.fov[e], cb, 1, 1);
         g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
