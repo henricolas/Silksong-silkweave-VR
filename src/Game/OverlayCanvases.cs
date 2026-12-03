@@ -16,9 +16,13 @@ namespace SilksongVR
         {
             if (Time.unscaledTime < nextScan) return;
             nextScan = Time.unscaledTime + 1f;
-            var gc = GameCameras.SilentInstance;
+            var gc = GameRefs.Cameras;
             var hud = gc != null ? gc.hudCamera : null;
             if (hud == null) return;
+            // Los que ya se pasaron pero cuya HudCamera se destruyó (al volver al título) se apuntan a la nueva.
+            foreach (var s in changed)
+                if (s.c != null && s.c.renderMode == RenderMode.ScreenSpaceCamera && s.c.worldCamera == null)
+                    s.c.worldCamera = hud;
             foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (c == null || !c.isRootCanvas || c.renderMode != RenderMode.ScreenSpaceOverlay) continue;

@@ -300,7 +300,7 @@ namespace SilksongVR
         // Estado de las cámaras del juego en una línea (para la ráfaga).
         static string CameraStateLine()
         {
-            var gc = GameCameras.SilentInstance;
+            var gc = GameRefs.Cameras;
             if (gc == null || gc.mainCamera == null) return "sin cámaras";
             var sb = new StringBuilder();
             sb.AppendFormat("frame {0}, timeScale {1:F2}", Time.frameCount, Time.timeScale);
@@ -437,7 +437,11 @@ namespace SilksongVR
                     sw.Reset();
                     sw.Start();
                     bool drewGame = !TestPattern.Value && RenderGame(info);
-                    if (!drewGame) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
+                    if (!drewGame)
+                    {
+                        if (TestPattern.Value) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
+                        else FallbackUi.Render(eyeRender[0], eyeRender[1]);
+                    }
                     DrawMenu();
                     if (captureNext) { captureNext = false; SaveEyeCapture(); }
                     if (burstLeft > 0) BurstStep();
@@ -508,7 +512,7 @@ namespace SilksongVR
             e1 += smooth - head;
             try { ok = EyeRenderer.Render(smooth, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
             catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
-            if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("Todavía no hay cámaras del juego: se muestra el patrón de prueba"); }
+            if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("No hay cámaras del juego (carga o cambio de escena): negro con la UI sin cámara encima"); }
             if (ok) loggedNoGame = false;
             return ok;
         }

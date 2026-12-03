@@ -38,7 +38,7 @@ namespace SilksongVR
         // Una vez por frame de VR.
         public static void Sample()
         {
-            var gc = GameCameras.SilentInstance;
+            var gc = GameRefs.Cameras;
             var hc = HeroController.SilentInstance;
             if (gc == null || gc.mainCamera == null) { haveLast = false; return; }
             var c = gc.mainCamera.transform.position;

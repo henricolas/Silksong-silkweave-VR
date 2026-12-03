@@ -96,7 +96,7 @@ namespace SilksongVR
         // en ejes de Unity (x derecha, y arriba, z hacia delante). XrRig convierte las de OpenXR (z hacia atrás).
         public static bool Render(Vector3 headLocal, Vector3 eyeLocal0, Vector3 eyeLocal1, float stageWidth, RenderTexture rt0, RenderTexture rt1)
         {
-            var gc = GameCameras.SilentInstance;
+            var gc = GameRefs.Cameras;
             if (gc == null || gc.mainCamera == null) return false;
             var main = gc.mainCamera;
             var hud = gc.hudCamera;
