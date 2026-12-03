@@ -90,10 +90,19 @@ namespace SilksongVR
                     {
                         if (!cam.isActiveAndEnabled) continue;
                         var view = cam.worldToCameraMatrix;
-                        cam.worldToCameraMatrix = Matrix4x4.TRS(new Vector3(-x, -y, -(eyeDist - dist)), Quaternion.identity, Vector3.one) * view;
-                        float n = Mathf.Max(cam.nearClipPlane + dz, 0.05f);
-                        float f = Mathf.Max(cam.farClipPlane + dz, n + 0.01f);
-                        cam.projectionMatrix = EyeProjection(n, f, halfH, aspect, dist, x, y, eyeDist, planeZ);
+                        float savedNear = cam.nearClipPlane, savedFar = cam.farClipPlane;
+                        float n = Mathf.Max(savedNear + dz, 0.05f);
+                        float f = Mathf.Max(savedFar + dz, n + 0.01f);
+                        // También las propiedades near/far, no solo la matriz: Unity las usa para descartar objetos, y si se
+                        // quedan sin mover hay una franja que ninguna cámara dibuja (comprobado con F11: un objeto junto al
+                        // corte desaparecía, salía borroso o nítido según la distancia de la cabeza).
+                        cam.nearClipPlane = n;
+                        cam.farClipPlane = f;
+                        var eyeView = Matrix4x4.TRS(new Vector3(-x, -y, -dz), Quaternion.identity, Vector3.one) * view;
+                        var eyeProj = EyeProjection(n, f, halfH, aspect, dist, x, y, eyeDist, planeZ);
+                        cam.worldToCameraMatrix = eyeView;
+                        cam.projectionMatrix = eyeProj;
+                        cam.cullingMatrix = eyeProj * eyeView;
                         if (cam == main)
                         {
                             var savedTarget = cam.targetTexture;
@@ -105,8 +114,11 @@ namespace SilksongVR
                         {
                             cam.Render();  // a su propia RT, que la principal pega a continuación
                         }
+                        cam.ResetCullingMatrix();
                         cam.ResetWorldToCameraMatrix();
                         cam.ResetProjectionMatrix();
+                        cam.nearClipPlane = savedNear;
+                        cam.farClipPlane = savedFar;
                     }
 
                     WorldMs += Lap();
