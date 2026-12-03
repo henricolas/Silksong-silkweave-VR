@@ -69,10 +69,13 @@ namespace SilksongVR
             Rig.Saturation = Settings.Get<FloatSetting>("Imagen.Saturation");
             Rig.HudSize = Settings.Get<FloatSetting>("Profundidad.HudSize");
             Rig.HudInset = Settings.Get<FloatSetting>("Profundidad.HudInset");
+            Rig.Curve = Settings.Get<FloatSetting>("Stage.Curve");
+            Rig.Glow = Settings.Get<FloatSetting>("Stage.Glow");
+            Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
-                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset })
+                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -167,6 +170,15 @@ namespace SilksongVR
             Settings.AddFloat(Stage, "SoftEdge", "Bordes suaves", 0f, 0f, 1f, 0.05f,
                 "Funde los bordes de la pantalla con lo que hay alrededor y redondea las esquinas, para que el final de la imagen no "
                 + "sea tan brusco. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "Curve", "Curvatura", 0f, 0f, 1f, 0.05f,
+                "Curva la pantalla hacia ti, como un monitor curvo. 100 % la curva alrededor de tu cabeza. El 3D se calcula para "
+                + "una pantalla plana, así que con mucha curva los lados pueden verse algo deformados. Solo con el modo de imagen Steady.",
+                phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "Glow", "Luz ambiental", 0f, 0f, 1f, 0.05f,
+                "Ilumina alrededor de la pantalla con los colores de sus bordes, muy difuminados (como Ambilight). Solo con Steady.",
+                phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "GlowSize", "Tamaño de la luz ambiental", 0.3f, 0.05f, 0.8f, 0.05f,
+                "Hasta dónde llega la luz ambiental desde el borde, en proporción al ancho de la pantalla.", phase: 9, format: "0%");
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
                 "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking. Atajos: Inicio o 0 del teclado numérico, LB+RB mantenidos 1 s.", phase: 4);
 

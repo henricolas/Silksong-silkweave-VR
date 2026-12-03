@@ -20,7 +20,7 @@ namespace SilksongVR
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
-        public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset;
+        public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public BoolSetting MonoCinematics, CatchUp;
         public ChoiceSetting RefreshRate;
         public string PerfText { get; private set; } = "-";
@@ -231,6 +231,7 @@ namespace SilksongVR
             NativeBridge.SetLook(Brightness != null ? Brightness.Value : 1f, Contrast != null ? Contrast.Value : 1f,
                 Saturation != null ? Saturation.Value : 1f, (SoftEdge != null ? SoftEdge.Value : 0f) * 0.08f * Width.Value,
                 curve > 0.001f ? Distance.Value / curve : 0f);
+            NativeBridge.SetGlow(Glow != null ? Glow.Value : 0f, (GlowSize != null ? GlowSize.Value : 0.3f) * Width.Value);
             SendStage();
             UpdateResolution();
         }

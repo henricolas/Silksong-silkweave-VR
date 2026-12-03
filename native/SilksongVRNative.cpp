@@ -81,6 +81,14 @@ static float g_stage[7] = {0, 0, -2, 2, 1.125f, 0, 1};  // centre x, y, z, width
 static float g_stageQx, g_stageQz;                       // the rest of the stage quaternion (tilt), 0 without tilt
 // Picture options for the in-eye stage (Steady): brightness, contrast, saturation, soft edge width and curve radius in metres.
 static volatile float g_bright = 1, g_contrast = 1, g_saturation = 1, g_feather = 0, g_curve = 0;
+// Ambient light: a soft glow around the stage in the colours of its edges (strength 0 = off, size in metres).
+static volatile float g_glow = 0, g_glowSize = 0.5f;
+static ID3D11PixelShader* g_glowPs;
+static ID3D11BlendState* g_blendOver;   // the stage over the glow and the surround (soft edges)
+static ID3D11BlendState* g_blendAdd;    // the glow over the surround
+static ID3D11Texture2D* g_glowTex[2];   // copy of the eye image with all its mip levels (the small ones are the blur)
+static ID3D11ShaderResourceView* g_glowSrv[2];
+static int g_glowMips;
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
 static int g_recW, g_recH, g_newW, g_newH;
 static int64_t g_format;
@@ -229,7 +237,35 @@ static bool CreateSharpenPass() {
     return g_vs && g_ps && g_cb && g_sampler;
 }
 
+static void CreateGlowTargets() {
+    g_glowMips = 0;
+    for (int e = 0; e < 2; e++) {
+        if (g_glowSrv[e]) { g_glowSrv[e]->Release(); g_glowSrv[e] = nullptr; }
+        if (g_glowTex[e]) { g_glowTex[e]->Release(); g_glowTex[e] = nullptr; }
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = g_w;
+        td.Height = g_h;
+        td.MipLevels = 0;  // all of them
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        td.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+        if (FAILED(g_dev->CreateTexture2D(&td, nullptr, &g_glowTex[e]))) { Log("ambient light off: no texture"); return; }
+        D3D11_SHADER_RESOURCE_VIEW_DESC sv{};
+        sv.Format = g_format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
+        sv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        sv.Texture2D.MipLevels = (UINT)-1;
+        if (FAILED(g_dev->CreateShaderResourceView(g_glowTex[e], &sv, &g_glowSrv[e]))) { Log("ambient light off: no view"); return; }
+    }
+    int m = 0;
+    for (int w = g_w; w > 1; w >>= 1) m++;
+    g_glowMips = m;
+}
+
 static void CreatePassTargets() {
+    CreateGlowTargets();
     for (int e = 0; e < 2; e++) {
         if (g_passRtv[e]) { g_passRtv[e]->Release(); g_passRtv[e] = nullptr; }
         if (g_passTex[e]) { g_passTex[e]->Release(); g_passTex[e] = nullptr; }
@@ -370,15 +406,32 @@ static bool CreateSwapchains() {
 static const char* g_stageShader = R"(
 Texture2D src : register(t0);
 SamplerState linearClamp : register(s0);
+Texture2D glowSrc : register(t1);
 cbuffer Stage : register(b0) {
     float4 vert[130];  // column c: top 2c, bottom 2c+1
     float4 look;       // brightness, contrast, saturation, soft edge (metres)
     float4 size;       // width, height (metres), 1 if the views read sRGB, columns
     float4 surround;   // colour around the stage
+    float4 glow;       // extra size around the stage as a fraction of its width and height, strength, blur mip level
+    float4 glow2;      // glow size in metres
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
+    uv = uv * (1 + 2 * glow.xy) - glow.xy;  // the glow mesh is larger; the stage itself has glow.xy = 0
     pos = vert[id];
+}
+// Ambient light: the edge colours, very blurred (small mip levels), fading out with the distance to the stage.
+float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float2 c = saturate(uv);
+    float3 g = 0;
+    [unroll] for (int i = -2; i <= 2; i++)
+        [unroll] for (int j = -1; j <= 1; j++)
+            g += glowSrc.SampleLevel(linearClamp, saturate(c + float2(i * 0.04, j * 0.06)), glow.w).rgb;
+    g /= 15;
+    float2 outside = (max(-uv, 0) + max(uv - 1, 0)) * size.xy;
+    float d = saturate(length(outside) / max(glow2.x, 0.001));
+    float k = glow.z * (1 - d) * (1 - d);
+    return float4(g * k, k);
 }
 float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 c = src.Sample(linearClamp, uv).rgb;
@@ -394,7 +447,7 @@ float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
         a = saturate(1 - length(max(look.w - e, 0)) / look.w);
         a = a * a * (3 - 2 * a);
     }
-    return float4(lerp(surround.rgb, c, a), lerp(surround.a, 1, a));
+    return float4(c, a);  // blended over the surround (and the glow) by the blend state
 }
 )";
 
@@ -410,8 +463,26 @@ static bool CreateStagePass() {
     }
     g_dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &g_stageVs);
     g_dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &g_stagePs);
+    ID3DBlob* glowBlob = nullptr;
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "glowps", "ps_5_0", 0, 0, &glowBlob, &err)))
+        g_dev->CreatePixelShader(glowBlob->GetBufferPointer(), glowBlob->GetBufferSize(), nullptr, &g_glowPs);
+    else Log("ambient light off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
+    D3D11_BLEND_DESC bd{};
+    bd.RenderTarget[0].BlendEnable = TRUE;
+    bd.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    g_dev->CreateBlendState(&bd, &g_blendOver);
+    bd.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+    bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+    bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+    g_dev->CreateBlendState(&bd, &g_blendAdd);
     D3D11_BUFFER_DESC cb{};
-    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 3);
+    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 5);
     cb.Usage = D3D11_USAGE_DEFAULT;
     cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     g_dev->CreateBuffer(&cb, nullptr, &g_stageCb);
@@ -425,7 +496,7 @@ static bool CreateStagePass() {
     rd.CullMode = D3D11_CULL_NONE;
     rd.DepthClipEnable = TRUE;
     g_dev->CreateRasterizerState(&rd, &g_noCull);
-    return g_stageVs && g_stagePs && g_stageCb && g_linear && g_noCull;
+    return g_stageVs && g_stagePs && g_stageCb && g_linear && g_noCull && g_blendOver;
 }
 
 static bool CreateProjectionSwapchains() {
@@ -495,10 +566,10 @@ static V3 Rotate(const XrQuaternionf& q, V3 v) {
 // The stage mesh in the eye's clip space: room -> eye (inverse of the located eye pose) -> the eye's lens.
 // Column c has its top point at out[8c] and its bottom one at out[8c + 4]. With curvature the columns lie on a cylinder
 // around a vertical axis in front of the stage (radius given by the plugin), so the sides come towards the player.
-static void StageMesh(const XrPosef& eye, const XrFovf& fov, float* out) {
+static void StageMesh(const XrPosef& eye, const XrFovf& fov, float* out, float scaleX, float scaleY) {
     XrQuaternionf stageTurn{g_stageQx, g_stage[5], g_stageQz, g_stage[6]};
     XrQuaternionf inv{-eye.orientation.x, -eye.orientation.y, -eye.orientation.z, eye.orientation.w};
-    float hw = g_stage[3] * 0.5f, hh = g_stage[4] * 0.5f;
+    float hw = g_stage[3] * 0.5f * scaleX, hh = g_stage[4] * 0.5f * scaleY;
     float radius = g_curve;  // metres, 0 = flat (the same for both eyes)
     float l = tanf(fov.angleLeft), r = tanf(fov.angleRight), u = tanf(fov.angleUp), d = tanf(fov.angleDown);
     const float n = 0.05f, f = 100.0f;
@@ -550,25 +621,37 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
     ID3D11ShaderResourceView* srv = nullptr;
     bool ok = rtv && SUCCEEDED(MakeSrv(image, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, &srv));
     if (ok) {
-        static float cb[4 * (2 * (kCols + 1) + 3)];
-        StageMesh(f.pose[e], f.fov[e], cb);
+        static float cb[4 * (2 * (kCols + 1) + 5)];
         float* extra = cb + 4 * 2 * (kCols + 1);
+        memset(extra, 0, sizeof(float) * 4 * 5);
         extra[0] = g_bright; extra[1] = g_contrast; extra[2] = g_saturation; extra[3] = g_feather;
         extra[4] = g_stage[3]; extra[5] = g_stage[4]; extra[6] = srgb ? 1.0f : 0.0f; extra[7] = (float)kCols;
         ID3DDeviceContextState* unityState = nullptr;
         g_ctx1->SwapDeviceContextState(g_passState, &unityState);
         // Every piece of state is set here: the private state keeps whatever the last pass left in it.
-        // The view outside the stage takes the Surround colour. The stage itself is drawn opaque with a hard edge (no
-        // blending), so no pixel at its border mixes with green.
+        // The view outside the stage takes the Surround colour (and the ambient light, if on). The stage is blended over
+        // it only where the soft edges fade; without them its edge is hard, so no pixel at its border mixes with green.
         float surround[4];
         SurroundColour(surround);
         memcpy(extra + 8, surround, sizeof(surround));
         g_ctx->ClearRenderTargetView(rtv, surround);
-        g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
+        // Ambient light: copy the eye image, make its small mip levels (the blur) and draw a larger mesh behind the stage.
+        bool glow = g_glow > 0.001f && g_glowPs && g_glowSrv[e] && g_blendAdd && g_glowMips > 0;
+        if (glow) {
+            g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
+            g_ctx->GenerateMips(g_glowSrv[e]);
+            float gm = g_glowSize;
+            extra[16] = gm / fmaxf(g_stage[3], 0.01f);
+            extra[17] = gm / fmaxf(g_stage[4], 0.01f);
+            extra[18] = g_glow;
+            extra[19] = fmaxf(0.0f, (float)g_glowMips - 6.0f);  // about 50 pixels across
+            extra[20] = gm;
+            StageMesh(f.pose[e], f.fov[e], cb, 1 + 2 * extra[16], 1 + 2 * extra[17]);
+            g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
+        }
         D3D11_VIEWPORT vp{0, 0, (float)g_projW, (float)g_projH, 0, 1};
         g_ctx->RSSetViewports(1, &vp);
         g_ctx->RSSetState(g_noCull);
-        g_ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         g_ctx->OMSetDepthStencilState(nullptr, 0);
         g_ctx->OMSetRenderTargets(1, &rtv, nullptr);
         g_ctx->IASetInputLayout(nullptr);
@@ -579,6 +662,19 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->PSSetConstantBuffers(0, 1, &g_stageCb);  // the picture options and the stage size are read per pixel
         g_ctx->PSSetSamplers(0, 1, &g_linear);
         g_ctx->PSSetShaderResources(0, 1, &srv);
+        if (glow) {
+            g_ctx->PSSetShader(g_glowPs, nullptr, 0);
+            g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
+            g_ctx->OMSetBlendState(g_blendAdd, nullptr, 0xffffffff);
+            g_ctx->Draw(2 * (kCols + 1), 0);
+            ID3D11ShaderResourceView* none = nullptr;
+            g_ctx->PSSetShaderResources(1, 1, &none);
+            g_ctx->PSSetShader(g_stagePs, nullptr, 0);
+            extra[16] = extra[17] = extra[18] = 0;
+        }
+        StageMesh(f.pose[e], f.fov[e], cb, 1, 1);
+        g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
+        g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
         ID3D11ShaderResourceView* noSrv = nullptr;
         ID3D11RenderTargetView* noRtv = nullptr;
@@ -1166,6 +1262,8 @@ API void SVR_SetSharpen(float amount) { g_sharpen = amount; }
 API void SVR_SetStageTilt(float qx, float qy, float qz, float qw) { g_stageQx = qx; g_stage[5] = qy; g_stageQz = qz; g_stage[6] = qw; }
 
 // Phase 9 picture options of the in-eye stage (Steady only).
+API void SVR_SetGlow(float strength, float sizeMetres) { g_glow = strength; g_glowSize = sizeMetres; }
+
 API void SVR_SetLook(float brightness, float contrast, float saturation, float softEdgeMetres, float curveRadiusMetres) {
     g_bright = brightness; g_contrast = contrast; g_saturation = saturation; g_feather = softEdgeMetres; g_curve = curveRadiusMetres;
 }

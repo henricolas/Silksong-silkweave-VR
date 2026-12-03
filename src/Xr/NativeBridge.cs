@@ -35,6 +35,7 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetFloatFn(float value);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetStageFn(float cx, float cy, float cz, float width, float height, float qy, float qw);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetSizeFn(int width, int height);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetSizeFloatFn(float a, float b);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void Float4Fn(float a, float b, float c, float d);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void Float5Fn(float a, float b, float c, float d, float e);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void StartFn(IntPtr left, IntPtr right, int width, int height);
@@ -50,7 +51,8 @@ namespace SilksongVR
         public static SetStageFn SetStage;
         public static SetSizeFn SetSize;
         public static Float4Fn SetStageTilt;  // cuaternión completo del stage (x, y, z, w), después de SetStage
-        public static Float5Fn SetLook;       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
+        public static Float5Fn SetLook;
+        public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
         public static StartFn Start;
@@ -110,6 +112,7 @@ namespace SilksongVR
                 RefreshRates = Fn<TextFn>(module, "SVR_RefreshRates");
                 SetStageTilt = Fn<Float4Fn>(module, "SVR_SetStageTilt");
                 SetLook = Fn<Float5Fn>(module, "SVR_SetLook");
+                SetGlow = Fn<SetSizeFloatFn>(module, "SVR_SetGlow");
             }
             catch (EntryPointNotFoundException e)
             {
