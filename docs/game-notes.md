@@ -88,7 +88,33 @@ Equipo de pruebas: RTX 3070 8 GB, monitor 2560x1440 a 240 Hz en ventana a pantal
   3. Darkness Camera igual (su RT se combina también en pantalla).
   4. Plantearse subir la RT de Blur de 640x360 a algo más alto en VR (opción de calidad).
 
+### El corte entre fondo y primer plano cambia en cada escena
+
+| Escena | Corte (far de la principal = near de Blur) | BlurPlane |
+|---|---|---|
+| Tut_01 | 57.11 | raíz, a la distancia del corte |
+| Abyss_12 | 43.25 | raíz, a la distancia del corte |
+| Opening_Sequence (texto del prólogo) | 36.77 | `Sequence/Excerpt/BlurPlane`, de la propia escena |
+| Opening_Sequence (vídeo) | **sin corte**: principal 10–1000, Blur 1000–1000, BlurPlane desactivado | |
+
+- **Consecuencia:** el estéreo no puede dar por hecho el valor 57.11. En cada frame hay que copiar a las cámaras de cada ojo los near/far que el juego haya puesto en sus cámaras.
+
+### Mapa *(Abyss_12)*
+
+- La cámara principal se **desactiva**, igual que en el inventario. Se activan `Map Camera` (depth 90, ortográfica, 42–50) y `Decorator Camera` (91, ortográfica, 30–42), que dibujan a RT (`CameraRenderToMesh`). HudCamera pega esas RT en el inventario.
+- Unos 345 renderers en `HUD | UI` (el mapa en sí) y el marco en `Inventory | UI`, con z de -31 a 103.
+- Canvas en modo **WorldSpace** bajo HudCamera: la leyenda del mapa (`Map Key/Backboard Canvas`, sorting `Inventory`) y los iconos de herramientas del HUD (`Tool Icon N/D/U`, sorting `HUD`).
+- **Para la Fase 7:** mapa e inventario son "menú a pantalla completa sobre el mundo difuminado" y van por HudCamera, que es ortográfica. Basta con una profundidad de menú por ojo.
+
+### Cinemáticas *(Opening_Sequence)*
+
+- `GameState = CUTSCENE`, `GameCameras.IsInCinematic = true`, **HudCamera desactivada**.
+- `UICanvas` y `GenericMessageCanvas` pasan a **`cámara = tk2dCamera`** (`MoveMenuToMainCamera`): durante la cinemática los textos se dibujan con la cámara del mundo.
+- El vídeo es un renderer del mundo (`Sequence/Intro/Cinematic`) en **z = 0**, es decir, en el plano jugable. En estéreo quedará justo sobre el stage, sin paralaje, sin hacer nada especial. Solo hay que comprobar que llena el marco.
+- Las secuencias de texto (`Prologue Excerpt`) son sprites del mundo entre z -7 y +8: tendrán algo de 3D.
+- **El juego cambia `vSyncCount = 4` y `targetFrameRate = 30` durante el vídeo** y luego los restaura. Para la Fase 8 está confirmado que, mientras VR esté activo, hay que vigilarlos y volver a anularlos (como hace OriVR).
+
 ## Pendiente (no bloquea la Fase 4)
 
-1. Volcados con el mapa abierto, en una tienda y durante una cinemática (los necesitará la Fase 7).
+1. Volcado en una tienda (no se pudo hacer en esta sesión). Se puede dejar para la Fase 7.
 2. Comprobar con la prueba de paralaje que no aparecen bordes ni huecos en los lados del fondo con desplazamientos grandes (±2 o ±3).
