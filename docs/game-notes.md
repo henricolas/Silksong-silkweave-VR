@@ -24,7 +24,7 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
   - `MoveMenuToHUDCamera()` / `MoveMenuToMainCamera()`: los menús cambian de cámara (importante para la Fase 7).
   - **`SetOverscan(float)`**: el juego ya tiene overscan propio, que podemos aprovechar para el marco ampliado (Fase 8).
   - `HUDIn()` / `HUDOut()`, `IsHudVisible`.
-- `ForceCameraAspect`: estáticos `CurrentMainCamFov`, `CurrentMainCamHeightMult` y `CurrentViewportAspect`; `SetOverscanViewport`, `SetFovOffset`, `SetExtraFovOffset`. La cámara principal es **en perspectiva con FOV**, lo que apunta a que el paralaje es real (**confirmar con la prueba de paralaje**).
+- `ForceCameraAspect`: estáticos `CurrentMainCamFov`, `CurrentMainCamHeightMult` y `CurrentViewportAspect`; `SetOverscanViewport`, `SetFovOffset`, `SetExtraFovOffset`. La cámara principal es **en perspectiva con FOV**, y el paralaje es real (confirmado con la prueba de paralaje).
 - `CameraController`: sigue al personaje con `dampTime`, `destination`, `xLimit`/`yLimit` y `sceneWidth`/`sceneHeight`. Esos límites sirven para el "Limitar a la sala" del head tracking (Fase 6).
 
 ## Entrada *(estático)*
@@ -32,7 +32,7 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
 - `InputHandler`: campo `inputActions` (`HeroActions : InControl.PlayerActionSet`). Métodos `StopAcceptingInput` / `StartAcceptingInput`, `StopUIInput` / `StartUIInput`, `PreventPause` / `AllowPause`.
 - `InControl.InputManager.ActiveDevice` → `InputDevice` con `LeftStickButton`, `RightStickButton`, `DPad*`, `Action1/2`, `LeftBumper` / `RightBumper`, `LeftTrigger` / `RightTrigger`.
 - La UI usa `InControl.HollowKnightInputModule` (`UIManager.inputModule`).
-- **Bloqueo actual del menú del mod:** `HeroActions.Enabled = false` y `ClearInputState()`; se reactiva cuando se sueltan todos los botones. **Pendiente comprobar** que bloquea también la navegación de los menús del juego.
+- **Bloqueo actual del menú del mod:** `HeroActions.Enabled = false` y `ClearInputState()`; se reactiva cuando se sueltan todos los botones. Confirmado en el juego: el menú del mod pausa y bloquea la entrada.
 
 ## Pausa y tiempo *(estático)*
 
