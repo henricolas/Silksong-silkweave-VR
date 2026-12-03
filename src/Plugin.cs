@@ -72,6 +72,8 @@ namespace SilksongVR
             Rig.Curve = Settings.Get<FloatSetting>("Stage.Curve");
             Rig.Glow = Settings.Get<FloatSetting>("Stage.Glow");
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
+            Rig.CinemaScale = Settings.Get<FloatSetting>("Stage.CinemaScale");
+            Rig.InventoryCloser = Settings.Get<FloatSetting>("Stage.InventoryCloser");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
@@ -179,6 +181,12 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             Settings.AddFloat(Stage, "GlowSize", "Tamaño de la luz ambiental", 0.3f, 0.05f, 0.8f, 0.05f,
                 "Hasta dónde llega la luz ambiental desde el borde, en proporción al ancho de la pantalla.", phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "CinemaScale", "Pantalla en cinemáticas", 1f, 1f, 2f, 0.05f,
+                "Durante las cinemáticas la pantalla crece hasta este tamaño (y se aleja un poco, como en un cine) y vuelve sola al "
+                + "terminar. 100 % no cambia nada.", phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "InventoryCloser", "Acercar en el inventario", 0f, 0f, 0.5f, 0.05f,
+                "Con el inventario o el mapa del inventario abiertos, la pantalla se acerca esta proporción de la distancia para "
+                + "leerlos mejor, y vuelve al cerrarlos. 0 % no cambia nada.", phase: 9, format: "0%");
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
                 "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking. Atajos: Inicio o 0 del teclado numérico, LB+RB mantenidos 1 s.", phase: 4);
 

@@ -426,7 +426,7 @@ float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 g = 0;
     [unroll] for (int i = -2; i <= 2; i++)
         [unroll] for (int j = -1; j <= 1; j++)
-            g += glowSrc.SampleLevel(linearClamp, saturate(c + float2(i * 0.04, j * 0.06)), glow.w).rgb;
+            g += glowSrc.SampleLevel(linearClamp, saturate(c + float2(i * 0.06, j * 0.09)), glow.w).rgb;
     g /= 15;
     float2 outside = (max(-uv, 0) + max(uv - 1, 0)) * size.xy;
     float d = saturate(length(outside) / max(glow2.x, 0.001));
@@ -645,7 +645,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             extra[12] = gm / fmaxf(g_stage[3], 0.01f);
             extra[13] = gm / fmaxf(g_stage[4], 0.01f);
             extra[14] = g_glow;
-            extra[15] = fmaxf(0.0f, (float)g_glowMips - 6.0f);  // about 50 pixels across
+            extra[15] = fmaxf(0.0f, (float)g_glowMips - 7.0f);  // about 26 pixels across
             extra[16] = gm;
             StageMesh(f.pose[e], f.fov[e], cb, 1 + 2 * extra[12], 1 + 2 * extra[13]);
             g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);

@@ -21,6 +21,30 @@ namespace SilksongVR
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
+        public FloatSetting CinemaScale, InventoryCloser;
+
+        // Fase 9: tamaño y distancia efectivos del stage. Durante las cinemáticas la pantalla crece (y se aleja la mitad,
+        // como al pasar a una sala de cine) y con el inventario abierto se acerca. Cambian poco a poco (unos 0,6 s).
+        float widthMul = 1f, distMul = 1f;
+        float EffWidth => Width.Value * widthMul;
+        float EffDistance => Distance.Value * distMul;
+
+        void UpdateViewScale()
+        {
+            var gc = GameRefs.Cameras;
+            bool cinema = gc != null && gc.IsInCinematic;
+            bool inventory = FrozenView.Active(out _, out _, out _);
+            float cs = CinemaScale != null ? CinemaScale.Value : 1f;
+            float wantW = cinema ? cs : 1f;
+            float wantD = cinema ? 1f + (cs - 1f) * 0.5f : inventory ? 1f - (InventoryCloser != null ? InventoryCloser.Value : 0f) : 1f;
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.2f);
+            float w = Mathf.Abs(wantW - widthMul) < 0.002f ? wantW : Mathf.Lerp(widthMul, wantW, k);
+            float d = Mathf.Abs(wantD - distMul) < 0.002f ? wantD : Mathf.Lerp(distMul, wantD, k);
+            if (w == widthMul && d == distMul) return;
+            widthMul = w;
+            distMul = d;
+            SendStage();
+        }
         public BoolSetting MonoCinematics, CatchUp;
         public ChoiceSetting RefreshRate;
         public string PerfText { get; private set; } = "-";
@@ -174,9 +198,15 @@ namespace SilksongVR
         {
             if (!NativeBridge.Loaded) return;
             var rot = StageRot;
-            var c = viewPoint + rot * new Vector3(0f, 0f, -Distance.Value);
-            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, rot.y, rot.w);
+            var c = viewPoint + rot * new Vector3(0f, 0f, -EffDistance);
+            NativeBridge.SetStage(c.x, c.y, c.z, EffWidth, EffWidth * EyeHeight / EyeWidth, rot.y, rot.w);
             NativeBridge.SetStageTilt(rot.x, rot.y, rot.z, rot.w);
+            // Imagen del casco (solo en Steady). Borde suave: hasta un 8 % del ancho. Curva: radio = distancia / curvatura.
+            float curve = Curve != null ? Curve.Value : 0f;
+            NativeBridge.SetLook(Brightness != null ? Brightness.Value : 1f, Contrast != null ? Contrast.Value : 1f,
+                Saturation != null ? Saturation.Value : 1f, (SoftEdge != null ? SoftEdge.Value : 0f) * 0.08f * EffWidth,
+                curve > 0.001f ? EffDistance / curve : 0f);
+            NativeBridge.SetGlow(Glow != null ? Glow.Value : 0f, (GlowSize != null ? GlowSize.Value : 0.3f) * EffWidth);
         }
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,
@@ -226,12 +256,6 @@ namespace SilksongVR
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
             NativeBridge.SetSurround(Surround.Index);
-            // Fase 9: imagen del casco (solo en Steady). Borde suave: hasta un 8 % del ancho. Curva: radio = distancia / curvatura.
-            float curve = Curve != null ? Curve.Value : 0f;
-            NativeBridge.SetLook(Brightness != null ? Brightness.Value : 1f, Contrast != null ? Contrast.Value : 1f,
-                Saturation != null ? Saturation.Value : 1f, (SoftEdge != null ? SoftEdge.Value : 0f) * 0.08f * Width.Value,
-                curve > 0.001f ? Distance.Value / curve : 0f);
-            NativeBridge.SetGlow(Glow != null ? Glow.Value : 0f, (GlowSize != null ? GlowSize.Value : 0.3f) * Width.Value);
             SendStage();
             UpdateResolution();
         }
@@ -462,6 +486,7 @@ namespace SilksongVR
                 }
 
                 if (info.viewsValid != 0 && !wantRecenter && ScreenMode != null && ScreenMode.Value == "Follow") Follow(info);
+                if (!wantRecenter) UpdateViewScale();
 
                 if (info.shouldRender != 0)
                 {
@@ -587,7 +612,7 @@ namespace SilksongVR
             var smooth = SmoothHead(head);
             e0 += smooth - head;
             e1 += smooth - head;
-            try { ok = EyeRenderer.Render(smooth, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
+            try { ok = EyeRenderer.Render(smooth, e0, e1, EffWidth, eyeRender[0], eyeRender[1]); }
             catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
             if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("No hay cámaras del juego (carga o cambio de escena): negro con la UI sin cámara encima"); }
             if (ok) loggedNoGame = false;
