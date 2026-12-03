@@ -51,6 +51,10 @@ namespace SilksongVR
 
         // Fase 9: modo 2D (sin 3D ni head tracking, atajo F6) y profundidad del fondo lejano (BlurCamera) respecto al resto.
         public static bool Flat;
+        // Experimental: aleja la cámara del juego (1 = como el juego). Los ojos se colocan Zoom veces más lejos del plano
+        // jugable y la ventana al mundo crece igual: se ve más escenario, todo más pequeño, en la misma pantalla. Usa el
+        // mismo mecanismo que acercar o alejar la cabeza (near/far corregidos), no cambia la proporción de la imagen.
+        public static float Zoom = 1f;
         public static float BackgroundDepth = 1f;
 
         // true mientras se renderizan los ojos (para parches y diagnóstico).
@@ -123,6 +127,8 @@ namespace SilksongVR
 
             float dist = -main.transform.position.z;  // el plano jugable es z = 0
             if (dist < 1f) dist = 38.1f;
+            float camDist = dist;              // distancia real de las cámaras del juego al plano jugable
+            dist *= Mathf.Max(1f, Zoom);       // la de los ojos (y la de la ventana al mundo)
             float aspect = rt0.width / (float)rt0.height;
             float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
@@ -163,7 +169,7 @@ namespace SilksongVR
                     // near/far son relativos a la cámara: al mover el ojo en z se mueven con él. Se corrigen para que los
                     // cortes queden fijos en el mundo; si no, el corte entre BlurCamera y la principal se desplaza al acercar
                     // la cabeza y los objetos cercanos a él saltan de una cámara (y de un plano) a otra.
-                    float dz = eyeDist - dist;
+                    float dz = eyeDist - camDist;
                     // El fondo lejano (BlurCamera) puede tener su propia separación; la cabeza y la distancia son las mismas,
                     // así el corte entre las dos cámaras sigue en su sitio.
                     var bgLocal = (eye - headLocal) * (sep * BackgroundDepth * unitsPerMetre) + headUnits;

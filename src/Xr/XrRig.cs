@@ -23,6 +23,7 @@ namespace SilksongVR
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
         public BoolSetting Flat;
+        public FloatSetting CameraZoom;
         public ChoiceSetting AutoRecenter;
 
         // Fase 9: tamaño y distancia efectivos del stage. Durante las cinemáticas la pantalla crece (y se aleja la mitad,
@@ -290,6 +291,7 @@ namespace SilksongVR
             EyeRenderer.ClampToRoom = ClampToRoom == null || ClampToRoom.Value;
             EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
             EyeRenderer.Flat = Flat != null && Flat.Value;
+            EyeRenderer.Zoom = CameraZoom != null ? CameraZoom.Value : 1f;
             EyeRenderer.BackgroundDepth = BackgroundDepth != null ? BackgroundDepth.Value : 1f;
             if (HudDepth != null) HudLayers.Hud = HudDepth.Value * k;
             if (UiDepth != null) HudLayers.Ui = UiDepth.Value * k;

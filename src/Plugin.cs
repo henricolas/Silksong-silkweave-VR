@@ -74,6 +74,7 @@ namespace SilksongVR
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
             Rig.CinemaScale = Settings.Get<FloatSetting>("Stage.CinemaScale");
             Rig.Height = Settings.Get<FloatSetting>("Stage.Height");
+            Rig.CameraZoom = Settings.Get<FloatSetting>("Stage.CameraZoom");
             Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
             Rig.Flat = Settings.Get<BoolSetting>("Profundidad.Flat");
             Rig.BackgroundDepth = Settings.Get<FloatSetting>("Profundidad.BackgroundDepth");
@@ -83,7 +84,7 @@ namespace SilksongVR
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
                 Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
-                Rig.Height, Rig.Flat, Rig.BackgroundDepth })
+                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -172,6 +173,10 @@ namespace SilksongVR
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla se recoloca poco a poco delante de ti (ver «Tiempo de Follow»).", phase: 6);
+            Settings.AddFloat(Stage, "CameraZoom", "Alejar la cámara (experimental)", 1f, 1f, 2f, 0.05f,
+                "Aleja la cámara del juego para ver más escenario alrededor, con todo más pequeño, en la misma pantalla. 100 % es "
+                + "el juego tal cual. En los bordes de las salas puede verse lo que hay fuera de ellas, y algunos objetos pueden "
+                + "aparecer de golpe al entrar en el encuadre original.", phase: 9, format: "0%");
             Settings.AddFloat(Stage, "Height", "Altura de la pantalla", 0f, -0.8f, 0.8f, 0.05f,
                 "Sube o baja la pantalla respecto a tus ojos (en metros). 0 la deja a la altura de la cabeza al recentrar.",
                 phase: 9, format: "+0.00;-0.00;0", unit: " m");
