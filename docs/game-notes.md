@@ -159,3 +159,10 @@ profundidad; **F9** guarda una ráfaga del ojo izquierdo (24 imágenes en ~2 s) 
 - Coste: ~1,7 ms de CPU por los dos ojos en juego (~1 ms en el título); 120 frames/s estables.
 - El personaje ya interpola su Rigidbody2D (`Interpolate`); físicas a 50 Hz.
 - Pendiente para la Fase 7: inventario y mapa siguen sin profundidad propia (el HUD va sobre el stage).
+
+## VR: Fase 6, head tracking *(en vivo, 2026-12-03)*
+
+Probado en el Steam Frame: asomarse, límite a la sala, Follow/Lock y recentrado con teclado y LB+RB funcionan, sin
+errores en el log. Ajustes que eligió el usuario: escala 7 uds/m, suavizado 0,8, tiempo de Follow 5 s, modo Lock.
+- El límite usa `CameraController.KeepWithinSceneBounds` sobre el movimiento de la cabeza (no sobre la separación entre
+  ojos); si la cámara del juego ya está fuera de los límites, no se recorta.
