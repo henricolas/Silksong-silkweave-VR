@@ -52,6 +52,7 @@ namespace SilksongVR
         public static SetSizeFn SetSize;
         public static Float4Fn SetStageTilt;  // cuaternión completo del stage (x, y, z, w), después de SetStage
         public static Float5Fn SetLook;
+        public static SetFloatFn SetGlowBlur;  // desenfoque de la luz ambiental, 0 a 1
         public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
         public static SetFloatFn SetSharpen, SetRefreshRate;
         public static SetIntFn SetLayerMode, SetSurround;
@@ -113,6 +114,7 @@ namespace SilksongVR
                 SetStageTilt = Fn<Float4Fn>(module, "SVR_SetStageTilt");
                 SetLook = Fn<Float5Fn>(module, "SVR_SetLook");
                 SetGlow = Fn<SetSizeFloatFn>(module, "SVR_SetGlow");
+                SetGlowBlur = Fn<SetFloatFn>(module, "SVR_SetGlowBlur");
             }
             catch (EntryPointNotFoundException e)
             {

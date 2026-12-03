@@ -82,7 +82,7 @@ static float g_stageQx, g_stageQz;                       // the rest of the stag
 // Picture options for the in-eye stage (Steady): brightness, contrast, saturation, soft edge width and curve radius in metres.
 static volatile float g_bright = 1, g_contrast = 1, g_saturation = 1, g_feather = 0, g_curve = 0;
 // Ambient light: a soft glow around the stage in the colours of its edges (strength 0 = off, size in metres).
-static volatile float g_glow = 0, g_glowSize = 0.5f;
+static volatile float g_glow = 0, g_glowSize = 0.5f, g_glowBlur = 0.5f;  // blur 0..1
 static ID3D11PixelShader* g_glowPs;
 static ID3D11BlendState* g_blendOver;   // the stage over the glow and the surround (soft edges)
 static ID3D11BlendState* g_blendAdd;    // the glow over the surround
@@ -413,7 +413,7 @@ cbuffer Stage : register(b0) {
     float4 size;       // width, height (metres), 1 if the views read sRGB, columns
     float4 surround;   // colour around the stage
     float4 glow;       // extra size around the stage as a fraction of its width and height, strength, blur mip level
-    float4 glow2;      // glow size in metres
+    float4 glow2;      // glow size in metres, spread of the samples in x and y
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -426,7 +426,7 @@ float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 g = 0;
     [unroll] for (int i = -2; i <= 2; i++)
         [unroll] for (int j = -1; j <= 1; j++)
-            g += glowSrc.SampleLevel(linearClamp, saturate(c + float2(i * 0.06, j * 0.09)), glow.w).rgb;
+            g += glowSrc.SampleLevel(linearClamp, saturate(c + float2(i, j) * glow2.yz), glow.w).rgb;
     g /= 15;
     float2 outside = (max(-uv, 0) + max(uv - 1, 0)) * size.xy;
     float d = saturate(length(outside) / max(glow2.x, 0.001));
@@ -645,8 +645,12 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             extra[12] = gm / fmaxf(g_stage[3], 0.01f);
             extra[13] = gm / fmaxf(g_stage[4], 0.01f);
             extra[14] = g_glow;
-            extra[15] = fmaxf(0.0f, (float)g_glowMips - 7.0f);  // about 26 pixels across
+            // Blur: a smaller mip level (from about 100 down to about 7 pixels across) and samples further apart.
+            float b = fminf(fmaxf(g_glowBlur, 0.0f), 1.0f);
+            extra[15] = fmaxf(0.0f, (float)g_glowMips - (5.0f + 4.0f * b));
             extra[16] = gm;
+            extra[17] = 0.03f + 0.07f * b;
+            extra[18] = 0.045f + 0.105f * b;
             StageMesh(f.pose[e], f.fov[e], cb, 1 + 2 * extra[12], 1 + 2 * extra[13]);
             g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         }
@@ -1264,6 +1268,7 @@ API void SVR_SetStageTilt(float qx, float qy, float qz, float qw) { g_stageQx = 
 
 // Phase 9 picture options of the in-eye stage (Steady only).
 API void SVR_SetGlow(float strength, float sizeMetres) { g_glow = strength; g_glowSize = sizeMetres; }
+API void SVR_SetGlowBlur(float blur) { g_glowBlur = blur; }
 
 API void SVR_SetLook(float brightness, float contrast, float saturation, float softEdgeMetres, float curveRadiusMetres) {
     g_bright = brightness; g_contrast = contrast; g_saturation = saturation; g_feather = softEdgeMetres; g_curve = curveRadiusMetres;

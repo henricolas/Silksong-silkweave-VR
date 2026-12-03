@@ -21,7 +21,7 @@ namespace SilksongVR
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
-        public FloatSetting CinemaScale, InventoryCloser;
+        public FloatSetting CinemaScale, InventoryCloser, GlowBlur;
 
         // Fase 9: tamaño y distancia efectivos del stage. Durante las cinemáticas la pantalla crece (y se aleja la mitad,
         // como al pasar a una sala de cine) y con el inventario abierto se acerca. Cambian poco a poco (unos 0,6 s).
@@ -207,6 +207,7 @@ namespace SilksongVR
                 Saturation != null ? Saturation.Value : 1f, (SoftEdge != null ? SoftEdge.Value : 0f) * 0.08f * EffWidth,
                 curve > 0.001f ? EffDistance / curve : 0f);
             NativeBridge.SetGlow(Glow != null ? Glow.Value : 0f, (GlowSize != null ? GlowSize.Value : 0.3f) * EffWidth);
+            NativeBridge.SetGlowBlur(GlowBlur != null ? GlowBlur.Value : 0.5f);
         }
 
         // Modo Follow: el stage se acerca poco a poco a la posición y el giro actuales de la cabeza (solo el giro horizontal,

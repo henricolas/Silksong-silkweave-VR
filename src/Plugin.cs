@@ -73,11 +73,12 @@ namespace SilksongVR
             Rig.Glow = Settings.Get<FloatSetting>("Stage.Glow");
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
             Rig.CinemaScale = Settings.Get<FloatSetting>("Stage.CinemaScale");
+            Rig.GlowBlur = Settings.Get<FloatSetting>("Stage.GlowBlur");
             Rig.InventoryCloser = Settings.Get<FloatSetting>("Stage.InventoryCloser");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
-                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize })
+                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -181,6 +182,9 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             Settings.AddFloat(Stage, "GlowSize", "Tamaño de la luz ambiental", 0.3f, 0.05f, 0.8f, 0.05f,
                 "Hasta dónde llega la luz ambiental desde el borde, en proporción al ancho de la pantalla.", phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "GlowBlur", "Desenfoque de la luz ambiental", 0.5f, 0f, 1f, 0.05f,
+                "Cuánto se difuminan los colores de la luz ambiental: bajo sigue más de cerca lo que hay en el borde, alto es una luz "
+                + "suave y uniforme. 50 % es el valor que ya tenías.", phase: 9, format: "0%");
             Settings.AddFloat(Stage, "CinemaScale", "Pantalla en cinemáticas", 1f, 1f, 2f, 0.05f,
                 "Durante las cinemáticas la pantalla crece hasta este tamaño (y se aleja un poco, como en un cine) y vuelve sola al "
                 + "terminar. 100 % no cambia nada.", phase: 9, format: "0%");
