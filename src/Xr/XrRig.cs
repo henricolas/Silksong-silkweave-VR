@@ -17,7 +17,7 @@ namespace SilksongVR
     internal class XrRig : MonoBehaviour
     {
         public string PluginDir;
-        public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution;
+        public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale;
         public ChoiceSetting Picture, Surround;
         public BoolSetting FlipY, TestPattern, FlipMenu;
         public MenuUI Menu;
@@ -152,6 +152,7 @@ namespace SilksongVR
             float k = Intensity.Value;
             EyeRenderer.Separation = Depth.Value * k;
             EyeRenderer.PopOut = PopOut.Value;
+            EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
@@ -286,11 +287,14 @@ namespace SilksongVR
                 if (Time.realtimeSinceStartup >= nextStat)
                 {
                     EyeRenderMs = renderMsCount > 0 ? renderMsSum / renderMsCount : 0f;
+                    float worldMs = renderMsCount > 0 ? EyeRenderer.WorldMs / renderMsCount : 0f;
+                    float hudMs = renderMsCount > 0 ? EyeRenderer.HudMs / renderMsCount : 0f;
+                    EyeRenderer.WorldMs = EyeRenderer.HudMs = 0f;
                     NativeBridge.Stats(out uint frames, out uint layers, out uint skipped);
-                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} frames/s, enviados {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz, CPU de los ojos {5:F2} ms, "
+                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} frames/s, enviados {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz, CPU de los ojos {5:F2} ms (mundo {9:F2}, HUD {10:F2}), "
                         + "frames largos {6}, peor {7:F1} ms, escena {8}",
                         (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
-                        longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name));
+                        longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
                     worstFrame = 0f;
                     longFrames = 0;
                     pairsAtStat = submittedPairs;
@@ -353,12 +357,10 @@ namespace SilksongVR
             }
             ScreenCapture.CaptureScreenshotIntoRenderTexture(menuCapture);
             float sw = Screen.width, sh = Screen.height;
-            // En D3D la captura llega con la fila 0 arriba (probado en el casco): el recuadro se toma desde arriba.
-            // «Invertir menú» usa la convención de Unity (fila 0 abajo) por si otro runtime o driver la da al revés.
-            bool unityOrder = FlipMenu != null && FlipMenu.Value;
-            var uv = unityOrder
-                ? new Rect(r.x / sw, 1f - r.yMax / sh, r.width / sw, r.height / sh)
-                : new Rect(r.x / sw, r.y / sh, r.width / sw, r.height / sh);
+            // En D3D la captura llega con la fila 0 arriba, así que el recuadro se toma desde arriba y se dibuja girado
+            // (con altura negativa); sin girar salía boca abajo en el casco. «Invertir menú» quita el giro.
+            var uv = new Rect(r.x / sw, r.y / sh, r.width / sw, r.height / sh);
+            if (FlipMenu == null || !FlipMenu.Value) uv = new Rect(uv.x, uv.yMax, uv.width, -uv.height);
             for (int e = 0; e < 2; e++)
             {
                 var target = eyeRender[e];

@@ -48,8 +48,9 @@ namespace SilksongVR
             Rig.Resolution = Settings.Get<FloatSetting>("Imagen.Resolution");
             Rig.TestPattern = Settings.Get<BoolSetting>("Desarrollo.TestPattern");
             Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.FlipMenu");
+            Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
             Rig.Menu = menu;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -113,7 +114,8 @@ namespace SilksongVR
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
 
             Settings.AddFloat(Head, "Scale", "Escala del head tracking", 6f, 0f, 30f, 0.5f,
-                "Cuántas unidades del juego se mueve la cámara por cada metro que mueves la cabeza. 0 lo desactiva.", phase: 6, format: "0.0");
+                "Cuántas unidades del juego se mueve la cámara por cada metro que mueves la cabeza (unas 13 es lo natural con la pantalla por defecto). "
+                + "0 deja solo el 3D de los dos ojos, sin que la cabeza mueva la escena.", phase: 5, format: "0.0");
             Settings.AddFloat(Head, "Smoothing", "Suavizado", 0.2f, 0f, 0.9f, 0.05f,
                 "Suaviza los movimientos de la cabeza que llegan a la cámara. 0 es inmediato.", phase: 6);
             Settings.AddBool(Head, "Overscan", "Marco ampliado (150 %)", true,

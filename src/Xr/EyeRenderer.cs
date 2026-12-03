@@ -19,11 +19,16 @@ namespace SilksongVR
     internal static class EyeRenderer
     {
         public static float Separation = 1.5f;  // fuerza de la separación entre ojos (1 = natural)
-        public static float HeadMotion = 1f;    // cuánto mueve la cabeza la cámara (1 = natural; Fase 6 lo hará configurable)
+        public static float HeadScale = -1f;    // unidades del juego que se mueve la cámara por metro de cabeza (<0: natural, la misma escala que el stage)
         public static float PopOut;             // 0: el plano jugable queda sobre el stage; más alto acerca la escena
 
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
+
+        // Tiempo de CPU acumulado (ms) en las cámaras del mundo y en el HUD; XrRig los lee y los pone a cero.
+        public static float WorldMs, HudMs;
+        static readonly System.Diagnostics.Stopwatch lap = new System.Diagnostics.Stopwatch();
+        static float Lap() { float ms = (float)lap.Elapsed.TotalMilliseconds; lap.Restart(); return ms; }
 
         static readonly List<Camera> worldCams = new List<Camera>();
         static bool loggedCams;
@@ -58,6 +63,7 @@ namespace SilksongVR
             float planeZ = PopOut * dist;
 
             InEyeRender = true;
+            lap.Restart();
             try
             {
                 for (int i = 0; i < 2; i++)
@@ -65,11 +71,11 @@ namespace SilksongVR
                     var rt = i == 0 ? rt0 : rt1;
                     var eye = i == 0 ? eyeLocal0 : eyeLocal1;
                     // Separación entre ojos y movimiento de la cabeza por separado, para poder ajustarlos cada uno.
-                    var local = (eye - headLocal) * Separation + headLocal * HeadMotion;
-                    float x = local.x * unitsPerMetre;
-                    float y = local.y * unitsPerMetre;
+                    var local = (eye - headLocal) * (Separation * unitsPerMetre) + headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
+                    float x = local.x;
+                    float y = local.y;
                     // Acercarse al stage (z positivo hacia delante en Unity) acerca la cámara al plano.
-                    float eyeDist = Mathf.Max(dist - local.z * unitsPerMetre, dist * 0.25f);
+                    float eyeDist = Mathf.Max(dist - local.z, dist * 0.25f);
                     // near/far son relativos a la cámara: al mover el ojo en z se mueven con él. Se corrigen para que los
                     // cortes queden fijos en el mundo; si no, el corte entre BlurCamera y la principal se desplaza al acercar
                     // la cabeza y los objetos cercanos a él saltan de una cámara (y de un plano) a otra.
@@ -103,13 +109,23 @@ namespace SilksongVR
                         cam.ResetProjectionMatrix();
                     }
 
+                    WorldMs += Lap();
+
                     if (hud != null && hud.isActiveAndEnabled)
                     {
+                        // El HUD y la UI se dibujan al tamaño de la pantalla, el mismo que usa el juego para el monitor.
+                        // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
+                        // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
+                        var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt.format);
+                        Graphics.Blit(rt, big);
                         var savedTarget = hud.targetTexture;
-                        hud.targetTexture = rt;
+                        hud.targetTexture = big;
                         hud.Render();
                         hud.targetTexture = savedTarget;
+                        Graphics.Blit(big, rt);
+                        RenderTexture.ReleaseTemporary(big);
                     }
+                    HudMs += Lap();
                 }
             }
             finally { InEyeRender = false; }
