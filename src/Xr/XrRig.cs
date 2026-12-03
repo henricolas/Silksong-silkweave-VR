@@ -22,7 +22,7 @@ namespace SilksongVR
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public BoolSetting MonoCinematics, CatchUp;
         public FloatSetting Overscan;
-        // Ancho real del stage en metros: el de la opción por el marco ampliado.
+        // Ancho real del stage en metros: el de la opción por el ancho ultrapanorámico (la altura no cambia).
         float StageWidth => Width.Value * (Overscan != null ? Mathf.Max(1f, Overscan.Value) : 1f);
         public ChoiceSetting RefreshRate;
         public string PerfText { get; private set; } = "-";
@@ -229,7 +229,7 @@ namespace SilksongVR
             int rec = NativeBridge.Loaded ? NativeBridge.RecommendedWidth() : 0;
             if (rec <= 0 || eyeTanSpan <= 0f) return EyeWidth;
             int w = Mathf.RoundToInt(rec * (StageWidth / Distance.Value) / eyeTanSpan * Resolution.Value);
-            return Mathf.Clamp(w / 16 * 16, 960, 4096);
+            return Mathf.Clamp(w / 16 * 16, 960, 6144);
         }
 
         // Rehace las texturas de ojo cuando el tamaño deseado se aleja más de un 3 % del actual.
@@ -237,8 +237,10 @@ namespace SilksongVR
         {
             if (!Active || NativeBridge.State() != NativeBridge.StateReady) return;
             int w = WantedWidth();
-            if (Mathf.Abs(w - EyeWidth) <= EyeWidth * 0.03f) return;
-            int h = w * 9 / 16;
+            // Alto: el de una imagen 16:9 del ancho original (sin la parte ultrapanorámica).
+            float wide = Overscan != null ? Mathf.Max(1f, Overscan.Value) : 1f;
+            int h = Mathf.Clamp(Mathf.RoundToInt(w / wide * 9f / 16f), 540, 4096);
+            if (Mathf.Abs(w - EyeWidth) <= EyeWidth * 0.03f && Mathf.Abs(h - EyeHeight) <= EyeHeight * 0.03f) return;
             DestroyEyeTextures();
             CreateEyeTextures(w, h);
             EyeWidth = w;
