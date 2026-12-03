@@ -28,7 +28,24 @@ namespace SilksongVR
 
         enum Kind { Hud, Ui, Menu }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner; public Vector2 cornerSign; }
+
+        // Esquina de un anclaje del HUD por su nombre («Anchor TL» arriba a la izquierda...). El objeto del anclaje no tiene
+        // por qué estar en la esquina (comprobado: acercarlo al centro desde su posición no lo movía), así que se usa la
+        // esquina de la vista como punto fijo.
+        static bool CornerOf(string name, out Vector2 sign)
+        {
+            sign = Vector2.zero;
+            string n = name.ToUpperInvariant();
+            int sp = n.LastIndexOf(' ');
+            string tag = sp >= 0 ? n.Substring(sp + 1) : "";
+            if (tag.Length != 2) return false;
+            float y = tag[0] == 'T' ? 1f : tag[0] == 'B' ? -1f : tag[0] == 'M' || tag[0] == 'C' ? 0f : float.NaN;
+            float x = tag[1] == 'L' ? -1f : tag[1] == 'R' ? 1f : tag[1] == 'M' || tag[1] == 'C' ? 0f : float.NaN;
+            if (float.IsNaN(x) || float.IsNaN(y)) return false;
+            sign = new Vector2(x, y);
+            return true;
+        }
 
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
@@ -54,7 +71,15 @@ namespace SilksongVR
                     string n = c.name.ToLowerInvariant();
                     if (IsFullScreen(c.name) || n.Contains("map rendering")) continue;
                     var kind = n.Contains("inventory") ? Kind.Menu : Kind.Hud;
-                    entries.Add(new Entry { t = c, kind = kind, corner = kind == Kind.Hud && n.StartsWith("anchor") });
+                    Vector2 sign = Vector2.zero;
+                    bool corner = kind == Kind.Hud && n.StartsWith("anchor") && CornerOf(c.name, out sign);
+                    if (corner && !logged)
+                    {
+                        var rel = hud.transform.InverseTransformPoint(c.position);
+                        Plugin.Log.LogInfo(string.Format("HUD de esquina {0}: esquina ({1}, {2}), posición respecto a la cámara ({3:F2}, {4:F2}), media vista {5:F2} x {6:F2}",
+                            c.name, sign.x, sign.y, rel.x, rel.y, hud.orthographicSize * hud.aspect, hud.orthographicSize));
+                    }
+                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero });
                     // Dentro del inventario, lo que cubre toda la pantalla se queda quieto.
                     foreach (var r in c.GetComponentsInChildren<Renderer>(true))
                         if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
@@ -94,6 +119,7 @@ namespace SilksongVR
             if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
             float worldWidth = 2f * hud.orthographicSize * hud.aspect;
             var right = hud.transform.right;
+            var up = hud.transform.up;
             var camPos = hud.transform.position;
             var fwd = hud.transform.forward;
             bool resize = Mathf.Abs(Size - 1f) > 0.001f || Inset > 0.001f;
@@ -107,12 +133,13 @@ namespace SilksongVR
                 savedScale.Add(e.t.localScale);
                 if (resize && e.corner)
                 {
-                    // Escala alrededor del anclaje y acerca el anclaje al centro de la vista.
+                    // Escala alrededor de su esquina de la vista y después lo acerca al centro: Inset es la fracción del
+                    // camino entre la esquina y el centro.
+                    float along = Vector3.Dot(e.t.position - camPos, fwd);
+                    var toCorner = right * (e.cornerSign.x * worldWidth * 0.5f) + up * (e.cornerSign.y * hud.orthographicSize);
+                    var pivot = camPos + fwd * along + toCorner;
                     e.t.localScale = e.t.localScale * Size;
-                    var d = e.t.position - camPos;
-                    float along = Vector3.Dot(d, fwd);
-                    var lateral = d - fwd * along;
-                    e.t.position = camPos + fwd * along + lateral * (1f - Mathf.Clamp01(Inset));
+                    e.t.position = pivot + (e.t.position - pivot) * Size - toCorner * Mathf.Clamp01(Inset);
                 }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
