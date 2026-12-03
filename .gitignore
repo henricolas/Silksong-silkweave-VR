@@ -28,3 +28,6 @@ debug/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# SDKs descargados
+external/

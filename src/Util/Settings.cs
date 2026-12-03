@@ -110,10 +110,20 @@ namespace SilksongVR
         public override void ResetToDefault() { }
     }
 
+    // Una fila de solo lectura (estado de VR, FPS...). No se guarda en el .cfg.
+    internal sealed class InfoSetting : Setting
+    {
+        public Func<string> Value;
+        public override string Display { get { try { return Value(); } catch (Exception e) { return "(" + e.GetType().Name + ")"; } } }
+        public override void Step(int dir, bool fast) { }
+        public override void Activate() { }
+        public override void ResetToDefault() { }
+    }
+
     internal static class Settings
     {
         // Fase de desarrollo actual: las opciones de fases posteriores se muestran como pendientes.
-        public const int CurrentPhase = 3;
+        public const int CurrentPhase = 4;
 
         public static readonly List<string> Tabs = new List<string>();
         public static readonly List<Setting> All = new List<Setting>();
@@ -179,6 +189,11 @@ namespace SilksongVR
         {
             return Register(new ActionSetting { Tab = tab, Key = key, Label = label, Description = description, Phase = phase,
                 ButtonText = buttonText, Run = run });
+        }
+
+        public static InfoSetting AddInfo(string tab, string key, string label, Func<string> value, string description, int phase = 0)
+        {
+            return Register(new InfoSetting { Tab = tab, Key = key, Label = label, Description = description, Phase = phase, Value = value });
         }
 
         public static void ResetAll()

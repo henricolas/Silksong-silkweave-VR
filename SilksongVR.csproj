@@ -36,7 +36,13 @@
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Deploy)' == 'true' And Exists('$(SilksongDir)\BepInEx')">
     <MakeDir Directories="$(SilksongDir)\BepInEx\plugins\SilksongVR" />
     <!-- Con el juego abierto el DLL está bloqueado: se avisa en vez de fallar la compilación. -->
-    <Copy SourceFiles="$(OutputPath)SilksongVR.dll" DestinationFolder="$(SilksongDir)\BepInEx\plugins\SilksongVR" Retries="0" ContinueOnError="WarnAndContinue">
+    <ItemGroup>
+      <DeployFile Include="$(OutputPath)SilksongVR.dll" />
+      <!-- El DLL nativo y el loader de OpenXR se compilan aparte con CMake (ver native/CMakeLists.txt). -->
+      <DeployFile Include="$(OutputPath)SilksongVRNative.dll" Condition="Exists('$(OutputPath)SilksongVRNative.dll')" />
+      <DeployFile Include="$(OutputPath)openxr_loader.dll" Condition="Exists('$(OutputPath)openxr_loader.dll')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DeployFile)" SkipUnchangedFiles="true" DestinationFolder="$(SilksongDir)\BepInEx\plugins\SilksongVR" Retries="0" ContinueOnError="WarnAndContinue">
       <Output TaskParameter="CopiedFiles" ItemName="DeployedFiles" />
     </Copy>
     <Message Importance="high" Condition="'@(DeployedFiles)' != ''" Text="SilksongVR copiado a $(SilksongDir)\BepInEx\plugins\SilksongVR" />

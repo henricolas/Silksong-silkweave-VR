@@ -4,11 +4,23 @@ Mod de realidad virtual para Hollow Knight: Silksong (en desarrollo). El plan co
 
 ## Estado
 
-Fases 0 a 3: plugin BepInEx, menú de opciones en la pantalla del PC y herramientas de diagnóstico. Todavía no hay VR.
+Fases 0 a 3 terminadas (plugin, menú, diagnóstico e investigación). Fase 4: OpenXR de 64 bits con un patrón de prueba en el casco (Desarrollo > «VR de prueba»). El juego todavía no se ve en VR.
 
 ## Compilar
 
-Requisitos: .NET SDK 8 y BepInEx 5 x64 instalado en la carpeta del juego (el proyecto usa sus DLL como referencia).
+Requisitos: .NET SDK 8, Visual Studio 2022 Build Tools con C++ (incluye CMake), el [loader de OpenXR](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases) 1.1.65 descomprimido en `external/openxr_loader_1.1.65`, y BepInEx 5 x64 instalado en la carpeta del juego (el proyecto usa sus DLL como referencia).
+
+1. DLL nativo (solo cuando cambia `native/`). Desde una consola donde `cmake` esté en el PATH (por ejemplo, la "Developer PowerShell for VS 2022"):
+
+```powershell
+cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
+```
+
+```powershell
+cmake --build native/build --config Release
+```
+
+2. Plugin de C# (copia también el nativo y `openxr_loader.dll` si están en `build/`):
 
 ```powershell
 dotnet build SilksongVR.csproj -c Release

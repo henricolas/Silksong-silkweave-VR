@@ -25,6 +25,13 @@ OriVR (scubasteve2365) - https://github.com/scubasteve2365/OriVR
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+native/SilksongVRNative.cpp es una adaptación a 64 bits de native/OriVRNative.cpp de OriVR (licencia MIT, arriba).
+
+OpenXR loader 1.1.65 (Khronos Group) - https://github.com/KhronosGroup/OpenXR-SDK-Source
+  Apache-2.0. Se distribuye openxr_loader.dll sin modificar.
+
+El filtro de nitidez sigue la idea de AMD FidelityFX Contrast Adaptive Sharpening (MIT); es código de OriVR, no una copia del de AMD.
+
 BepInEx 5.4.23.6 - https://github.com/BepInEx/BepInEx
   LGPL-2.1. Incluye HarmonyX, MonoMod y Mono.Cecil con sus propias licencias.
 

@@ -15,6 +15,7 @@ namespace SilksongVR
 
         MenuUI menu;
         Diagnostics diagnostics;
+        internal static XrRig Rig;
 
         void Awake()
         {
@@ -32,6 +33,17 @@ namespace SilksongVR
             menu.Size = Settings.Get<FloatSetting>("Menú.Size");
             menu.Height = Settings.Get<FloatSetting>("Menú.Height");
             menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
+
+            Rig = gameObject.AddComponent<XrRig>();
+            Rig.PluginDir = System.IO.Path.GetDirectoryName(Info.Location);
+            Rig.Distance = Settings.Get<FloatSetting>("Stage.Distance");
+            Rig.Width = Settings.Get<FloatSetting>("Stage.Width");
+            Rig.Sharpen = Settings.Get<FloatSetting>("Imagen.Sharpen");
+            Rig.Picture = Settings.Get<ChoiceSetting>("Imagen.Picture");
+            Rig.Surround = Settings.Get<ChoiceSetting>("Imagen.Surround");
+            Rig.FlipY = Settings.Get<BoolSetting>("Desarrollo.FlipY");
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround })
+                s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
             ApplyMenuKey(key);
@@ -70,17 +82,17 @@ namespace SilksongVR
             const string Stage = "Stage", Depth = "Profundidad", Head = "Head tracking", Img = "Imagen", Dev = "Desarrollo", Menu = "Menú";
 
             Settings.AddFloat(Stage, "Distance", "Distancia de la pantalla", 1.5f, 0.5f, 6f, 0.1f,
-                "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 5, format: "0.0", unit: " m");
+                "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 4, format: "0.0", unit: " m");
             Settings.AddFloat(Stage, "Width", "Ancho de la pantalla", 2.2f, 0.5f, 10f, 0.1f,
-                "Ancho del escenario en metros. Más grande y más lejos se parece a un cine; más pequeño y cerca, a un diorama.", phase: 5, format: "0.0", unit: " m");
+                "Ancho del escenario en metros. Más grande y más lejos se parece a un cine; más pequeño y cerca, a un diorama.", phase: 4, format: "0.0", unit: " m");
             Settings.AddFloat(Stage, "Depth", "Profundidad 3D", 1.5f, 0f, 4f, 0.05f,
                 "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo.", phase: 5);
             Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0f, 0f, 1f, 0.05f,
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla te sigue con la cabeza, con suavizado.", phase: 6);
-            Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Log.LogInfo("Recentrar: disponible desde la Fase 5"),
-                "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking.", phase: 5);
+            Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
+                "Vuelve a colocar la pantalla delante de ti (y, desde la Fase 6, pone a cero el head tracking).", phase: 4);
 
             Settings.AddFloat(Depth, "Intensity", "Intensidad general", 1f, 0f, 2f, 0.05f,
                 "Multiplica todas las profundidades a la vez (mundo, HUD, UI y menús).", phase: 5);
@@ -105,14 +117,21 @@ namespace SilksongVR
             Settings.AddFloat(Img, "Resolution", "Resolución", 1f, 0.5f, 2f, 0.05f,
                 "1 iguala la densidad de píxeles del casco en la pantalla. Más alto cuesta rendimiento.", phase: 8, format: "0%");
             Settings.AddFloat(Img, "Sharpen", "Nitidez", 0.3f, 0f, 1f, 0.05f,
-                "Filtro de nitidez (tipo CAS). Demasiado alto se ve duro.", phase: 9);
+                "Filtro de nitidez (tipo CAS). Demasiado alto se ve duro.", phase: 4);
             Settings.AddChoice(Img, "Picture", "Modo de imagen", "Auto", new[] { "Auto", "Steady", "Panel" },
-                "Auto: Steady en Virtual Desktop y Panel en el resto. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido.", phase: 5);
+                "Auto: Steady en Virtual Desktop y Panel en el resto. Steady es más estable al girar la cabeza; Panel puede verse algo más nítido.", phase: 4);
             Settings.AddChoice(Img, "Surround", "Alrededor", "Black", new[] { "Black", "Green", "Transparent" },
-                "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 9);
+                "Lo que se ve alrededor del escenario: negro, verde (passthrough por chroma de Virtual Desktop) o transparente.", phase: 4);
             Settings.AddBool(Img, "CatchUp", "Recuperar frames", true,
                 "Si el PC pierde un frame del casco, el juego recupera el tiempo en el siguiente y nunca va a cámara lenta.", phase: 8);
 
+            Settings.AddInfo(Dev, "VrStatus", "Estado de VR", () => Rig == null ? "-" : Rig.Status,
+                "Estado de OpenXR. Si falla, el motivo aparece aquí al seleccionar «VR de prueba» y en BepInEx/LogOutput.log.");
+            Settings.AddAction(Dev, "VrTest", "VR de prueba (Fase 4)", "Iniciar / detener", () => Rig?.Toggle(),
+                "Arranca OpenXR y envía un patrón de prueba: rojo al ojo izquierdo, azul al derecho, con una marca blanca arriba a la izquierda. "
+                + "Necesita SteamVR (o Virtual Desktop) en marcha y el casco puesto. El juego sigue en el monitor.");
+            Settings.AddBool(Dev, "FlipY", "Invertir imagen vertical", true,
+                "Si en el casco la marca blanca sale abajo a la izquierda en lugar de arriba, cambia esta opción.");
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,

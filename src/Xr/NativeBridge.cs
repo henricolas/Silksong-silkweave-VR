@@ -1,0 +1,132 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace SilksongVR
+{
+    // Acceso a SilksongVRNative.dll (el lado OpenXR, en C++).
+    // El Mono de Unity no enlaza un DllImport a un DLL de la carpeta del plugin, así que las funciones se buscan a mano
+    // con LoadLibrary + GetProcAddress, igual que hace OriVR.
+    internal static class NativeBridge
+    {
+        public const string DllName = "SilksongVRNative";
+        public const int EventInit = 1, EventSubmit = 2, EventShutdown = 3, EventResize = 4;
+        public const int StateOff = 0, StateStarting = 1, StateReady = 2, StateFailed = 3;
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        public struct EyeView { public float px, py, pz, qx, qy, qz, qw, left, right, up, down; }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        public struct FrameInfo
+        {
+            public int running, shouldRender, viewsValid, sessionState;
+            public float periodMs;
+            public EyeView eye0, eye1;
+        }
+
+        [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string path);
+        [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true)] static extern IntPtr GetProcAddress(IntPtr module, string name);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate IntPtr GetRenderEventFn();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int IntFn();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetIntFn(int value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetFloatFn(float value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetStageFn(float cx, float cy, float cz, float width, float height, float qy, float qw);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetSizeFn(int width, int height);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void StartFn(IntPtr left, IntPtr right, int width, int height);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int BeginFrameFn(out FrameInfo info, IntPtr left, IntPtr right);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int PopLogFn(StringBuilder buffer, int size);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void StatsFn(out uint frames, out uint layers, out uint skipped);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void TextFn(StringBuilder text, int size);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void RuntimeInfoFn(StringBuilder runtime, int runtimeSize, StringBuilder system, int systemSize);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void DumpNextFn([MarshalAs(UnmanagedType.LPStr)] string basePath);
+
+        public static GetRenderEventFn GetRenderEvent;
+        public static IntFn State, RecommendedWidth, LastError, ActiveLayer, CanSeeThrough;
+        public static SetStageFn SetStage;
+        public static SetSizeFn SetSize;
+        public static SetFloatFn SetSharpen;
+        public static SetIntFn SetLayerMode, SetSurround;
+        public static StartFn Start;
+        public static BeginFrameFn BeginFrame;
+        public static PopLogFn PopLog;
+        public static StatsFn Stats;
+        public static TextFn FailedLayers;
+        public static RuntimeInfoFn RuntimeInfo;
+        public static DumpNextFn DumpNext;
+
+        public static bool Loaded { get; private set; }
+        public static string LoadProblem { get; private set; }
+        public static IntPtr RenderEvent { get; private set; }
+
+        static T Fn<T>(IntPtr module, string name) where T : class
+        {
+            var p = GetProcAddress(module, name);
+            if (p == IntPtr.Zero) throw new EntryPointNotFoundException(name);
+            return Marshal.GetDelegateForFunctionPointer(p, typeof(T)) as T;
+        }
+
+        // Carga el DLL nativo de la carpeta del plugin. openxr_loader.dll tiene que estar al lado: el nativo lo carga él mismo.
+        public static bool Load(string pluginDir)
+        {
+            if (Loaded) return true;
+            var path = Path.Combine(pluginDir, DllName + ".dll");
+            if (!File.Exists(path)) { LoadProblem = "Falta " + path; Plugin.Log.LogError(LoadProblem); return false; }
+            if (!File.Exists(Path.Combine(pluginDir, "openxr_loader.dll"))) Plugin.Log.LogWarning("Falta openxr_loader.dll junto a " + DllName + ".dll: OpenXR no podrá arrancar");
+            var module = LoadLibraryW(path);
+            if (module == IntPtr.Zero)
+            {
+                LoadProblem = "No se pudo cargar " + path + " (error " + Marshal.GetLastWin32Error() + ")";
+                Plugin.Log.LogError(LoadProblem);
+                return false;
+            }
+            try
+            {
+                GetRenderEvent = Fn<GetRenderEventFn>(module, "SVR_GetRenderEvent");
+                State = Fn<IntFn>(module, "SVR_State");
+                SetStage = Fn<SetStageFn>(module, "SVR_SetStage");
+                SetSize = Fn<SetSizeFn>(module, "SVR_SetSize");
+                SetSharpen = Fn<SetFloatFn>(module, "SVR_SetSharpen");
+                DumpNext = Fn<DumpNextFn>(module, "SVR_DumpNext");
+                RecommendedWidth = Fn<IntFn>(module, "SVR_RecommendedWidth");
+                Start = Fn<StartFn>(module, "SVR_Start");
+                BeginFrame = Fn<BeginFrameFn>(module, "SVR_BeginFrame");
+                PopLog = Fn<PopLogFn>(module, "SVR_PopLog");
+                Stats = Fn<StatsFn>(module, "SVR_Stats");
+                SetLayerMode = Fn<SetIntFn>(module, "SVR_SetLayerMode");
+                ActiveLayer = Fn<IntFn>(module, "SVR_ActiveLayer");
+                RuntimeInfo = Fn<RuntimeInfoFn>(module, "SVR_RuntimeInfo");
+                LastError = Fn<IntFn>(module, "SVR_LastError");
+                FailedLayers = Fn<TextFn>(module, "SVR_FailedLayers");
+                SetSurround = Fn<SetIntFn>(module, "SVR_SetSurround");
+                CanSeeThrough = Fn<IntFn>(module, "SVR_CanSeeThrough");
+            }
+            catch (EntryPointNotFoundException e)
+            {
+                LoadProblem = "Al DLL nativo le falta la función " + e.Message + " (¿versión antigua?)";
+                Plugin.Log.LogError(LoadProblem);
+                return false;
+            }
+            RenderEvent = GetRenderEvent();
+            Loaded = true;
+            LoadProblem = null;
+            Plugin.Log.LogInfo("DLL nativo cargado: " + path);
+            return true;
+        }
+
+        static readonly StringBuilder logBuf = new StringBuilder(512);
+
+        // Pasa al log de BepInEx los mensajes que el nativo ha ido acumulando.
+        public static void DrainLog()
+        {
+            if (!Loaded) return;
+            while (PopLog(logBuf, logBuf.Capacity) != 0)
+            {
+                Plugin.Log.LogInfo("XR: " + logBuf);
+                logBuf.Length = 0;
+            }
+            logBuf.Length = 0;
+        }
+    }
+}
