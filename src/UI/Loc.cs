@@ -65,7 +65,8 @@ namespace SilksongVR
             { "Imagen.CatchUp", new[] { "Headset pacing", "Game time advances exactly as much as the headset picture: smoother motion. If the PC misses a frame, the game catches up on the next one and never goes into slow motion." } },
             { "Imagen.Perf", new[] { "Performance", "Frames per second sent to the headset, headset frames missed in the last 5 s and how long the PC takes to draw the eyes. Rates the headset offers at the end." } },
 
-            { "Sala.Room", new[] { "Environment", "None: the screen floats in the Surroundings colour. Dark room: a dark glossy floor under the screen that reflects the picture, heavily blurred, and catches the ambient light. Steady picture mode only." } },
+            { "Sala.Room", new[] { "Environment", "None: the screen floats in the Surroundings colour. Dark room: a dark glossy floor under the screen that reflects the picture, heavily blurred, and catches the ambient light. Room with walls: also a wall behind the screen and one on each side, dark, lit by the game's colours like a cinema. Steady picture mode only." } },
+            { "Sala.Particles", new[] { "Floating particles", "Dust motes floating between you and the screen, lit by the game's colours. They give a depth reference in the space. 0% off. Steady picture mode only." } },
             { "Sala.Reflection", new[] { "Floor reflection", "How much the screen is reflected on the room floor." } },
             { "Sala.Sharpness", new[] { "Reflection sharpness", "Low: a very blurred reflection, like a matte floor. High: almost a mirror." } },
             { "Sala.EyeHeight", new[] { "Eye height above the floor", "Where the virtual floor is: about 1.2 m seated, 1.6 m standing, less if you play reclined. Measured from the last recentre." } },
@@ -113,7 +114,7 @@ namespace SilksongVR
         static readonly Dictionary<string, string> values = new Dictionary<string, string>
         {
             { "Sí", "Yes" }, { "No", "No" }, { "Personalizado", "Custom" }, { "Pantalla grande", "Big screen" }, { "Cine", "Cinema" }, { "Inmersivo", "Immersive" },
-            { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
+            { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Sala con paredes", "Room with walls" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
             { "Ambos", "Both" }, { "Suave", "Smooth" }, { "Por pasos", "In steps" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
         };
 

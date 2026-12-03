@@ -96,6 +96,14 @@ static volatile float g_floor[6] = {0, -1.2f, -2, 0, 1, 1.0f};  // origin x, y, 
 static volatile float g_roomReflect = 0.6f, g_roomDist = 2;      // reflection strength, distance from the player to the stage
 static volatile float g_roomSharp = 0.6f;                         // reflection sharpness 0..1 (which mip level it reads)
 static ID3D11PixelShader* g_floorPs;
+// Ideas 3: walls (room mode 2) and floating dust lit by the picture.
+static ID3D11PixelShader* g_wallPs;
+static ID3D11VertexShader* g_partVs;
+static ID3D11PixelShader* g_partPs;
+static ID3D11Buffer* g_partCb;
+static volatile float g_particles = 0;  // 0 off .. 1
+static const int kParts = 60, kPartsPerDraw = 20;
+static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
 static int g_recW, g_recH, g_newW, g_newH;
@@ -424,6 +432,13 @@ cbuffer Stage : register(b0) {
     float4 glow2;      // glow size in metres, spread of the samples in x and y
     float4 room;       // floor width, how far behind the stage, how far in front (towards and past the player), stage bottom height
     float4 room2;      // reflection strength, reflection mip level, ambient light strength, blur mip level for the light
+    float4 wo;         // a wall: corner (floor frame, metres), w = 1 to fade towards the end of u
+    float4 wu;         // the wall's horizontal side (corner to corner)
+    float4 wv;         // the wall's vertical side (floor to top)
+};
+cbuffer Parts : register(b1) {
+    float4 pvert[120]; // 20 dust motes, 6 corners each, in clip space
+    float4 pinfo[20];  // stage u, v where its light comes from, brightness, mip level
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -460,6 +475,36 @@ float4 floorps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     return float4(col, fade * fade * (3 - 2 * fade));
 }
 
+// Walls: dark, lit by the picture like the ambient light (each point takes the colour of the nearest point of the stage,
+// very blurred, fading with the distance to it). They fade out towards the top (and the side walls towards the player).
+float4 wallps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float3 p = wo.xyz + wu.xyz * uv.x + wv.xyz * uv.y;  // floor frame: x right, y up from the floor, z towards the player
+    float bottom = room.w;
+    float3 q = float3(clamp(p.x, -size.x * 0.5, size.x * 0.5), clamp(p.y, bottom, bottom + size.y), 0);
+    float dist = length(p - q);
+    float2 suv = float2(q.x / size.x + 0.5, 1 - (q.y - bottom) / size.y);
+    float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
+    float3 col = float3(0.010, 0.010, 0.013) + light * (0.12 + 0.5 * room2.z) * exp(-dist / max(1.5 * glow2.x + 0.5, 0.3));
+    float a = saturate((1 - uv.y) / 0.35);
+    if (wo.w > 0.5) a *= saturate((1 - uv.x) / 0.3);
+    a = a * a * (3 - 2 * a);
+    return float4(col, a);
+}
+// Dust: a soft round mote, additive, with the colour of the picture behind it.
+void pvs(uint id : SV_VertexID, out float4 pos : SV_Position, out float3 t : TEXCOORD0) {
+    pos = pvert[id];
+    uint k = id % 6;
+    float2 c = float2(k == 1 || k == 3 || k == 4 ? 1 : 0, k == 2 || k == 4 || k == 5 ? 1 : 0);
+    t = float3(c * 2 - 1, id / 6);
+}
+float4 pps(float4 pos : SV_Position, float3 t : TEXCOORD0) : SV_Target {
+    float4 info = pinfo[(uint)(t.z + 0.5)];
+    float3 col = glowSrc.SampleLevel(linearClamp, info.xy, info.w).rgb;
+    float a = saturate(1 - length(t.xy));
+    float k = a * a * info.z;
+    return float4(col * k * 2, k);
+}
+
 float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 c = src.Sample(linearClamp, uv).rgb;
     if (size.z > 0.5) c = pow(max(c, 0), 1.0 / 2.2);
@@ -494,6 +539,21 @@ static bool CreateStagePass() {
     if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "floorps", "ps_5_0", 0, 0, &floorBlob, &err)))
         g_dev->CreatePixelShader(floorBlob->GetBufferPointer(), floorBlob->GetBufferSize(), nullptr, &g_floorPs);
     else Log("virtual room off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
+    ID3DBlob* wallBlob = nullptr; ID3DBlob* pvsBlob = nullptr; ID3DBlob* ppsBlob = nullptr;
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "wallps", "ps_5_0", 0, 0, &wallBlob, &err)))
+        g_dev->CreatePixelShader(wallBlob->GetBufferPointer(), wallBlob->GetBufferSize(), nullptr, &g_wallPs);
+    else Log("room walls off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "pvs", "vs_5_0", 0, 0, &pvsBlob, &err)) &&
+        SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "pps", "ps_5_0", 0, 0, &ppsBlob, &err))) {
+        g_dev->CreateVertexShader(pvsBlob->GetBufferPointer(), pvsBlob->GetBufferSize(), nullptr, &g_partVs);
+        g_dev->CreatePixelShader(ppsBlob->GetBufferPointer(), ppsBlob->GetBufferSize(), nullptr, &g_partPs);
+        D3D11_BUFFER_DESC pb{};
+        pb.ByteWidth = sizeof(float) * 4 * (6 * kPartsPerDraw + kPartsPerDraw);
+        pb.Usage = D3D11_USAGE_DEFAULT;
+        pb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        g_dev->CreateBuffer(&pb, nullptr, &g_partCb);
+    }
+    else Log("dust off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
     ID3DBlob* glowBlob = nullptr;
     if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "glowps", "ps_5_0", 0, 0, &glowBlob, &err)))
         g_dev->CreatePixelShader(glowBlob->GetBufferPointer(), glowBlob->GetBufferSize(), nullptr, &g_glowPs);
@@ -513,7 +573,7 @@ static bool CreateStagePass() {
     bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
     g_dev->CreateBlendState(&bd, &g_blendAdd);
     D3D11_BUFFER_DESC cb{};
-    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + 7);
+    cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + kExtra);
     cb.Usage = D3D11_USAGE_DEFAULT;
     cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     g_dev->CreateBuffer(&cb, nullptr, &g_stageCb);
@@ -623,23 +683,80 @@ static void StageMesh(const XrPosef& eye, const XrFovf& fov, float* out, float s
     }
 }
 
+// A flat surface of the room in the eye's clip space, as a strip of columns like the stage: point = o + U * column + V * row
+// (floor frame). Row 0 / column 0 is the corner o.
+static void Project(const XrPosef& eye, const XrFovf& fov, V3 local, float* out);
+static void SurfaceMesh(const XrPosef& eye, const XrFovf& fov, float* out, V3 o, V3 U, V3 V) {
+    for (int i = 0; i < 2 * (kCols + 1); i++) {
+        float c = (float)(i >> 1) / kCols, rw = (float)(i & 1);
+        Project(eye, fov, V3{o.x + U.x * c + V.x * rw, o.y + U.y * c + V.y * rw, o.z + U.z * c + V.z * rw}, out + i * 4);
+    }
+}
+
 // The floor in the eye's clip space, as a strip of columns like the stage (row 0 the far end, row 1 the near end).
 static void FloorMesh(const XrPosef& eye, const XrFovf& fov, float* out) {
+    float front = g_roomDist + 3;
+    SurfaceMesh(eye, fov, out, V3{-kFloorW * 0.5f, 0, -kFloorBack}, V3{kFloorW, 0, 0}, V3{0, 0, front + kFloorBack});
+}
+
+// A point of the room (floor frame) in eye space: x right, y up, looking down -z.
+static V3 ToEye(const XrPosef& eye, V3 local) {
     XrQuaternionf turn{0, g_floor[3], 0, g_floor[4]};
     XrQuaternionf inv{-eye.orientation.x, -eye.orientation.y, -eye.orientation.z, eye.orientation.w};
+    V3 w = Rotate(turn, local);
+    V3 rel{g_floor[0] + w.x - eye.position.x, g_floor[1] + w.y - eye.position.y, g_floor[2] + w.z - eye.position.z};
+    return Rotate(inv, rel);
+}
+
+// An eye-space point through the eye's lens into clip space.
+static void Lens(const XrFovf& fov, V3 v, float* out) {
     float l = tanf(fov.angleLeft), r = tanf(fov.angleRight), u = tanf(fov.angleUp), d = tanf(fov.angleDown);
     const float n = 0.05f, f = 100.0f;
-    float front = g_roomDist + 3;
-    for (int i = 0; i < 2 * (kCols + 1); i++) {
-        int col = i >> 1;
-        V3 local{-kFloorW * 0.5f + kFloorW * col / kCols, 0, (i & 1) ? front : -kFloorBack};
-        V3 w = Rotate(turn, local);
-        V3 rel{g_floor[0] + w.x - eye.position.x, g_floor[1] + w.y - eye.position.y, g_floor[2] + w.z - eye.position.z};
-        V3 v = Rotate(inv, rel);
-        out[i * 4 + 0] = (2 * v.x + (l + r) * v.z) / (r - l);
-        out[i * 4 + 1] = (2 * v.y + (u + d) * v.z) / (u - d);
-        out[i * 4 + 2] = (f / (f - n)) * -v.z - f * n / (f - n);
-        out[i * 4 + 3] = -v.z;
+    out[0] = (2 * v.x + (l + r) * v.z) / (r - l);
+    out[1] = (2 * v.y + (u + d) * v.z) / (u - d);
+    out[2] = (f / (f - n)) * -v.z - f * n / (f - n);
+    out[3] = -v.z;
+}
+
+static void Project(const XrPosef& eye, const XrFovf& fov, V3 local, float* out) { Lens(fov, ToEye(eye, local), out); }
+
+// Dust motes floating between the player and the stage. Positions are fractions of the volume plus a slow drift, so they
+// follow the stage size and distance. They rise slowly and come back from below, fading in and out.
+static float g_partBase[kParts][4];
+static bool g_partInit;
+static double g_partTime;
+static float Fract(float x) { return x - floorf(x); }
+
+static void DustBatch(const XrPosef& eye, const XrFovf& fov, int first, float* out) {
+    if (!g_partInit) {
+        unsigned s = 12345;
+        for (int i = 0; i < kParts; i++)
+            for (int k = 0; k < 4; k++) { s = s * 1664525u + 1013904223u; g_partBase[i][k] = (s >> 8) / 16777216.0f; }
+        g_partInit = true;
+    }
+    float W = g_stage[3], H = g_stage[4], bottom = g_floor[5], t = (float)g_partTime;
+    float zmin = 0.15f, zmax = fmaxf(0.35f, g_roomDist - 0.5f);
+    int mips = g_glowMips;
+    float* info = out + 4 * 6 * kPartsPerDraw;
+    for (int j = 0; j < kPartsPerDraw; j++) {
+        const float* b = g_partBase[first + j];
+        float seed = b[3];
+        float fy = Fract(b[1] + t * 0.006f * (0.5f + seed));
+        V3 p{-W * 0.55f + 1.1f * W * Fract(b[0] + 0.012f * sinf(t * 0.13f + seed * 6.0f)),
+             bottom - 0.2f + (H + 0.4f) * fy,
+             zmin + (zmax - zmin) * Fract(b[2] + 0.012f * sinf(t * 0.11f + seed * 9.0f))};
+        V3 v = ToEye(eye, p);
+        float s = 0.006f + 0.008f * seed;
+        for (int k = 0; k < 6; k++) {
+            float cx = (k == 1 || k == 3 || k == 4) ? 1.0f : -1.0f, cy = (k == 2 || k == 4 || k == 5) ? 1.0f : -1.0f;
+            float* o = out + 4 * (6 * j + k);
+            if (v.z > -0.1f) { o[0] = o[1] = o[2] = o[3] = 0; continue; }  // behind or at the eye
+            Lens(fov, V3{v.x + cx * s, v.y + cy * s, v.z}, o);
+        }
+        info[4 * j + 0] = fminf(fmaxf(p.x / W + 0.5f, 0.0f), 1.0f);
+        info[4 * j + 1] = fminf(fmaxf(1 - (p.y - bottom) / H, 0.0f), 1.0f);
+        info[4 * j + 2] = g_particles * (0.5f + 0.5f * seed) * sinf(3.14159f * fy);
+        info[4 * j + 3] = fmaxf(0.0f, (float)mips - 6.0f);
     }
 }
 
@@ -672,9 +789,9 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
     ID3D11ShaderResourceView* srv = nullptr;
     bool ok = rtv && SUCCEEDED(MakeSrv(image, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, &srv));
     if (ok) {
-        static float cb[4 * (2 * (kCols + 1) + 7)];
+        static float cb[4 * (2 * (kCols + 1) + kExtra)];
         float* extra = cb + 4 * 2 * (kCols + 1);
-        memset(extra, 0, sizeof(float) * 4 * 7);
+        memset(extra, 0, sizeof(float) * 4 * kExtra);
         extra[0] = g_bright; extra[1] = g_contrast; extra[2] = g_saturation; extra[3] = g_feather;
         extra[4] = g_stage[3]; extra[5] = g_stage[4]; extra[6] = srgb ? 1.0f : 0.0f; extra[7] = (float)kCols;
         ID3DDeviceContextState* unityState = nullptr;
@@ -690,7 +807,9 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         bool haveGlowTex = g_glowSrv[e] && g_glowMips > 0;
         bool glow = g_glow > 0.001f && g_glowPs && g_blendAdd && haveGlowTex;
         bool room = g_room != 0 && g_floorPs && haveGlowTex;
-        if (glow || room) {
+        bool dust = g_particles > 0.001f && g_partVs && g_partPs && g_partCb && g_blendAdd && haveGlowTex;
+        if (e == 0) g_partTime += f.period / 1e9;
+        if (glow || room || dust) {
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
         }
@@ -724,7 +843,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->PSSetShaderResources(0, 1, &srv);
         if (room) {
             // The floor first (the glow and the stage go over it). Its own mesh and values in the same constant buffer.
-            static float fcb[4 * (2 * (kCols + 1) + 7)];
+            static float fcb[4 * (2 * (kCols + 1) + kExtra)];
             memcpy(fcb, cb, sizeof(fcb));
             float* fx = fcb + 4 * 2 * (kCols + 1);
             fx[12] = fx[13] = 0;  // glow.xy: the floor mesh is not scaled in the vertex shader
@@ -740,6 +859,24 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
             g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
             g_ctx->Draw(2 * (kCols + 1), 0);
+            if (g_room == 2 && g_wallPs) {
+                // Walls: behind the stage and at both sides, from the floor to a bit above the stage, lit by the picture.
+                float W = g_stage[3], H = g_stage[4], bottom = g_floor[5];
+                float hx = W * 0.5f + fmaxf(1.0f, 0.35f * W), back = 0.8f, front = g_roomDist + 2, top = fmaxf(bottom + H + 1.2f, 3.0f);
+                struct Wall { V3 o, U, V; float fade; } walls[3] = {
+                    {{-hx, 0, -back}, {2 * hx, 0, 0}, {0, top, 0}, 0},
+                    {{-hx, 0, -back}, {0, 0, front + back}, {0, top, 0}, 1},
+                    {{hx, 0, -back}, {0, 0, front + back}, {0, top, 0}, 1}};
+                g_ctx->PSSetShader(g_wallPs, nullptr, 0);
+                for (const Wall& w : walls) {
+                    fx[28] = w.o.x; fx[29] = w.o.y; fx[30] = w.o.z; fx[31] = w.fade;
+                    fx[32] = w.U.x; fx[33] = w.U.y; fx[34] = w.U.z;
+                    fx[36] = w.V.x; fx[37] = w.V.y; fx[38] = w.V.z;
+                    SurfaceMesh(f.pose[e], f.fov[e], fcb, w.o, w.U, w.V);
+                    g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, fcb, 0, 0);
+                    g_ctx->Draw(2 * (kCols + 1), 0);
+                }
+            }
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
             if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);  // the glow mesh again
         }
@@ -757,6 +894,24 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
+        if (dust) {
+            // Dust over the stage (it floats between the player and the stage), additive, in batches of 20.
+            static float pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw)];
+            g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            g_ctx->VSSetShader(g_partVs, nullptr, 0);
+            g_ctx->VSSetConstantBuffers(1, 1, &g_partCb);
+            g_ctx->PSSetConstantBuffers(1, 1, &g_partCb);
+            g_ctx->PSSetShader(g_partPs, nullptr, 0);
+            g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
+            g_ctx->OMSetBlendState(g_blendAdd, nullptr, 0xffffffff);
+            for (int first = 0; first < kParts; first += kPartsPerDraw) {
+                DustBatch(f.pose[e], f.fov[e], first, pcb);
+                g_ctx->UpdateSubresource(g_partCb, 0, nullptr, pcb, 0, 0);
+                g_ctx->Draw(6 * kPartsPerDraw, 0);
+            }
+            ID3D11ShaderResourceView* none = nullptr;
+            g_ctx->PSSetShaderResources(1, 1, &none);
+        }
         ID3D11ShaderResourceView* noSrv = nullptr;
         ID3D11RenderTargetView* noRtv = nullptr;
         g_ctx->PSSetShaderResources(0, 1, &noSrv);
@@ -1349,6 +1504,8 @@ API void SVR_SetGlowBlur(float blur) { g_glowBlur = blur; }
 // Virtual room: mode 0 off, 1 dark room with a glossy floor. The floor origin is on the floor under the stage centre,
 // turned like the stage (quaternion y, w); stageBottom is the height of the stage's bottom edge above the floor.
 API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
+// Ideas 3: floating dust lit by the picture, 0 off .. 1 (Steady only).
+API void SVR_SetParticles(float amount) { g_particles = amount; }
 
 API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
     g_room = mode;

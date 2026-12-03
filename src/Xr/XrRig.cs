@@ -19,7 +19,7 @@ namespace SilksongVR
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode, FollowStyle;
-        public static float TurnParallax;
+        public static float TurnParallax, Particles;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
@@ -258,6 +258,7 @@ namespace SilksongVR
             float floorY = viewPoint.y - (FloorEyeHeight != null ? FloorEyeHeight.Value : 1.2f);
             float bottom = Mathf.Max(0f, c.y - EffWidth * EyeHeight / Mathf.Max(1, EyeWidth) * 0.5f - floorY);
             NativeBridge.SetRoomSharpness(RoomSharpness != null ? RoomSharpness.Value : 0.6f);
+            NativeBridge.SetParticles?.Invoke(Particles);
             NativeBridge.SetRoom(room, c.x, floorY, c.z, viewTurn.y, viewTurn.w, bottom, RoomReflection != null ? RoomReflection.Value : 0.6f, EffDistance);
         }
 

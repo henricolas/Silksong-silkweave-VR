@@ -298,9 +298,10 @@ namespace SilksongVR
                 "Frames por segundo enviados al casco, frames del casco perdidos en los últimos 5 s y lo que tarda el PC en dibujar los ojos. "
                 + "Frecuencias que ofrece el casco al final.", phase: 8);
 
-            Settings.AddChoice(Room, "Room", "Entorno", "Ninguno", new[] { "Ninguno", "Sala oscura" },
+            Settings.AddChoice(Room, "Room", "Entorno", "Ninguno", new[] { "Ninguno", "Sala oscura", "Sala con paredes" },
                 "Ninguno: la pantalla flota en el color de «Alrededor». Sala oscura: un suelo oscuro y brillante bajo la pantalla que "
-                + "refleja la imagen, muy difuminada, y recoge la luz ambiental. Solo con el modo de imagen Steady.", phase: 9);
+                + "refleja la imagen, muy difuminada, y recoge la luz ambiental. Sala con paredes: además, una pared detrás de la "
+                + "pantalla y otra a cada lado, oscuras, que se iluminan con los colores del juego como un cine. Solo con el modo de imagen Steady.", phase: 9);
             Settings.AddFloat(Room, "Reflection", "Reflejo en el suelo", 0.6f, 0f, 1f, 0.05f,
                 "Cuánto se refleja la pantalla en el suelo de la sala.", phase: 9, format: "0%");
             Settings.AddFloat(Room, "Sharpness", "Nitidez del reflejo", 0.6f, 0f, 1f, 0.05f,
@@ -408,6 +409,12 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             floating.Changed += () => EyeRenderer.FloatingWindow = floating.Value;
             EyeRenderer.FloatingWindow = floating.Value;
+            // Ideas 3, tanda D
+            var dust = Settings.AddFloat(Room, "Particles", "Partículas flotando", 0f, 0f, 1f, 0.1f,
+                "Motas de polvo que flotan entre tú y la pantalla, iluminadas con los colores del juego. Dan una referencia de "
+                + "profundidad en el espacio. 0 % apagadas. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            dust.Changed += () => { XrRig.Particles = dust.Value; Rig?.ApplyStage(); };
+            XrRig.Particles = dust.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
@@ -421,7 +428,7 @@ namespace SilksongVR
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
-            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight");
+            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.Particles");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
