@@ -54,8 +54,12 @@ namespace SilksongVR
             Rig.FollowTime = Settings.Get<FloatSetting>("Head tracking.FollowTime");
             Rig.ScreenMode = Settings.Get<ChoiceSetting>("Stage.ScreenMode");
             Rig.ClampToRoom = Settings.Get<BoolSetting>("Head tracking.ClampToRoom");
+            Rig.HudDepth = Settings.Get<FloatSetting>("Profundidad.Hud");
+            Rig.UiDepth = Settings.Get<FloatSetting>("Profundidad.Ui");
+            Rig.MenuDepth = Settings.Get<FloatSetting>("Profundidad.Menus");
+            Rig.MonoCinematics = Settings.Get<BoolSetting>("Profundidad.MonoCinematics");
             Rig.Menu = menu;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -113,11 +117,11 @@ namespace SilksongVR
                 "Recorta la profundidad 3D para que el fondo más lejano quede en el infinito y no obligue a los ojos a mirar hacia fuera "
                 + "(con demasiada profundidad el fondo se ve plano o doble). Deja margen, así que recorta algo de fondo incluso cuando no haría falta.", phase: 5);
             Settings.AddFloat(Depth, "Hud", "Profundidad del HUD", 0.3f, -1f, 1f, 0.05f,
-                "Dónde flota el HUD (máscaras, seda, rosarios): 0 sobre la pantalla, positivo hacia ti.", phase: 7);
+                "Dónde flota el HUD (máscaras, seda, rosarios, herramientas): 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
             Settings.AddFloat(Depth, "Ui", "Profundidad de la UI", 0.2f, -1f, 1f, 0.05f,
-                "Profundidad de textos y avisos en pantalla (diálogos, objetos recogidos).", phase: 7);
+                "Profundidad de avisos y textos en pantalla (objetos recogidos, mensajes): 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
             Settings.AddFloat(Depth, "Menus", "Profundidad de los menús", 0.4f, -1f, 1f, 0.05f,
-                "Profundidad de inventario, mapa, tienda, pausa y menú de título.", phase: 7);
+                "Profundidad de inventario, mapa, tienda, pausa y menú de título: 1 a medio camino hacia ti, 0 sobre la pantalla, −1 en el infinito.", phase: 7);
             Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
 

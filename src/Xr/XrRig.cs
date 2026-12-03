@@ -19,6 +19,8 @@ namespace SilksongVR
         public string PluginDir;
         public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution, HeadScale, Smoothing, FollowTime;
         public ChoiceSetting ScreenMode;
+        public FloatSetting HudDepth, UiDepth, MenuDepth;
+        public BoolSetting MonoCinematics;
         public BoolSetting ClampToRoom;
         public ChoiceSetting Picture, Surround;
         public BoolSetting FlipY, TestPattern, FlipMenu, LimitDivergence;
@@ -110,6 +112,8 @@ namespace SilksongVR
             Application.targetFrameRate = savedTargetFps;
             QualitySettings.vSyncCount = savedVsync;
             try { CameraRenderScaled.RemoveForceFullResolution(this); } catch (Exception) { }
+            OverlayCanvases.RestoreAll();
+            HudLayers.Forget();
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventShutdown);
             Plugin.Log.LogInfo("VR detenido tras " + submittedPairs + " frames (" + renderedPairs + " con el juego en estéreo)");
             StartCoroutine(ReleaseLater());
@@ -192,6 +196,10 @@ namespace SilksongVR
             EyeRenderer.LimitDivergence = LimitDivergence == null || LimitDivergence.Value;
             EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
             EyeRenderer.ClampToRoom = ClampToRoom == null || ClampToRoom.Value;
+            EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
+            if (HudDepth != null) HudLayers.Hud = HudDepth.Value * k;
+            if (UiDepth != null) HudLayers.Ui = UiDepth.Value * k;
+            if (MenuDepth != null) HudLayers.Menus = MenuDepth.Value * k;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
@@ -442,6 +450,7 @@ namespace SilksongVR
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 submittedPairs++;
                 MotionProbe.Sample();
+                OverlayCanvases.Tick();
                 float dt = Time.unscaledDeltaTime;
                 if (dt > worstFrame) worstFrame = dt;
                 if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;

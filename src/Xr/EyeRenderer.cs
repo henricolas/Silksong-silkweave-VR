@@ -32,6 +32,7 @@ namespace SilksongVR
         public static float EffectiveSeparation { get; private set; } = 1f;
 
         public static bool ClampToRoom = true;
+        public static bool MonoCinematics = true;
 
         static Vector3 ClampHead(GameCameras gc, Vector3 camPos, Vector3 head)
         {
@@ -136,6 +137,8 @@ namespace SilksongVR
             // la vista salga de los límites de la sala que usa la propia cámara del juego (CameraController).
             var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
             if (ClampToRoom) headUnits = ClampHead(gc, main.transform.position, headUnits);
+            // Cinemáticas en 2D: el vídeo está en el plano jugable; sin separación ni movimiento de cabeza queda plano y quieto.
+            if (MonoCinematics && gc.IsInCinematic) { sep = 0f; headUnits = Vector3.zero; }
             InEyeRender = true;
             lap.Restart();
             try
@@ -209,7 +212,9 @@ namespace SilksongVR
                         RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
-                        hud.Render();
+                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth);
+                        try { hud.Render(); }
+                        finally { HudLayers.Restore(); }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
                         Graphics.Blit(big, rt);

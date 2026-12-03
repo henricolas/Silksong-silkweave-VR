@@ -1,0 +1,114 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace SilksongVR
+{
+    // Fase 7: profundidad propia para lo que dibuja HudCamera, que es ortográfica (no tiene paralaje).
+    //
+    // Como en Sterallax (idea de comportamiento, código propio): por cada ojo se desplazan en horizontal los objetos de
+    // cada categoría, en sentidos opuestos en cada ojo, y después se devuelven a su sitio. La separación resultante entre
+    // ojos es la que tendría un objeto a esa profundidad:
+    //   valor v (pestaña Profundidad): separación en el stage = IPD · v.
+    //   v = 0 sobre la pantalla, v = 1 a medio camino hacia ti, v = −1 en el infinito (no se permite pasar de −0,95).
+    //
+    // Categorías (rutas de los volcados F12):
+    //   HUD:   HudCamera/In-game/* salvo el inventario, el mapa y los fundidos (máscaras, seda, rosarios, herramientas).
+    //   Menús: HudCamera/In-game/Inventory (inventario, mapa, tienda...) y los hijos de UICanvas (pausa, título, opciones).
+    //   UI:    los hijos de GenericMessageCanvas (avisos, objetos recogidos).
+    // No se mueven los fundidos de pantalla completa (Screen Fader, Masker/Blackout) ni la foto congelada del inventario
+    // (ScreenPlane): desplazados dejarían una franja sin cubrir en el borde.
+    internal static class HudLayers
+    {
+        public static float Hud = 0.3f, Ui = 0.2f, Menus = 0.4f;  // ya multiplicadas por la intensidad general
+
+        enum Kind { Hud, Ui, Menu }
+
+        struct Entry { public Transform t; public Kind kind; public bool pinned; }
+
+        static readonly List<Entry> entries = new List<Entry>();
+        static readonly List<Vector3> saved = new List<Vector3>();
+        static float nextScan;
+        static Camera scannedFor;
+        static bool logged;
+
+        static bool IsFullScreen(string n)
+        {
+            n = n.ToLowerInvariant();
+            return n.Contains("fader") || n.Contains("blackout") || n.Contains("masker") || n.Contains("screenplane") || n.Contains("vignette");
+        }
+
+        static void Scan(Camera hud)
+        {
+            entries.Clear();
+            scannedFor = hud;
+            var ingame = hud.transform.Find("In-game");
+            if (ingame != null)
+            {
+                foreach (Transform c in ingame)
+                {
+                    string n = c.name.ToLowerInvariant();
+                    if (IsFullScreen(c.name) || n.Contains("map rendering")) continue;
+                    var kind = n.Contains("inventory") ? Kind.Menu : Kind.Hud;
+                    entries.Add(new Entry { t = c, kind = kind });
+                    // Dentro del inventario, lo que cubre toda la pantalla se queda quieto.
+                    foreach (var r in c.GetComponentsInChildren<Renderer>(true))
+                        if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
+                }
+            }
+            AddCanvas("UICanvas", Kind.Menu);
+            AddCanvas("GenericMessageCanvas", Kind.Ui);
+            if (!logged)
+            {
+                logged = true;
+                Plugin.Log.LogInfo("Profundidad de HUD/UI/menús: " + Describe());
+            }
+        }
+
+        static void AddCanvas(string name, Kind kind)
+        {
+            var go = GameObject.Find("_UIManager/" + name);
+            if (go == null) return;
+            foreach (Transform c in go.transform)
+                if (!IsFullScreen(c.name)) entries.Add(new Entry { t = c, kind = kind });
+        }
+
+        public static string Describe()
+        {
+            var sb = new StringBuilder();
+            foreach (var e in entries)
+                if (e.t != null) sb.AppendFormat("{0}{1}={2}; ", e.pinned ? "(fijo) " : "", e.t.name, e.kind);
+            return sb.ToString();
+        }
+
+        // Desplaza las categorías para el ojo eye (0 izquierdo, 1 derecho). ipd y stageWidth en metros.
+        public static void Shift(Camera hud, int eye, float ipd, float stageWidth)
+        {
+            saved.Clear();
+            if (hud == null || !hud.orthographic) return;
+            if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
+            float worldWidth = 2f * hud.orthographicSize * hud.aspect;
+            var right = hud.transform.right;
+            float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
+            foreach (var e in entries)
+            {
+                if (e.t == null) { saved.Add(Vector3.zero); continue; }
+                float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : Menus);
+                float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
+                saved.Add(e.t.position);
+                // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
+                e.t.position += right * (e.pinned ? -shift : shift);
+            }
+        }
+
+        public static void Restore()
+        {
+            // En orden inverso: primero lo fijo (hijo) y después su padre.
+            for (int i = saved.Count - 1; i >= 0; i--)
+                if (i < entries.Count && entries[i].t != null) entries[i].t.position = saved[i];
+            saved.Clear();
+        }
+
+        public static void Forget() { entries.Clear(); scannedFor = null; logged = false; }
+    }
+}
