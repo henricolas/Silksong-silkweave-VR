@@ -140,3 +140,22 @@ Para la Fase 5:
 - Con 2480 px por ojo y un stage de 2,2 m a 1,7 m, el ancho de imagen que iguala la densidad del casco será mayor que los 1920 actuales: hay que calcularlo como `UpdateResolution` de OriVR.
 - Con 120 Hz y dos renders del juego por frame (cada uno de tres cámaras), el presupuesto es de 8,3 ms por frame. Será el primer punto que medir.
 - Falta probar el modo Steady (capa de proyección) en SteamVR.
+
+## VR: Fase 5, juego en estéreo *(en vivo, 2026-12-03)*
+
+Probado en el Steam Frame a 120 Hz con SteamVR. Herramientas: **F11** guarda la imagen de cada ojo (y del menú) en
+`SilksongVR_Debug/eyes_*.png` y escribe en el log la separación entre ojos en píxeles y a qué distancia se ve cada
+profundidad; **F9** guarda una ráfaga del ojo izquierdo (24 imágenes en ~2 s) con el estado de las cámaras por imagen.
+
+| Problema | Causa | Arreglo |
+|---|---|---|
+| Objetos que saltaban entre fondo difuminado y primer plano al acercar la cabeza | near/far son relativos a la cámara; moverlos solo en la matriz de proyección no basta: Unity descarta objetos con las propiedades `nearClipPlane`/`farClipPlane`, y quedaba una franja junto al corte que ninguna cámara dibujaba | por ojo se mueven también las propiedades y se fija `cullingMatrix` (corte fijo al mundo) |
+| Menú del mod invisible o del revés | `ScreenCapture.CaptureScreenshotIntoRenderTexture` copia la pantalla antes de OnGUI: el menú no salía en la captura | MenuUI dibuja el panel también en su propia RT (IMGUI con `RenderTexture.active`) |
+| 20 ms por los ojos en el menú de título | HudCamera dibujaba a dos tamaños por frame (ojo y monitor) y los canvas se reconstruían enteros | el HUD se dibuja al tamaño de la pantalla y se reduce |
+| Tirones al mover la cabeza | modo de imagen Panel (quads) en SteamVR | Auto = Steady |
+| Se perdía el 3D al abrir/cerrar el inventario | `DisplayFrozenCamera` renderiza una foto plana de la cámara principal, pausa y la muestra difuminándose en `Inventory ScreenPlane` (capa UI) | mientras se ve, el mundo se sigue dibujando por ojo y el plano recibe esa imagen (difuminado propio) |
+| Poca profundidad con valores altos | separación en el stage = IPD · Separación · g(z), g(z) = 1 − (dist+planeZ)/(dist+z), sin depender del tamaño del stage; por encima de la IPD los ojos divergen | por defecto Profundidad 1,2 y Salir de la pantalla 0,3; opción «Limitar el fondo lejano» (desactivada: se prefiere sin recorte) |
+
+- Coste: ~1,7 ms de CPU por los dos ojos en juego (~1 ms en el título); 120 frames/s estables.
+- El personaje ya interpola su Rigidbody2D (`Interpolate`); físicas a 50 Hz.
+- Pendiente para la Fase 7: inventario y mapa siguen sin profundidad propia (el HUD va sobre el stage).

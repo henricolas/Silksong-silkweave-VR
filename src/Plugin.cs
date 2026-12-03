@@ -94,9 +94,9 @@ namespace SilksongVR
                 "Distancia en metros entre tu cabeza y el escenario del juego.", phase: 4, format: "0.0", unit: " m");
             Settings.AddFloat(Stage, "Width", "Ancho de la pantalla", 2.2f, 0.5f, 10f, 0.1f,
                 "Ancho del escenario en metros. Más grande y más lejos se parece a un cine; más pequeño y cerca, a un diorama.", phase: 4, format: "0.0", unit: " m");
-            Settings.AddFloat(Stage, "Depth", "Profundidad 3D", 1.5f, 0f, 4f, 0.05f,
-                "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo. Con «Limitar el fondo lejano» no pasa de ~1,2.", phase: 5);
-            Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0f, 0f, 1f, 0.05f,
+            Settings.AddFloat(Stage, "Depth", "Profundidad 3D", 1.2f, 0f, 4f, 0.05f,
+                "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo. Por encima de ~1,3 el fondo lejano puede obligar a los ojos a mirar hacia fuera (se ve plano o doble): F11 lo mide.", phase: 5);
+            Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0.3f, 0f, 1f, 0.05f,
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla te sigue con la cabeza, con suavizado.", phase: 6);
@@ -105,9 +105,9 @@ namespace SilksongVR
 
             Settings.AddFloat(Depth, "Intensity", "Intensidad general", 1f, 0f, 2f, 0.05f,
                 "Multiplica todas las profundidades a la vez (mundo, HUD, UI y menús).", phase: 5);
-            Settings.AddBool(Depth, "LimitDivergence", "Limitar el fondo lejano", true,
+            Settings.AddBool(Depth, "LimitDivergence", "Limitar el fondo lejano", false,
                 "Recorta la profundidad 3D para que el fondo más lejano quede en el infinito y no obligue a los ojos a mirar hacia fuera "
-                + "(con demasiada profundidad el fondo se ve plano o doble). En la práctica la profundidad útil llega hasta ~1,2.", phase: 5);
+                + "(con demasiada profundidad el fondo se ve plano o doble). Deja margen, así que recorta algo de fondo incluso cuando no haría falta.", phase: 5);
             Settings.AddFloat(Depth, "Hud", "Profundidad del HUD", 0.3f, -1f, 1f, 0.05f,
                 "Dónde flota el HUD (máscaras, seda, rosarios): 0 sobre la pantalla, positivo hacia ti.", phase: 7);
             Settings.AddFloat(Depth, "Ui", "Profundidad de la UI", 0.2f, -1f, 1f, 0.05f,

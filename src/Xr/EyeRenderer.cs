@@ -27,7 +27,7 @@ namespace SilksongVR
         // pasa de la IPD los ojos tendrían que mirar hacia fuera para fusionarlo; no pueden y el fondo se ve plano o
         // doble. Con dist 38 y el fondo más lejano a ~150 unidades, g ≈ 0,8: por encima de ~1,2 el fondo diverge.
         // Con el límite activo la separación se recorta para que lo más lejano quede justo en el infinito.
-        public static bool LimitDivergence = true;
+        public static bool LimitDivergence;  // desactivado por defecto: probado en el casco, se prefiere sin recorte
         public const float FarthestContent = 150f;  // z del fondo más lejano en los volcados (máx. 153 en Tut_01)
         public static float EffectiveSeparation { get; private set; } = 1f;
 
