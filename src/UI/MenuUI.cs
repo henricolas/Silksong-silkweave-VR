@@ -12,6 +12,10 @@ namespace SilksongVR
         public bool IsOpen { get; private set; }
         // Recuadro del panel en píxeles de pantalla (y desde arriba), para copiarlo al casco.
         public Rect PanelScreenRect { get; private set; }
+        // Con VR activa, el menú se dibuja también aquí (tamaño de pantalla, fondo transparente) para pegarlo en los ojos.
+        public bool WantVrTarget;
+        public RenderTexture VrTarget { get; private set; }
+        public int VrTargetFrame { get; private set; } = -1;
         public string Version = "";
         public FloatSetting Size, Height;
         public BoolSetting PauseGame;
@@ -119,6 +123,26 @@ namespace SilksongVR
             float vw = Screen.width / scale, vh = Screen.height / scale;
             float x = (vw - w) / 2f;
             float y = (vh - h) / 2f + (Height != null ? -Height.Value * vh * 0.5f : 0f);
+
+            // Para el casco: el panel se dibuja también en VrTarget (fondo transparente), solo en el evento de pintado.
+            // La captura de pantalla de Unity se hace antes de OnGUI y no incluye este menú (comprobado con F11).
+            if (WantVrTarget && Event.current.type == EventType.Repaint)
+            {
+                if (VrTarget == null || VrTarget.width != Screen.width || VrTarget.height != Screen.height)
+                {
+                    if (VrTarget != null) { VrTarget.Release(); Destroy(VrTarget); }
+                    VrTarget = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32)
+                        { name = "SilksongVR menu", hideFlags = HideFlags.HideAndDontSave };
+                    VrTarget.Create();
+                }
+                var prev = RenderTexture.active;
+                RenderTexture.active = VrTarget;
+                GL.Clear(false, true, new Color(0f, 0f, 0f, 0f));
+                DrawPanel(new Rect(x, y, w, h));
+                RenderTexture.active = prev;
+                VrTargetFrame = Time.frameCount;
+            }
+
             DrawPanel(new Rect(x, y, w, h));
             GUI.matrix = old;
             PanelScreenRect = new Rect(x * scale, y * scale, w * scale, h * scale);

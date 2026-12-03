@@ -47,7 +47,7 @@ namespace SilksongVR
             Rig.Intensity = Settings.Get<FloatSetting>("Profundidad.Intensity");
             Rig.Resolution = Settings.Get<FloatSetting>("Imagen.Resolution");
             Rig.TestPattern = Settings.Get<BoolSetting>("Desarrollo.TestPattern");
-            Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.FlipMenu");
+            Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.MenuFlip");
             Rig.HeadScale = Settings.Get<FloatSetting>("Head tracking.Scale");
             Rig.Menu = menu;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale })
@@ -143,7 +143,7 @@ namespace SilksongVR
                 "Envía al casco el patrón de la Fase 4 (rojo al ojo izquierdo, azul al derecho, marca blanca arriba a la izquierda) en lugar del juego.");
             Settings.AddBool(Dev, "FlipY", "Invertir imagen vertical", true,
                 "Si en el casco la imagen sale boca abajo (con el patrón: la marca blanca abajo), cambia esta opción.");
-            Settings.AddBool(Dev, "FlipMenu", "Invertir menú en el casco", false,
+            Settings.AddBool(Dev, "MenuFlip", "Invertir menú en el casco", false,
                 "Si este menú se ve boca abajo dentro del casco (y el juego no), cambia esta opción.");
             Settings.AddAction(Dev, "EyeCapture", "Captura de los ojos (F11)", "Capturar", () => Rig?.RequestEyeCapture(),
                 "Con la VR activa, guarda en SilksongVR_Debug/ la imagen de cada ojo (y la captura del menú si está abierto) para revisarla.");

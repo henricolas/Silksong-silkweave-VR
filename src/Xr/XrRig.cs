@@ -35,7 +35,7 @@ namespace SilksongVR
         readonly RenderTexture[] eyeRender = new RenderTexture[2];  // con profundidad: aquí dibujan las cámaras
         readonly RenderTexture[] eyeOut = new RenderTexture[2];     // la copia (girada si hace falta) que lee el nativo
         readonly Texture2D[] pattern = new Texture2D[2];
-        RenderTexture menuCapture, menuFlipped;
+        RenderTexture menuFlipped;
         int savedVsync, savedTargetFps;
         int lastState = -1;
         uint submittedPairs, renderedPairs;
@@ -94,6 +94,7 @@ namespace SilksongVR
             NativeBridge.Start(eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr(), EyeWidth, EyeHeight);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventInit);
             Active = true;
+            if (Menu != null) Menu.WantVrTarget = true;
             Plugin.Log.LogInfo(string.Format("VR arrancando: ojo {0}x{1}, pantalla de {2:F1} m a {3:F1} m, profundidad {4:F2}, {5}",
                 EyeWidth, EyeHeight, Width.Value, Distance.Value, Depth.Value, TestPattern.Value ? "patrón de prueba" : "juego en estéreo"));
             StartCoroutine(Loop());
@@ -103,6 +104,7 @@ namespace SilksongVR
         {
             if (!Active) return;
             Active = false;
+            if (Menu != null) Menu.WantVrTarget = false;
             Application.targetFrameRate = savedTargetFps;
             QualitySettings.vSyncCount = savedVsync;
             try { CameraRenderScaled.RemoveForceFullResolution(this); } catch (Exception) { }
@@ -118,7 +120,6 @@ namespace SilksongVR
             yield return null;
             DestroyEyeTextures();
             for (int e = 0; e < 2; e++) if (pattern[e] != null) { Destroy(pattern[e]); pattern[e] = null; }
-            if (menuCapture != null) { menuCapture.Release(); Destroy(menuCapture); menuCapture = null; }
             if (menuFlipped != null) { menuFlipped.Release(); Destroy(menuFlipped); menuFlipped = null; }
         }
 
@@ -227,8 +228,8 @@ namespace SilksongVR
                 string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 SavePng(eyeRender[0], System.IO.Path.Combine(dir, "eyes_" + stamp + "_izq.png"));
                 SavePng(eyeRender[1], System.IO.Path.Combine(dir, "eyes_" + stamp + "_der.png"));
-                if (Menu != null && Menu.IsOpen && menuCapture != null)
-                    SavePng(menuCapture, System.IO.Path.Combine(dir, "eyes_" + stamp + "_captura_menu.png"));
+                if (Menu != null && Menu.IsOpen && Menu.VrTarget != null)
+                    SavePng(Menu.VrTarget, System.IO.Path.Combine(dir, "eyes_" + stamp + "_menu.png"));
                 Plugin.Log.LogInfo(string.Format("Captura de los ojos guardada: eyes_{0}_*.png ({1}x{2}, menú {3}, rect {4}, Invertir menú {5})",
                     stamp, EyeWidth, EyeHeight, Menu != null && Menu.IsOpen ? "abierto" : "cerrado",
                     Menu != null ? Menu.PanelScreenRect.ToString() : "-", FlipMenu != null && FlipMenu.Value));
@@ -388,39 +389,24 @@ namespace SilksongVR
             else Graphics.Blit(eyeRender[e], eyeOut[e]);
         }
 
-        // El menú del mod se dibuja con IMGUI en la pantalla. Al final del frame se copia la pantalla y se pega su recuadro
-        // en el mismo sitio de cada ojo (sin paralaje, sobre el stage).
+        // El menú del mod lo dibuja MenuUI con IMGUI, también en su propia textura (Menu.VrTarget, tamaño de pantalla y fondo
+        // transparente). Aquí se pega esa textura entera en cada ojo, sin paralaje, sobre el stage.
         void DrawMenu()
         {
             if (Menu == null || !Menu.IsOpen) return;
-            var r = Menu.PanelScreenRect;  // píxeles de pantalla, y desde arriba
-            if (r.width <= 0f) return;
-            if (menuCapture == null || menuCapture.width != Screen.width || menuCapture.height != Screen.height)
-            {
-                if (menuCapture != null) { menuCapture.Release(); Destroy(menuCapture); }
-                if (menuFlipped != null) { menuFlipped.Release(); Destroy(menuFlipped); }
-                menuCapture = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32) { name = "SilksongVR menu capture", hideFlags = HideFlags.HideAndDontSave };
-                menuCapture.Create();
-                menuFlipped = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32) { name = "SilksongVR menu capture flipped", hideFlags = HideFlags.HideAndDontSave };
-                menuFlipped.Create();
-            }
-            ScreenCapture.CaptureScreenshotIntoRenderTexture(menuCapture);
-            float sw = Screen.width, sh = Screen.height;
-            // Pegar el recuadro tal cual (versión de 51c3621: DrawTexture con recuadro de origen positivo) se veía, pero boca abajo.
-            // Para girarlo, la captura entera se gira antes con un Blit, igual que las imágenes de los ojos (CopyOut), y se
-            // toma el recuadro equivalente en la copia girada. «Invertir menú» vuelve a la versión sin girar.
-            Texture src;
-            Rect uv;
+            var src = Menu.VrTarget;
+            if (src == null || Menu.VrTargetFrame < Time.frameCount - 1) return;
+            Texture tex = src;
             if (FlipMenu != null && FlipMenu.Value)
             {
-                src = menuCapture;
-                uv = new Rect(r.x / sw, 1f - r.yMax / sh, r.width / sw, r.height / sh);
-            }
-            else
-            {
-                Graphics.Blit(menuCapture, menuFlipped, new Vector2(1f, -1f), new Vector2(0f, 1f));
-                src = menuFlipped;
-                uv = new Rect(r.x / sw, r.y / sh, r.width / sw, r.height / sh);
+                if (menuFlipped == null || menuFlipped.width != src.width || menuFlipped.height != src.height)
+                {
+                    if (menuFlipped != null) { menuFlipped.Release(); Destroy(menuFlipped); }
+                    menuFlipped = new RenderTexture(src.width, src.height, 0, RenderTextureFormat.ARGB32) { name = "SilksongVR menu flipped", hideFlags = HideFlags.HideAndDontSave };
+                    menuFlipped.Create();
+                }
+                Graphics.Blit(src, menuFlipped, new Vector2(1f, -1f), new Vector2(0f, 1f));
+                tex = menuFlipped;
             }
             for (int e = 0; e < 2; e++)
             {
@@ -429,8 +415,7 @@ namespace SilksongVR
                 RenderTexture.active = target;
                 GL.PushMatrix();
                 GL.LoadPixelMatrix(0, target.width, target.height, 0);
-                var dst = new Rect(r.x / sw * target.width, r.y / sh * target.height, r.width / sw * target.width, r.height / sh * target.height);
-                Graphics.DrawTexture(dst, src, uv, 0, 0, 0, 0);
+                Graphics.DrawTexture(new Rect(0, 0, target.width, target.height), tex);
                 GL.PopMatrix();
                 RenderTexture.active = old;
             }
