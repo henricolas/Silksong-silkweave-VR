@@ -408,18 +408,6 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             floating.Changed += () => EyeRenderer.FloatingWindow = floating.Value;
             EyeRenderer.FloatingWindow = floating.Value;
-            // Ideas 3, tanda C (experimentales)
-            var relief = Settings.AddFloat(Depth, "Relief", "Relieve de los personajes", 0f, 0f, 5f, 0.25f,
-                "Experimental. Adelanta a Hornet y a los enemigos hacia ti (en unidades del juego; el plano jugable está a unas 38) "
-                + "para que destaquen sobre el escenario como figuras recortadas. Visto con un solo ojo no cambian de tamaño ni de sitio.",
-                phase: 9, format: "0.00");
-            relief.Changed += () => DepthBoost.Relief = relief.Value;
-            DepthBoost.Relief = relief.Value;
-            var fg = Settings.AddFloat(Depth, "Foreground", "Profundidad del primer plano", 1f, 0f, 2.5f, 0.1f,
-                "Experimental. La decoración que está delante del plano jugable (ramas, cadenas, niebla cercana): 100 % es como el "
-                + "juego, 200 % la acerca el doble y por debajo de 100 % se aplana hacia el plano jugable (0 %: sobre él). Visto con un solo ojo no cambia el encuadre.", phase: 9, format: "0%");
-            fg.Changed += () => DepthBoost.Foreground = fg.Value;
-            DepthBoost.Foreground = fg.Value;
             Settings.AddInfo(Keys, "KeyOthers", "Otros", () => "F6 2D/3D · Num5 Follow/Lock · Num0 " + Loc.T("recentrar"),
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
@@ -427,7 +415,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.BackgroundDepth", "Profundidad.Foreground", "Profundidad.Relief", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");

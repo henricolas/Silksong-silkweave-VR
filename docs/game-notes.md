@@ -192,3 +192,7 @@ Medido en el Steam Frame (SteamVR 2.19.6, RTX 3070, Resolución 200 %, 3376x1899
 - **Pantalla ampliada / ultrapanorámica (descartada).** Se probó a ensanchar el frustum de los ojos para ver más escenario, primero agrandando el stage y después solo a lo ancho con una imagen de ojo más ancha. En el casco, la imagen salía estirada en vez de mostrar más contenido.
   - Sospecha, sin confirmar: `tk2dCamera.OnPreCull` (`UpdateCameraMatrix`) y `CameraRenderScaled.OnPreCull` rehacen la cámara a la resolución de pantalla (16:9) en cada render.
   - Para retomarlo habría que confirmarlo con capturas F11 y parchear esos dos métodos mientras se dibujan los ojos.
+
+### Ideas 3: relieve de personajes y profundidad del primer plano (descartadas)
+
+Se probó a mover en Z, solo mientras se dibujaban los ojos, a Hornet y los enemigos (relieve) y la decoración de delante del plano jugable (primer plano), escalándolos para que el ojo central los viera igual, y devolviéndolos después. En el casco afectó a la física: Hornet iba lenta y a tirones (el transform de un Rigidbody2D interpolado se devolvía a la pose interpolada y la física la copiaba al cuerpo), y ni guardando y devolviendo la posición del cuerpo con `Physics2D.SyncTransforms` quedó bien. Conclusión: no mover transforms del juego durante el render; si se retoma, tendría que ser sin tocar los objetos (otra cámara o capa, o en el shader).
