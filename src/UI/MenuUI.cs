@@ -10,6 +10,8 @@ namespace SilksongVR
     internal class MenuUI : MonoBehaviour
     {
         public bool IsOpen { get; private set; }
+        // Recuadro del panel en píxeles de pantalla (y desde arriba), para copiarlo al casco.
+        public Rect PanelScreenRect { get; private set; }
         public string Version = "";
         public FloatSetting Size, Height;
         public BoolSetting PauseGame;
@@ -119,6 +121,7 @@ namespace SilksongVR
             float y = (vh - h) / 2f + (Height != null ? -Height.Value * vh * 0.5f : 0f);
             DrawPanel(new Rect(x, y, w, h));
             GUI.matrix = old;
+            PanelScreenRect = new Rect(x * scale, y * scale, w * scale, h * scale);
         }
 
         void DrawPanel(Rect r)

@@ -42,7 +42,14 @@ namespace SilksongVR
             Rig.Picture = Settings.Get<ChoiceSetting>("Imagen.Picture");
             Rig.Surround = Settings.Get<ChoiceSetting>("Imagen.Surround");
             Rig.FlipY = Settings.Get<BoolSetting>("Desarrollo.FlipY");
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround })
+            Rig.Depth = Settings.Get<FloatSetting>("Stage.Depth");
+            Rig.PopOut = Settings.Get<FloatSetting>("Stage.PopOut");
+            Rig.Intensity = Settings.Get<FloatSetting>("Profundidad.Intensity");
+            Rig.Resolution = Settings.Get<FloatSetting>("Imagen.Resolution");
+            Rig.TestPattern = Settings.Get<BoolSetting>("Desarrollo.TestPattern");
+            Rig.FlipMenu = Settings.Get<BoolSetting>("Desarrollo.FlipMenu");
+            Rig.Menu = menu;
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -115,7 +122,7 @@ namespace SilksongVR
                 "Impide que el head tracking muestre lo que hay fuera de los bordes de la sala del juego.", phase: 6);
 
             Settings.AddFloat(Img, "Resolution", "Resolución", 1f, 0.5f, 2f, 0.05f,
-                "1 iguala la densidad de píxeles del casco en la pantalla. Más alto cuesta rendimiento.", phase: 8, format: "0%");
+                "1 iguala la densidad de píxeles del casco en la pantalla. Más alto cuesta rendimiento.", phase: 5, format: "0%");
             Settings.AddFloat(Img, "Sharpen", "Nitidez", 0.3f, 0f, 1f, 0.05f,
                 "Filtro de nitidez (tipo CAS). Demasiado alto se ve duro.", phase: 4);
             Settings.AddChoice(Img, "Picture", "Modo de imagen", "Auto", new[] { "Auto", "Steady", "Panel" },
@@ -127,11 +134,15 @@ namespace SilksongVR
 
             Settings.AddInfo(Dev, "VrStatus", "Estado de VR", () => Rig == null ? "-" : Rig.Status,
                 "Estado de OpenXR. Si falla, el motivo aparece aquí al seleccionar «VR de prueba» y en BepInEx/LogOutput.log.");
-            Settings.AddAction(Dev, "VrTest", "VR de prueba (Fase 4)", "Iniciar / detener", () => Rig?.Toggle(),
-                "Arranca OpenXR y envía un patrón de prueba: rojo al ojo izquierdo, azul al derecho, con una marca blanca arriba a la izquierda. "
-                + "Necesita SteamVR (o Virtual Desktop) en marcha y el casco puesto. El juego sigue en el monitor.");
+            Settings.AddAction(Dev, "VrTest", "VR", "Iniciar / detener", () => Rig?.Toggle(),
+                "Arranca o para la VR: el juego en 3D dentro del casco. Necesita SteamVR (o Virtual Desktop) en marcha y el casco puesto. "
+                + "El juego sigue también en el monitor.");
+            Settings.AddBool(Dev, "TestPattern", "Patrón de prueba", false,
+                "Envía al casco el patrón de la Fase 4 (rojo al ojo izquierdo, azul al derecho, marca blanca arriba a la izquierda) en lugar del juego.");
             Settings.AddBool(Dev, "FlipY", "Invertir imagen vertical", true,
-                "Si en el casco la marca blanca sale abajo a la izquierda en lugar de arriba, cambia esta opción.");
+                "Si en el casco la imagen sale boca abajo (con el patrón: la marca blanca abajo), cambia esta opción.");
+            Settings.AddBool(Dev, "FlipMenu", "Invertir menú en el casco", false,
+                "Si este menú se ve boca abajo dentro del casco (y el juego no), cambia esta opción.");
             Settings.AddAction(Dev, "Dump", "Volcado de diagnóstico (F12)", "Volcar", Diagnostics.Dump,
                 "Escribe cámaras, canvas, sorting layers y la distribución de Z de la escena en SilksongVR_Debug/ junto al juego.");
             Settings.AddBool(Dev, "DebugHud", "HUD de depuración (F10)", false,

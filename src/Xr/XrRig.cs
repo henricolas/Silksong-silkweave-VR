@@ -1,14 +1,13 @@
 using System;
 using System.Collections;
-using System.IO;
 using System.Text;
 using UnityEngine;
 
 namespace SilksongVR
 {
-    // Fase 4: arranca OpenXR y envía al casco una imagen por ojo. De momento es un patrón de prueba (rojo a la
-    // izquierda, azul a la derecha, con una rejilla y una marca blanca en la esquina superior izquierda para comprobar
-    // la orientación). En la Fase 5 las mismas texturas recibirán el juego renderizado desde cada ojo.
+    // Sesión de VR: arranca OpenXR, marca el ritmo del juego con el casco y entrega una imagen por ojo.
+    // Fase 5: las imágenes son el juego renderizado desde cada ojo (EyeRenderer); el patrón de prueba de la Fase 4
+    // sigue disponible como opción. El menú del mod se lleva al casco copiando su recuadro de la pantalla.
     //
     // Hilos (como en OriVR): en el hilo principal, al final de cada frame, SVR_BeginFrame espera al casco (xrWaitFrame,
     // que marca el ritmo del juego) y lee la pose de los ojos; en el hilo de render, los eventos de GL.IssuePluginEvent
@@ -18,27 +17,34 @@ namespace SilksongVR
     internal class XrRig : MonoBehaviour
     {
         public string PluginDir;
-        public FloatSetting Distance, Width, Sharpen;
+        public FloatSetting Distance, Width, Sharpen, Depth, PopOut, Intensity, Resolution;
         public ChoiceSetting Picture, Surround;
-        public BoolSetting FlipY;
+        public BoolSetting FlipY, TestPattern, FlipMenu;
+        public MenuUI Menu;
 
-        public const int EyeWidth = 1920, EyeHeight = 1080;
+        public int EyeWidth { get; private set; } = 1920;
+        public int EyeHeight { get; private set; } = 1080;
 
         public bool Active { get; private set; }
         public string StartProblem { get; private set; }
         public string RuntimeName { get; private set; } = "";
         public string HeadsetName { get; private set; } = "";
         public float RefreshHz { get; private set; }
+        public float EyeRenderMs { get; private set; }
 
-        readonly RenderTexture[] eyeOut = new RenderTexture[2];
+        readonly RenderTexture[] eyeRender = new RenderTexture[2];  // con profundidad: aquí dibujan las cámaras
+        readonly RenderTexture[] eyeOut = new RenderTexture[2];     // la copia (girada si hace falta) que lee el nativo
         readonly Texture2D[] pattern = new Texture2D[2];
+        RenderTexture menuCapture;
         int savedVsync, savedTargetFps;
         int lastState = -1;
-        uint submittedPairs;
+        uint submittedPairs, renderedPairs;
         bool wantRecenter = true;
         float firstValidView = -1f;
+        float eyeTanSpan;
         Vector3 viewPoint;
         Quaternion viewTurn = Quaternion.identity;
+        bool loggedNoGame;
 
         // Texto corto para el menú.
         public string Status
@@ -49,7 +55,7 @@ namespace SilksongVR
                 int s = NativeBridge.Loaded ? NativeBridge.State() : -1;
                 string layer = NativeBridge.Loaded ? (NativeBridge.ActiveLayer() == 1 ? "Steady" : NativeBridge.ActiveLayer() == 0 ? "Panel" : "-") : "-";
                 return s == NativeBridge.StateReady
-                    ? string.Format("En marcha · {0} · {1:F0} Hz · {2}", string.IsNullOrEmpty(HeadsetName) ? RuntimeName : HeadsetName, RefreshHz, layer)
+                    ? string.Format("{0:F0} Hz · {1} · {2}x{3} · ojos {4:F1} ms", RefreshHz, layer, EyeWidth, EyeHeight, EyeRenderMs)
                     : s == NativeBridge.StateStarting ? "Arrancando…" : "Estado " + s;
             }
         }
@@ -68,29 +74,28 @@ namespace SilksongVR
                 return;
             }
 
-            for (int e = 0; e < 2; e++)
-            {
-                eyeOut[e] = new RenderTexture(EyeWidth, EyeHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
-                    { name = "SilksongVR eye " + e, hideFlags = HideFlags.HideAndDontSave };
-                eyeOut[e].Create();
-                pattern[e] = MakePattern(e);
-            }
+            CreateEyeTextures(EyeWidth, EyeHeight);
+            for (int e = 0; e < 2; e++) pattern[e] = MakePattern(e);
             Plugin.Log.LogInfo("Espacio de color de Unity: " + QualitySettings.activeColorSpace + ", textura de ojo sRGB=" + eyeOut[0].sRGB);
 
             savedTargetFps = Application.targetFrameRate;
             savedVsync = QualitySettings.vSyncCount;
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;  // ahora el ritmo lo marca xrWaitFrame
+            // El juego puede renderizar la cámara principal a menos resolución en su propia RT; con VR se fuerza la completa
+            // para que la cámara dibuje en la textura del ojo.
+            try { CameraRenderScaled.AddForceFullResolution(this); } catch (Exception e) { Plugin.Log.LogWarning("CameraRenderScaled: " + e.Message); }
 
             wantRecenter = true;
             firstValidView = -1f;
             lastState = -1;
-            submittedPairs = 0;
+            submittedPairs = renderedPairs = 0;
             ApplyStage();
             NativeBridge.Start(eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr(), EyeWidth, EyeHeight);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventInit);
             Active = true;
-            Plugin.Log.LogInfo(string.Format("VR arrancando (prueba de la Fase 4): ojo {0}x{1}, pantalla de {2:F1} m a {3:F1} m", EyeWidth, EyeHeight, Width.Value, Distance.Value));
+            Plugin.Log.LogInfo(string.Format("VR arrancando: ojo {0}x{1}, pantalla de {2:F1} m a {3:F1} m, profundidad {4:F2}, {5}",
+                EyeWidth, EyeHeight, Width.Value, Distance.Value, Depth.Value, TestPattern.Value ? "patrón de prueba" : "juego en estéreo"));
             StartCoroutine(Loop());
         }
 
@@ -100,34 +105,87 @@ namespace SilksongVR
             Active = false;
             Application.targetFrameRate = savedTargetFps;
             QualitySettings.vSyncCount = savedVsync;
+            try { CameraRenderScaled.RemoveForceFullResolution(this); } catch (Exception) { }
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventShutdown);
-            Plugin.Log.LogInfo("VR detenido tras " + submittedPairs + " pares de imágenes");
-            // Las texturas se liberan un poco después, cuando el hilo de render ya ha procesado el apagado.
+            Plugin.Log.LogInfo("VR detenido tras " + submittedPairs + " frames (" + renderedPairs + " con el juego en estéreo)");
             StartCoroutine(ReleaseLater());
         }
 
+        // Las texturas se liberan un poco después, cuando el hilo de render ya ha procesado el apagado.
         IEnumerator ReleaseLater()
         {
             yield return null;
             yield return null;
+            DestroyEyeTextures();
+            for (int e = 0; e < 2; e++) if (pattern[e] != null) { Destroy(pattern[e]); pattern[e] = null; }
+            if (menuCapture != null) { menuCapture.Release(); Destroy(menuCapture); menuCapture = null; }
+        }
+
+        void CreateEyeTextures(int w, int h)
+        {
             for (int e = 0; e < 2; e++)
             {
+                eyeRender[e] = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
+                    { name = "SilksongVR eye render " + e, hideFlags = HideFlags.HideAndDontSave };
+                eyeRender[e].Create();
+                eyeOut[e] = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
+                    { name = "SilksongVR eye " + e, hideFlags = HideFlags.HideAndDontSave };
+                eyeOut[e].Create();
+            }
+        }
+
+        void DestroyEyeTextures()
+        {
+            for (int e = 0; e < 2; e++)
+            {
+                // Los frames ya en cola guardan su propia referencia en el nativo, así que se pueden destruir.
+                if (eyeRender[e] != null) { eyeRender[e].Release(); Destroy(eyeRender[e]); eyeRender[e] = null; }
                 if (eyeOut[e] != null) { eyeOut[e].Release(); Destroy(eyeOut[e]); eyeOut[e] = null; }
-                if (pattern[e] != null) { Destroy(pattern[e]); pattern[e] = null; }
             }
         }
 
         public void Recenter() { wantRecenter = true; firstValidView = -1f; }
 
-        // Pasa al nativo la posición y el tamaño del stage, y las opciones de imagen.
+        // Pasa al nativo la posición y el tamaño del stage, y las opciones de imagen; y al renderizador, la profundidad.
         public void ApplyStage()
         {
+            float k = Intensity.Value;
+            EyeRenderer.Separation = Depth.Value * k;
+            EyeRenderer.PopOut = PopOut.Value;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
             NativeBridge.SetSurround(Surround.Index);
             var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
             NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            UpdateResolution();
+        }
+
+        // Ancho de imagen que iguala la densidad de píxeles del casco sobre el stage (como OriVR).
+        int WantedWidth()
+        {
+            int rec = NativeBridge.Loaded ? NativeBridge.RecommendedWidth() : 0;
+            if (rec <= 0 || eyeTanSpan <= 0f) return EyeWidth;
+            int w = Mathf.RoundToInt(rec * (Width.Value / Distance.Value) / eyeTanSpan * Resolution.Value);
+            return Mathf.Clamp(w / 16 * 16, 960, 4096);
+        }
+
+        // Rehace las texturas de ojo cuando el tamaño deseado se aleja más de un 3 % del actual.
+        void UpdateResolution()
+        {
+            if (!Active || NativeBridge.State() != NativeBridge.StateReady) return;
+            int w = WantedWidth();
+            if (Mathf.Abs(w - EyeWidth) <= EyeWidth * 0.03f) return;
+            int h = w * 9 / 16;
+            DestroyEyeTextures();
+            CreateEyeTextures(w, h);
+            EyeWidth = w;
+            EyeHeight = h;
+            NativeBridge.SetSize(w, h);
+            GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventResize);
+            var c = viewPoint + viewTurn * new Vector3(0f, 0f, -Distance.Value);
+            NativeBridge.SetStage(c.x, c.y, c.z, Width.Value, Width.Value * EyeHeight / EyeWidth, viewTurn.y, viewTurn.w);
+            Plugin.Log.LogInfo(string.Format("Resolución por ojo: {0}x{1} (pantalla {2:F1} m a {3:F1} m, escala {4:P0})", w, h, Width.Value, Distance.Value, Resolution.Value));
         }
 
         // Steady (capa de proyección) para Virtual Desktop, Panel (quads) para el resto, como en OriVR.
@@ -151,6 +209,9 @@ namespace SilksongVR
             var wait = new WaitForEndOfFrame();
             float nextStat = Time.realtimeSinceStartup + 5f;
             uint pairsAtStat = 0;
+            float renderMsSum = 0f;
+            int renderMsCount = 0;
+            var sw = new System.Diagnostics.Stopwatch();
             while (Active)
             {
                 yield return wait;
@@ -174,7 +235,11 @@ namespace SilksongVR
                 if (state != NativeBridge.StateReady) continue;
                 if (RuntimeName.Length == 0) ReadRuntime();
 
-                for (int e = 0; e < 2; e++) if (!eyeOut[e].IsCreated()) eyeOut[e].Create();
+                for (int e = 0; e < 2; e++)
+                {
+                    if (!eyeRender[e].IsCreated()) eyeRender[e].Create();
+                    if (!eyeOut[e].IsCreated()) eyeOut[e].Create();
+                }
 
                 if (NativeBridge.BeginFrame(out var info, eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr()) == 0)
                     continue;  // sesión todavía sin arrancar o en pausa: el juego sigue en plano
@@ -188,7 +253,19 @@ namespace SilksongVR
                     TakeView(info);
                 }
 
-                if (info.shouldRender != 0) DrawTestPattern();
+                if (info.shouldRender != 0)
+                {
+                    sw.Reset();
+                    sw.Start();
+                    bool drewGame = !TestPattern.Value && RenderGame(info);
+                    if (!drewGame) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
+                    DrawMenu();
+                    for (int e = 0; e < 2; e++) CopyOut(e);
+                    sw.Stop();
+                    renderMsSum += (float)sw.Elapsed.TotalMilliseconds;
+                    renderMsCount++;
+                    if (drewGame) renderedPairs++;
+                }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 submittedPairs++;
 
@@ -203,12 +280,83 @@ namespace SilksongVR
 
                 if (Time.realtimeSinceStartup >= nextStat)
                 {
+                    EyeRenderMs = renderMsCount > 0 ? renderMsSum / renderMsCount : 0f;
                     NativeBridge.Stats(out uint frames, out uint layers, out uint skipped);
-                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} pares/s, frames {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz",
-                        (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz));
+                    Plugin.Log.LogInfo(string.Format("XR stats: {0:F0} frames/s, enviados {1}, con imagen {2}, saltados {3}, casco {4:F1} Hz, CPU de los ojos {5:F2} ms",
+                        (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs));
                     pairsAtStat = submittedPairs;
+                    renderMsSum = 0f;
+                    renderMsCount = 0;
                     nextStat = Time.realtimeSinceStartup + 5f;
                 }
+            }
+        }
+
+        bool RenderGame(NativeBridge.FrameInfo info)
+        {
+            Vector3 e0, e1;
+            if (info.viewsValid != 0)
+            {
+                e0 = ToLocal(info.eye0);
+                e1 = ToLocal(info.eye1);
+            }
+            else
+            {
+                // Sin seguimiento: los ojos en el punto de vista normal, con una separación fija.
+                e0 = new Vector3(-0.0315f, 0f, 0f);
+                e1 = new Vector3(0.0315f, 0f, 0f);
+            }
+            bool ok;
+            try { ok = EyeRenderer.Render((e0 + e1) * 0.5f, e0, e1, Width.Value, eyeRender[0], eyeRender[1]); }
+            catch (Exception ex) { Plugin.Log.LogError("Error al renderizar los ojos: " + ex); ok = false; }
+            if (!ok && !loggedNoGame) { loggedNoGame = true; Plugin.Log.LogInfo("Todavía no hay cámaras del juego: se muestra el patrón de prueba"); }
+            if (ok) loggedNoGame = false;
+            return ok;
+        }
+
+        // Posición del ojo respecto al punto de vista del recentrado, girada al frente del stage y en ejes de Unity.
+        Vector3 ToLocal(NativeBridge.EyeView e)
+        {
+            var l = Quaternion.Inverse(viewTurn) * (new Vector3(e.px, e.py, e.pz) - viewPoint);  // OpenXR: z hacia atrás
+            return new Vector3(l.x, l.y, -l.z);
+        }
+
+        // Copia la imagen del ojo a la textura que lee el nativo, girada en vertical si hace falta.
+        void CopyOut(int e)
+        {
+            bool flip = FlipY == null || FlipY.Value;
+            if (flip) Graphics.Blit(eyeRender[e], eyeOut[e], new Vector2(1f, -1f), new Vector2(0f, 1f));
+            else Graphics.Blit(eyeRender[e], eyeOut[e]);
+        }
+
+        // El menú del mod se dibuja con IMGUI en la pantalla. Al final del frame se copia la pantalla y se pega su recuadro
+        // en el mismo sitio de cada ojo (sin paralaje, sobre el stage).
+        void DrawMenu()
+        {
+            if (Menu == null || !Menu.IsOpen) return;
+            var r = Menu.PanelScreenRect;  // píxeles de pantalla, y desde arriba
+            if (r.width <= 0f) return;
+            if (menuCapture == null || menuCapture.width != Screen.width || menuCapture.height != Screen.height)
+            {
+                if (menuCapture != null) { menuCapture.Release(); Destroy(menuCapture); }
+                menuCapture = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32) { name = "SilksongVR menu capture", hideFlags = HideFlags.HideAndDontSave };
+                menuCapture.Create();
+            }
+            ScreenCapture.CaptureScreenshotIntoRenderTexture(menuCapture);
+            float sw = Screen.width, sh = Screen.height;
+            var uv = new Rect(r.x / sw, 1f - r.yMax / sh, r.width / sw, r.height / sh);
+            if (FlipMenu != null && FlipMenu.Value) uv = new Rect(uv.x, 1f - uv.yMax, uv.width, uv.height);
+            for (int e = 0; e < 2; e++)
+            {
+                var target = eyeRender[e];
+                var old = RenderTexture.active;
+                RenderTexture.active = target;
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0, target.width, target.height, 0);
+                var dst = new Rect(r.x / sw * target.width, r.y / sh * target.height, r.width / sw * target.width, r.height / sh * target.height);
+                Graphics.DrawTexture(dst, menuCapture, uv, 0, 0, 0, 0);
+                GL.PopMatrix();
+                RenderTexture.active = old;
             }
         }
 
@@ -219,9 +367,10 @@ namespace SilksongVR
             viewPoint = (a + b) * 0.5f;
             var forward = new Quaternion(info.eye0.qx, info.eye0.qy, info.eye0.qz, info.eye0.qw) * new Vector3(0f, 0f, -1f);
             viewTurn = Quaternion.Euler(0f, Mathf.Atan2(-forward.x, -forward.z) * Mathf.Rad2Deg, 0f);
+            eyeTanSpan = Mathf.Tan(info.eye0.right) - Mathf.Tan(info.eye0.left);
+            Plugin.Log.LogInfo(string.Format("Recentrado: cabeza en ({0:F2}, {1:F2}, {2:F2}), giro {3:F0}°, el casco recomienda {4} px de ancho por ojo sobre {5:F2} de vista plana",
+                viewPoint.x, viewPoint.y, viewPoint.z, viewTurn.eulerAngles.y, NativeBridge.RecommendedWidth(), eyeTanSpan));
             ApplyStage();
-            Plugin.Log.LogInfo(string.Format("Recentrado: cabeza en ({0:F2}, {1:F2}, {2:F2}), giro {3:F0}°, el casco recomienda {4} px de ancho por ojo",
-                viewPoint.x, viewPoint.y, viewPoint.z, viewTurn.eulerAngles.y, NativeBridge.RecommendedWidth()));
         }
 
         void ReadRuntime()
@@ -268,16 +417,6 @@ namespace SilksongVR
             t.SetPixels32(px);
             t.Apply(false, true);
             return t;
-        }
-
-        void DrawTestPattern()
-        {
-            bool flip = FlipY == null || FlipY.Value;
-            for (int e = 0; e < 2; e++)
-            {
-                if (flip) Graphics.Blit(pattern[e], eyeOut[e], new Vector2(1f, -1f), new Vector2(0f, 1f));
-                else Graphics.Blit(pattern[e], eyeOut[e]);
-            }
         }
     }
 }
