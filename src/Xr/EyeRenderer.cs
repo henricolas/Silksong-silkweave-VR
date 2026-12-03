@@ -49,6 +49,10 @@ namespace SilksongVR
             catch (System.Exception) { return head; }
         }
 
+        // Fase 9: modo 2D (sin 3D ni head tracking, atajo F6) y profundidad del fondo lejano (BlurCamera) respecto al resto.
+        public static bool Flat;
+        public static float BackgroundDepth = 1f;
+
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
@@ -138,7 +142,8 @@ namespace SilksongVR
             var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
             if (ClampToRoom) headUnits = ClampHead(gc, main.transform.position, headUnits);
             // Cinemáticas en 2D: el vídeo está en el plano jugable; sin separación ni movimiento de cabeza queda plano y quieto.
-            if (MonoCinematics && gc.IsInCinematic) { sep = 0f; headUnits = Vector3.zero; }
+            if ((MonoCinematics && gc.IsInCinematic) || Flat) { sep = 0f; headUnits = Vector3.zero; }
+            float hudIpd = Flat ? 0f : (eyeLocal1 - eyeLocal0).magnitude;
             InEyeRender = true;
             lap.Restart();
             try
@@ -159,6 +164,9 @@ namespace SilksongVR
                     // cortes queden fijos en el mundo; si no, el corte entre BlurCamera y la principal se desplaza al acercar
                     // la cabeza y los objetos cercanos a él saltan de una cámara (y de un plano) a otra.
                     float dz = eyeDist - dist;
+                    // El fondo lejano (BlurCamera) puede tener su propia separación; la cabeza y la distancia son las mismas,
+                    // así el corte entre las dos cámaras sigue en su sitio.
+                    var bgLocal = (eye - headLocal) * (sep * BackgroundDepth * unitsPerMetre) + headUnits;
 
                     var old = RenderTexture.active;
                     RenderTexture.active = rt;
@@ -177,8 +185,10 @@ namespace SilksongVR
                         // corte desaparecía, salía borroso o nítido según la distancia de la cabeza).
                         cam.nearClipPlane = n;
                         cam.farClipPlane = f;
-                        var eyeView = Matrix4x4.TRS(new Vector3(-x, -y, -dz), Quaternion.identity, Vector3.one) * view;
-                        var eyeProj = EyeProjection(n, f, halfH, aspect, dist, x, y, eyeDist, planeZ);
+                        bool bg = cam.name.IndexOf("Blur", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                        float cx = bg ? bgLocal.x : x, cy = bg ? bgLocal.y : y;
+                        var eyeView = Matrix4x4.TRS(new Vector3(-cx, -cy, -dz), Quaternion.identity, Vector3.one) * view;
+                        var eyeProj = EyeProjection(n, f, halfH, aspect, dist, cx, cy, eyeDist, planeZ);
                         cam.worldToCameraMatrix = eyeView;
                         cam.projectionMatrix = eyeProj;
                         cam.cullingMatrix = eyeProj * eyeView;
@@ -212,7 +222,7 @@ namespace SilksongVR
                         RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
-                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth);
+                        HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         try { hud.Render(); }
                         finally { HudLayers.Restore(); }
                         hud.targetTexture = savedTarget;

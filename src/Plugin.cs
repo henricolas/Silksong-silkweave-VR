@@ -73,12 +73,17 @@ namespace SilksongVR
             Rig.Glow = Settings.Get<FloatSetting>("Stage.Glow");
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
             Rig.CinemaScale = Settings.Get<FloatSetting>("Stage.CinemaScale");
+            Rig.Height = Settings.Get<FloatSetting>("Stage.Height");
+            Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
+            Rig.Flat = Settings.Get<BoolSetting>("Profundidad.Flat");
+            Rig.BackgroundDepth = Settings.Get<FloatSetting>("Profundidad.BackgroundDepth");
             Rig.GlowBlur = Settings.Get<FloatSetting>("Stage.GlowBlur");
             Rig.InventoryCloser = Settings.Get<FloatSetting>("Stage.InventoryCloser");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
-                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur })
+                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
+                Rig.Height, Rig.Flat, Rig.BackgroundDepth })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
@@ -167,6 +172,9 @@ namespace SilksongVR
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla se recoloca poco a poco delante de ti (ver «Tiempo de Follow»).", phase: 6);
+            Settings.AddFloat(Stage, "Height", "Altura de la pantalla", 0f, -0.8f, 0.8f, 0.05f,
+                "Sube o baja la pantalla respecto a tus ojos (en metros). 0 la deja a la altura de la cabeza al recentrar.",
+                phase: 9, format: "+0.00;-0.00;0", unit: " m");
             Settings.AddFloat(Stage, "Tilt", "Inclinación", 0f, -30f, 80f, 5f,
                 "Sube la pantalla y la inclina hacia ti, para jugar recostado (unos 30°) o tumbado (unos 70°). Gira alrededor de tu "
                 + "cabeza, así que la distancia no cambia. Negativo la baja.", phase: 9, format: "0", unit: "°");
@@ -189,8 +197,11 @@ namespace SilksongVR
                 "Durante las cinemáticas la pantalla crece hasta este tamaño (y se aleja un poco, como en un cine) y vuelve sola al "
                 + "terminar. 100 % no cambia nada.", phase: 9, format: "0%");
             Settings.AddFloat(Stage, "InventoryCloser", "Acercar en el inventario", 0f, 0f, 0.5f, 0.05f,
-                "Con el inventario o el mapa del inventario abiertos, la pantalla se acerca esta proporción de la distancia para "
+                "Con el inventario o el mapa (también el rápido) abiertos, la pantalla se acerca esta proporción de la distancia para "
                 + "leerlos mejor, y vuelve al cerrarlos. 0 % no cambia nada.", phase: 9, format: "0%");
+            Settings.AddChoice(Stage, "AutoRecenter", "Recentrado automático", "No", new[] { "No", "Al cargar", "Al alejarte", "Ambos" },
+                "Al cargar: recentra al entrar en una partida desde el menú. Al alejarte: si en modo Lock pasas 3 s a más de 0,6 m "
+                + "del sitio donde recentraste o girado más de 50°, recentra solo.", phase: 9);
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),
                 "Vuelve a colocar la pantalla delante de ti y pone a cero el head tracking. Atajos: Inicio o 0 del teclado numérico, LB+RB mantenidos 1 s.", phase: 4);
 
@@ -209,6 +220,12 @@ namespace SilksongVR
                 "Agranda o encoge el HUD de la esquina (máscaras, seda, rosarios, herramientas), hacia dentro de la pantalla.", phase: 9, format: "0%");
             Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.6f, 0.02f,
                 "Mueve el HUD de la esquina hacia el centro de la pantalla para que quede dentro de la vista y se lea mejor.", phase: 9, format: "0%");
+            Settings.AddBool(Depth, "Flat", "Modo 2D (F6)", false,
+                "Quita el 3D y el head tracking: la imagen se ve plana en la pantalla. F6 lo activa y lo desactiva en cualquier momento.",
+                phase: 9);
+            Settings.AddFloat(Depth, "BackgroundDepth", "Profundidad del fondo", 1f, 0f, 2f, 0.05f,
+                "Profundidad del fondo lejano (difuminado) respecto al plano de juego: 100 % es la misma, más alto lo aleja, "
+                + "más bajo lo acerca a la pantalla.", phase: 9, format: "0%");
             Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
 

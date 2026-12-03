@@ -21,7 +21,9 @@ namespace SilksongVR
         public ChoiceSetting ScreenMode;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
-        public FloatSetting CinemaScale, InventoryCloser, GlowBlur;
+        public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
+        public BoolSetting Flat;
+        public ChoiceSetting AutoRecenter;
 
         // Fase 9: tamaño y distancia efectivos del stage. Durante las cinemáticas la pantalla crece (y se aleja la mitad,
         // como al pasar a una sala de cine) y con el inventario abierto se acerca. Cambian poco a poco (unos 0,6 s).
@@ -29,11 +31,49 @@ namespace SilksongVR
         float EffWidth => Width.Value * widthMul;
         float EffDistance => Distance.Value * distMul;
 
+        // Fase 9: recentrado automático. «Al cargar»: al pasar del menú de título (o de no tener partida) a jugar.
+        // «Al alejarte»: si en modo Lock la cabeza pasa 3 s seguidos a más de 0,6 m o girada más de 50° respecto al recentrado.
+        string lastScene = "";
+        bool wasPlaying;
+        float awaySince = -1f;
+
+        void CheckAutoRecenter(NativeBridge.FrameInfo info)
+        {
+            string mode = AutoRecenter != null ? AutoRecenter.Value : "No";
+            if (mode == "No") return;
+            bool onLoad = mode == "Al cargar" || mode == "Ambos", onAway = mode == "Al alejarte" || mode == "Ambos";
+
+            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (scene != lastScene) { lastScene = scene; QuickMapState.Reset(); }
+            bool playing = HeroController.SilentInstance != null && !scene.StartsWith("Menu") && !scene.StartsWith("Pre_Menu");
+            if (onLoad && playing && !wasPlaying)
+            {
+                wasPlaying = true;
+                Recenter();
+                Plugin.Log.LogInfo("Recentrado automático al cargar partida (" + scene + ")");
+                return;
+            }
+            wasPlaying = playing;
+
+            if (!onAway || (ScreenMode != null && ScreenMode.Value == "Follow")) { awaySince = -1f; return; }
+            var head = (new Vector3(info.eye0.px, info.eye0.py, info.eye0.pz) + new Vector3(info.eye1.px, info.eye1.py, info.eye1.pz)) * 0.5f;
+            var forward = new Quaternion(info.eye0.qx, info.eye0.qy, info.eye0.qz, info.eye0.qw) * new Vector3(0f, 0f, -1f);
+            var stageFwd = viewTurn * new Vector3(0f, 0f, -1f);
+            float yaw = Vector2.Angle(new Vector2(forward.x, forward.z), new Vector2(stageFwd.x, stageFwd.z));
+            bool away = (head - viewPoint).magnitude > 0.6f || yaw > 50f;
+            if (!away) { awaySince = -1f; return; }
+            if (awaySince < 0f) { awaySince = Time.realtimeSinceStartup; return; }
+            if (Time.realtimeSinceStartup - awaySince < 3f) return;
+            awaySince = -1f;
+            Recenter();
+            Plugin.Log.LogInfo(string.Format("Recentrado automático: te alejaste {0:F2} m / giraste {1:F0}°", (head - viewPoint).magnitude, yaw));
+        }
+
         void UpdateViewScale()
         {
             var gc = GameRefs.Cameras;
             bool cinema = gc != null && gc.IsInCinematic;
-            bool inventory = FrozenView.Active(out _, out _, out _);
+            bool inventory = FrozenView.Active(out _, out _, out _) || QuickMapState.Open;
             float cs = CinemaScale != null ? CinemaScale.Value : 1f;
             float wantW = cinema ? cs : 1f;
             float wantD = cinema ? 1f + (cs - 1f) * 0.5f : inventory ? 1f - (InventoryCloser != null ? InventoryCloser.Value : 0f) : 1f;
@@ -198,7 +238,8 @@ namespace SilksongVR
         {
             if (!NativeBridge.Loaded) return;
             var rot = StageRot;
-            var c = viewPoint + rot * new Vector3(0f, 0f, -EffDistance);
+            // La altura sube la pantalla en vertical (de la sala), sin mover la cámara del juego.
+            var c = viewPoint + rot * new Vector3(0f, 0f, -EffDistance) + Vector3.up * (Height != null ? Height.Value : 0f);
             NativeBridge.SetStage(c.x, c.y, c.z, EffWidth, EffWidth * EyeHeight / EyeWidth, rot.y, rot.w);
             NativeBridge.SetStageTilt(rot.x, rot.y, rot.z, rot.w);
             // Imagen del casco (solo en Steady). Borde suave: hasta un 8 % del ancho. Curva: radio = distancia / curvatura.
@@ -248,6 +289,8 @@ namespace SilksongVR
             EyeRenderer.HeadScale = HeadScale != null ? HeadScale.Value : -1f;
             EyeRenderer.ClampToRoom = ClampToRoom == null || ClampToRoom.Value;
             EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
+            EyeRenderer.Flat = Flat != null && Flat.Value;
+            EyeRenderer.BackgroundDepth = BackgroundDepth != null ? BackgroundDepth.Value : 1f;
             if (HudDepth != null) HudLayers.Hud = HudDepth.Value * k;
             if (UiDepth != null) HudLayers.Ui = UiDepth.Value * k;
             if (MenuDepth != null) HudLayers.Menus = MenuDepth.Value * k;
@@ -304,6 +347,11 @@ namespace SilksongVR
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
             if (InputBridge.KeyDown(KeyCode.F9)) RequestBurst();
             if (Active && InputBridge.RecenterPressed()) { Recenter(); Plugin.Log.LogInfo("Recentrado pedido con atajo"); }
+            if (InputBridge.KeyDown(KeyCode.F6) && Flat != null)
+            {
+                Flat.Value = !Flat.Value;
+                Plugin.Log.LogInfo(Flat.Value ? "Modo 2D (F6)" : "Modo 3D (F6)");
+            }
         }
 
         bool captureNext;
@@ -488,6 +536,7 @@ namespace SilksongVR
 
                 if (info.viewsValid != 0 && !wantRecenter && ScreenMode != null && ScreenMode.Value == "Follow") Follow(info);
                 if (!wantRecenter) UpdateViewScale();
+                if (!wantRecenter && info.viewsValid != 0) CheckAutoRecenter(info);
 
                 if (info.shouldRender != 0)
                 {
