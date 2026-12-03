@@ -52,6 +52,48 @@ namespace SilksongVR
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
+        // Fase 9, marco ampliado: la pantalla del stage es Overscan veces más grande (en metros) y muestra Overscan veces más
+        // escenario alrededor, al mismo tamaño. El HUD y la UI se quedan en el recuadro central, del tamaño original.
+        public static float Overscan = 1f;
+        static Material copyMat;
+
+        // Recuadro central (el marco original) en píxeles de rt, con y desde arriba.
+        public static Rect CenterRect(RenderTexture rt)
+        {
+            float k = Mathf.Max(1f, Overscan);
+            float w = rt.width / k, h = rt.height / k;
+            return new Rect((rt.width - w) * 0.5f, (rt.height - h) * 0.5f, w, h);
+        }
+
+        // Copia src estirada al recuadro central de dst (o a todo dst sin marco ampliado).
+        public static void DrawCenter(Texture src, RenderTexture dst)
+        {
+            if (Overscan <= 1.001f) { Graphics.Blit(src, dst); return; }
+            var old = RenderTexture.active;
+            RenderTexture.active = dst;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0, dst.width, dst.height, 0);
+            // Copia opaca, sin mezclar por alfa: el alfa de la imagen del ojo no es fiable.
+            if (copyMat == null)
+            {
+                var sh = Shader.Find("Hidden/BlitCopy");
+                if (sh != null) copyMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+            }
+            if (copyMat != null) Graphics.DrawTexture(CenterRect(dst), src, copyMat);
+            else Graphics.DrawTexture(CenterRect(dst), src);
+            GL.PopMatrix();
+            RenderTexture.active = old;
+        }
+
+        // Copia el recuadro central de src a todo dst.
+        public static void CopyCenter(RenderTexture src, RenderTexture dst)
+        {
+            float k = Mathf.Max(1f, Overscan);
+            if (k <= 1.001f) { Graphics.Blit(src, dst); return; }
+            float s = 1f / k;
+            Graphics.Blit(src, dst, new Vector2(s, s), new Vector2((1f - s) * 0.5f, (1f - s) * 0.5f));
+        }
+
         // Tiempo de CPU acumulado (ms) en las cámaras del mundo y en el HUD; XrRig los lee y los pone a cero.
         public static float WorldMs, HudMs;
 
@@ -120,7 +162,7 @@ namespace SilksongVR
             float dist = -main.transform.position.z;  // el plano jugable es z = 0
             if (dist < 1f) dist = 38.1f;
             float aspect = rt0.width / (float)rt0.height;
-            float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad) * Mathf.Max(1f, Overscan);
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
             float planeZ = PopOut * dist;
             float gFar = 1f - (dist + planeZ) / (dist + FarthestContent);
@@ -208,16 +250,16 @@ namespace SilksongVR
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
                         var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt.format);
-                        Graphics.Blit(rt, big);
-                        RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
+                        CopyCenter(rt, big);
+                        RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, Overscan > 1.001f ? big : rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
-                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth);
+                        HudLayers.Shift(hud, i, (eyeLocal1 - eyeLocal0).magnitude, stageWidth / Mathf.Max(1f, Overscan));
                         try { hud.Render(); }
                         finally { HudLayers.Restore(); }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
-                        Graphics.Blit(big, rt);
+                        DrawCenter(big, rt);
                         RenderTexture.ReleaseTemporary(big);
                     }
                     HudMs += Lap();

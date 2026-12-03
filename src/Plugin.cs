@@ -61,9 +61,10 @@ namespace SilksongVR
             Rig.MonoCinematics = Settings.Get<BoolSetting>("Profundidad.MonoCinematics");
             Rig.RefreshRate = Settings.Get<ChoiceSetting>("Imagen.RefreshRate");
             Rig.CatchUp = Settings.Get<BoolSetting>("Imagen.CatchUp");
+            Rig.Overscan = Settings.Get<FloatSetting>("Stage.Overscan");
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
-            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate })
+            foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate, Rig.Overscan })
                 s.Changed += Rig.ApplyStage;
 
             var key = Settings.Get<ChoiceSetting>("Menú.OpenKey");
@@ -110,6 +111,10 @@ namespace SilksongVR
                 "Fuerza del efecto 3D. 1 es natural; más alto hace el mundo más pequeño y profundo. Por encima de ~1,3 el fondo lejano puede obligar a los ojos a mirar hacia fuera (se ve plano o doble): F11 lo mide.", phase: 5);
             Settings.AddFloat(Stage, "PopOut", "Salir de la pantalla", 0.3f, 0f, 1f, 0.05f,
                 "0 deja el plano de juego sobre la pantalla. Más alto acerca la escena hacia ti y suaviza los fondos lejanos.", phase: 5);
+            Settings.AddFloat(Stage, "Overscan", "Marco ampliado", 1f, 1f, 1.5f, 0.05f,
+                "Agranda la pantalla y muestra más escenario alrededor del encuadre original, al mismo tamaño (100 % es el juego tal cual). "
+                + "El HUD y los menús se quedan en el recuadro central. Cuesta rendimiento; en los bordes de algunas salas puede verse lo que "
+                + "hay fuera de ellas, y los fundidos a negro solo cubren el recuadro central.", phase: 9, format: "0%");
             Settings.AddChoice(Stage, "ScreenMode", "Modo de pantalla", "Lock", new[] { "Lock", "Follow" },
                 "Lock: la pantalla queda fija en la sala. Follow: la pantalla se recoloca poco a poco delante de ti (ver «Tiempo de Follow»).", phase: 6);
             Settings.AddAction(Stage, "Recenter", "Recentrar", "Recentrar", () => Rig?.Recenter(),

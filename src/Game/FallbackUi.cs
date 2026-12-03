@@ -78,8 +78,14 @@ namespace SilksongVR
             c.targetTexture = null;
             string list = names.ToString();
             if (list != lastLog) { lastLog = list; Plugin.Log.LogInfo("Sin GameCameras se dibujan en plano: " + (list.Length > 0 ? list : "(ninguna cámara)") + "+ canvas sin cámara: " + saved.Count); }
-            Graphics.Blit(big, rt0);
-            Graphics.Blit(big, rt1);
+            foreach (var rt in new[] { rt0, rt1 })
+            {
+                var o = RenderTexture.active;
+                RenderTexture.active = rt;
+                GL.Clear(true, true, Color.black);
+                RenderTexture.active = o;
+                EyeRenderer.DrawCenter(big, rt);
+            }
             RenderTexture.ReleaseTemporary(big);
             foreach (var s in saved)
             {
