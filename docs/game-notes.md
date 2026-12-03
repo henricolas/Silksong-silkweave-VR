@@ -185,3 +185,10 @@ Medido en el Steam Frame (SteamVR 2.19.6, RTX 3070, Resolución 200 %, 3376x1899
 - Solo se pierden frames al cambiar de sala: unos 10 (un parón de unos 100 ms). En las cargas largas se pierden más de 100 (entre 330 y 350 ms). Es la carga de escena del juego, y la imagen la mantiene el reproyectado de SteamVR.
 - «Frames largos» (más de 1,5 periodos en el hilo principal) son entre 10 y 15 cada 5 s, con el peor de unos 17 ms, sin frames perdidos: SteamVR los absorbe.
 - El ritmo del casco (`Time.captureDeltaTime` según la hora prevista de cada imagen) no cambia la irregularidad que mide MotionProbe, que se queda en un 40–50 %. Esa irregularidad es el seguimiento suavizado de la cámara del juego, no el ritmo de los frames.
+
+## VR: Fase 9 (extras de imagen)
+
+- Sonidos del menú del mod (adaptados de OriVR), HUD F10 dentro del casco y repaso de textos: probado y correcto.
+- **Pantalla ampliada / ultrapanorámica (descartada).** Se probó a ensanchar el frustum de los ojos para ver más escenario, primero agrandando el stage y después solo a lo ancho con una imagen de ojo más ancha. En el casco, la imagen salía estirada en vez de mostrar más contenido.
+  - Sospecha, sin confirmar: `tk2dCamera.OnPreCull` (`UpdateCameraMatrix`) y `CameraRenderScaled.OnPreCull` rehacen la cámara a la resolución de pantalla (16:9) en cada render.
+  - Para retomarlo habría que confirmarlo con capturas F11 y parchear esos dos métodos mientras se dibujan los ojos.
