@@ -60,14 +60,19 @@ SilksongVR/
 │  │  ├─ CameraProbe.cs         encuentra la cámara principal, la del HUD, tk2d/ForceCameraAspect
 │  │  ├─ HudLayers.cs           clasifica renderers/canvas: mundo, HUD, menú, cinemática
 │  │  ├─ CinematicHandler.cs    CinematicPlayer, en mono
-│  │  └─ Diagnostics.cs         volcado F12 (estilo Sterallax)
+│  │  ├─ Diagnostics.cs         volcado F12 (estilo Sterallax)
+│  │  ├─ RoomDepth.cs           mide la profundidad de cada sala (profundidad automática)
+│  │  ├─ GameBursts.cs          golpes, curación, objetos y bancos → chispas y ráfagas
+│  │  └─ Checks.cs              mods en conflicto, prueba de velocidad, pérdida de foco
 │  ├─ Xr/
 │  │  ├─ XrRig.cs               render por ojo, stage, ritmo de frames (desde OriVR)
 │  │  ├─ HeadTracking.cs        6DOF: escala, recentrado, follow/lock
 │  │  └─ NativeBridge.cs        carga del DLL nativo + delegados
 │  ├─ UI/
-│  │  ├─ MenuUI.cs              menú VR (desde OriVR) + opciones de Sterallax
-│  │  └─ InputBridge.cs         InControl: L3+R3, bloqueo del juego, atajos
+│  │  ├─ MenuUI.cs              menú VR (desde OriVR) + opciones de Sterallax, avisos
+│  │  ├─ Loc.cs                 textos del menú en inglés
+│  │  ├─ Shortcuts.cs           atajos de teclado y de mando
+│  │  └─ InputBridge.cs         InControl: L3+R3, bloqueo del juego
 │  └─ Util/Settings.cs
 ├─ native/
 │  ├─ CMakeLists.txt            (x64)
@@ -94,6 +99,8 @@ SilksongVR/
 | Atajos de teclado y de mando | Sterallax | Configurables. |
 | Volcado de diagnóstico F12, HUD F10 | Sterallax | Reimplementado. |
 | Mandos PlayStation | OriVR | Opcional, de baja prioridad (Steam Input lo cubre). |
+| Sala virtual, luz ambiental, partículas, neblina, chispas | Propio | Lluvias de ideas (sección 5). Dibujado en el nativo, alrededor de la pantalla. |
+| Profundidad automática, comodidad, textos en el plano jugable | Propio | Lluvias de ideas (sección 5). |
 
 ---
 
@@ -126,7 +133,7 @@ Se crea pronto para poder **ver y cambiar todas las opciones en vivo** mientras 
 
 1. **Registro de ajustes** (`Settings.cs`): cada opción se declara una sola vez (sección, nombre, tipo, rango, paso, valor por defecto, descripción) sobre `Config.Bind`. El menú, el `.cfg` y los atajos leen de ese registro, así que **cada fase posterior solo añade sus opciones al registro** y aparecen solas en el menú.
 2. **Aplicación en vivo:** cada ajuste avisa al cambiar (evento `OnChanged`), y los sistemas aplican el valor en el momento. El guardado en `.cfg` va con un pequeño retardo para no escribir en cada pulsación.
-3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". La lógica (selección, navegación, valores) está separada del dibujo: de momento se dibuja con IMGUI en la pantalla del PC, y en la Fase 5 el mismo menú se dibujará sobre una `RenderTexture` para el casco. Pestañas desde el principio, aunque algunas estén vacías:
+3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". La lógica (selección, navegación, valores) está separada del dibujo: de momento se dibuja con IMGUI en la pantalla del PC, y en la Fase 5 el mismo menú se dibujará sobre una `RenderTexture` para el casco. Pestañas desde el principio, aunque algunas estén vacías (el reparto actual, en 14 pestañas, está en la sección 4):
    - **Stage:** distancia, tamaño, profundidad, pop-out, follow/lock, recentrar.
    - **Profundidad:** HUD, UI, menús, intensidad general (las 3 profundidades de Sterallax).
    - **Head tracking:** escala, suavizado, overscan.
@@ -205,6 +212,8 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 ### Fase 9: Imagen y extras *(3–4 días)*
 
+**Estado:** hecha, y ampliada con las lluvias de ideas (sección 5). Todas las opciones están en la sección 4.
+
 - Sharpening CAS (ya en el nativo de OriVR).
 - Surround: negro / verde (chroma de Virtual Desktop para passthrough) / transparente.
 - HUD de depuración F10 dentro del casco.
@@ -233,7 +242,156 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 ---
 
-## 4. Riesgos y decisiones abiertas
+## 4. Opciones del menú (estado actual)
+
+El menú del mod se abre con **Insert** o **L3+R3** (mantenido), tiene el idioma en la pestaña **Menú** (español o inglés) y todas las opciones se guardan en `BepInEx/config/silksongvr.mod.cfg`. Las secciones del `.cfg` no coinciden con las pestañas: las pestañas se reorganizaron para que no estuviera todo junto, pero las secciones se dejaron igual para no perder valores guardados.
+
+Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que se usa con Auto). Las marcadas como *experimental* se pueden quitar o cambiar.
+
+### Pantalla
+| Opción | Qué hace |
+|---|---|
+| Perfil | Ajusta de golpe distancia, ancho, profundidad 3D y salida de la pantalla. **Diorama** (pequeña y cerca, mucha profundidad), **Pantalla grande**, **Cine** (lejana y enorme), **Portal** (llena la vista, bordes suaves al máximo) e **Inmersivo** (2,5 m, 4,5 m de ancho, curvatura completa y bordes algo suaves: los valores elegidos probando en el casco). Tocar a mano distancia, ancho, profundidad o salida lo devuelve a «Personalizado». |
+| Distancia / Ancho / Altura | Dónde está la pantalla y cómo de grande es (metros). |
+| Inclinación | Sube la pantalla y la inclina hacia ti para jugar recostado (~30°) o tumbado (~70°). |
+| Curvatura | Curva la pantalla hacia ti como un monitor curvo. *Steady.* |
+| Bordes suaves | Funde los bordes con el entorno y redondea las esquinas. *Steady.* |
+
+### Vista
+| Opción | Qué hace |
+|---|---|
+| Alejar la cámara | *Experimental.* Ve más escenario alrededor, todo más pequeño, en la misma pantalla. |
+| Pantalla en cinemáticas | La pantalla crece durante las cinemáticas y vuelve al terminar. |
+| Acercar en el inventario | Con el inventario o el mapa abiertos, la pantalla se acerca para leerlos mejor. |
+| Cinemáticas en 2D | Los vídeos se ven planos y centrados. |
+
+### 3D
+| Opción | Qué hace |
+|---|---|
+| Intensidad general | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
+| Profundidad 3D | Fuerza del 3D del mundo. |
+| Profundidad automática por sala | *Experimental.* Mide el fondo de cada sala al entrar y ajusta el 3D al 90 % del límite cómodo, con paso suave entre salas. Mientras está activa no se usa «Profundidad 3D». |
+| Salir de la pantalla | Acerca el plano de juego hacia ti. |
+| Ventana flotante | *Experimental.* Tapa una franja de cada borde, como en el cine 3D, para que lo que sale de la pantalla no choque con el marco. Con los bordes suaves se consigue casi lo mismo. |
+| Profundidad del fondo | Aleja o acerca el fondo lejano (difuminado) respecto al plano de juego. |
+| Limitar el fondo lejano | Recorta el 3D para que el fondo no obligue a los ojos a mirar hacia fuera. |
+| Comodidad del fondo | Indicador en directo: cuánto separa el fondo respecto al límite cómodo (cómodo / al límite / los ojos divergen). |
+| Modo 2D (F6) | Quita el 3D y el head tracking al momento. |
+
+### HUD
+| Opción | Qué hace |
+|---|---|
+| Profundidad del HUD / de la UI / de los menús | Las tres profundidades de Sterallax: máscaras y seda; avisos y objetos recogidos; inventario, mapa, tienda, pausa y título. 0 sobre la pantalla, 1 a medio camino hacia ti, −1 en el infinito. |
+| Tamaño del HUD / Acercar el HUD al centro | Encoge el HUD de las esquinas y lo acerca al centro para que quede dentro de la vista. |
+| Profundidad de los textos | Diálogos, carteles del mundo («ASCEND»), nombres de zona y de personaje. **Siguen al plano jugable** (donde está Hornet), no a la pantalla: si el texto se queda en la pantalla mientras la escena sale hacia ti, se dibuja encima de algo que se ve más cerca y cuesta enfocarlo. 0 a la distancia de Hornet, positivo más cerca. |
+| Tamaño de los diálogos / Bajar los diálogos | Encoge los cuadros de diálogo desde el centro de arriba y los baja para leerlos sin levantar la vista. |
+
+### Head tracking
+| Opción | Qué hace |
+|---|---|
+| Modo de pantalla | **Lock** (fija en la sala) o **Follow** (se recoloca delante de ti). |
+| Forma de seguir | En Follow: **Suave** (siempre poco a poco) o **Por pasos** (quieta hasta que te giras más de 25° o te mueves más de 35 cm). |
+| Tiempo de Follow | Lo que tarda en recolocarse. |
+| Recentrar / Recentrado automático | Recentra a mano (Inicio, Num0, LB+RB 1 s) o solo: al cargar una partida, al alejarte del sitio en Lock, o ambos. Al recentrar sale un aviso. |
+| Escala del head tracking | Cuánto mueve la cabeza la cámara del juego. |
+| Paralaje al girar | Al girar la cabeza la escena también se desplaza un poco, para mirar «alrededor». |
+| Suavizado / Limitar a la sala | Suaviza el movimiento; no deja ver fuera de los bordes de la sala del juego. |
+
+### Imagen y Luz
+| Opción | Qué hace |
+|---|---|
+| Resolución, Nitidez, Modo de imagen | Densidad de píxeles, filtro CAS, Steady / Panel / Auto. |
+| Brillo, Contraste, Saturación | Solo en el casco. *Steady.* |
+| Luz ambiental (tamaño y desenfoque) | Ilumina alrededor de la pantalla con los colores de sus bordes, como Ambilight. *Steady.* |
+
+### Sala
+| Opción | Qué hace |
+|---|---|
+| Alrededor | Negro, verde (passthrough por chroma de Virtual Desktop) o transparente. |
+| Entorno | **Ninguno**, **Sala oscura** (suelo brillante que refleja la pantalla y recoge la luz ambiental) o **Sala con paredes** (además paredes detrás y a los lados, que solo se ven donde las ilumina la pantalla). |
+| Reflejo en el suelo / Nitidez del reflejo / Altura de tus ojos | Ajustes del suelo. |
+| Separación de las paredes | Distancia de la pantalla a las paredes laterales: más lejos, menos sensación de caja. |
+| Neblina | Bruma baja a ras del suelo, iluminada por la pantalla. *Steady.* |
+
+### Partículas
+| Opción | Qué hace |
+|---|---|
+| Partículas flotando | Motas de polvo entre tú y la pantalla, iluminadas con los colores del juego: dan referencia de profundidad. *Steady.* |
+| Cantidad, Tamaño, Velocidad, Alcance | Hasta 400 motas; con alcance alto llenan toda la sala (4 m a los lados, por encima y detrás de ti). |
+| Desenfoque cercano | Las motas muy cerca de los ojos se ven grandes y desenfocadas (bokeh). |
+| Destellos | Las motas brillan cuando la imagen se ilumina de golpe. |
+| Reacción a la cabeza | Al mover la cabeza deprisa las motas se apartan, como si movieras el aire. |
+| Según la zona | Brasas que suben en zonas cálidas, ceniza o nieve en zonas frías, esporas en zonas verdes, polvo en el resto. |
+| Chispas de los golpes | Chispas que salen hacia ti al golpear o recibir daño (rojas si es daño tuyo). |
+| Ráfagas del juego | Ráfaga de luz al curarte (blanca), recoger un objeto (dorada) o descansar en un banco (cálida). |
+| Probar ráfagas | Lanza chispas y una ráfaga para verlas sin buscar un enemigo. |
+
+### Rendimiento
+| Opción | Qué hace |
+|---|---|
+| Frecuencia del casco | Auto (la de SteamVR), o 72 / 90 / 120 Hz… |
+| Ritmo del casco | El tiempo del juego avanza exactamente lo que avanza la imagen del casco. |
+| Rendimiento | FPS enviados, frames perdidos y tiempo de los ojos, en directo. |
+| Prueba de velocidad | Compara 10 s de juego con el reloj real: debe dar 100 %. |
+
+### Atajos
+Teclas por defecto (cambiables en el `.cfg`, sección `Atajos`); cada pulsación da un paso y muestra el valor nuevo con un aviso en el casco.
+
+| Teclas | Qué cambian |
+|---|---|
+| Num6 / Num9 | Distancia |
+| Num7 / Num8 | Ancho |
+| Num1 / Num4 | Escala del head tracking |
+| Num− / Num+ | Profundidad 3D |
+| `[` / `]` | Profundidad del HUD |
+| O / P | Profundidad de los menús |
+| Num5 | Follow / Lock |
+| Num0 o Inicio (mando: LB+RB 1 s) | Recentrar |
+| F6 | Modo 2D |
+| Mando, en pausa o en el título | LT Follow/Lock, RT recentrar |
+
+### Menú
+Tamaño, altura, pausar el juego con el menú abierto, tecla del menú, sonidos, **idioma (español / inglés)** y restablecer valores.
+
+### VR
+| Opción | Qué hace |
+|---|---|
+| Estado de VR / VR (iniciar o detener) | Estado de OpenXR y arranque manual. |
+| Iniciar VR al arrancar el juego | Activada por defecto: la VR arranca sola al abrir el juego (necesita SteamVR en marcha). |
+| Mods en conflicto | Avisa si están Sterallax6DOF o DebugMod, que también mueven la cámara. |
+| Patrón de prueba, Invertir imagen, Invertir menú | Para comprobar la imagen en un casco nuevo. |
+
+### Diagnóstico
+| Opción | Qué hace |
+|---|---|
+| Captura de los ojos (F11) / Ráfaga de capturas (F9) | Imágenes de cada ojo en `SilksongVR_Debug/`. |
+| Volcado (F12) | Cámaras, canvas, capas, Z de la escena y **textos, diálogos y avisos** (con su capa, posición, cámaras y profundidad del mod). |
+| HUD de depuración (F10) | FPS, escena, cámara, estado de VR, rendimiento y la línea **Textos** (profundidad de los textos y cuánto se desplazan). |
+| Prueba de igualdad de ojos | Dibuja los dos ojos desde el mismo punto y compara: deben salir 0 píxeles distintos. |
+| Prueba de paralaje, Log detallado | Herramientas de las primeras fases. |
+
+---
+
+## 5. Lluvias de ideas: qué se hizo y qué se descartó
+
+Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersión y la sensación de profundidad. Todo se añadió por tandas, con una prueba en el casco (Steam Frame, 120 Hz) después de cada una.
+
+| Ronda | Implementado | Resultado en el casco |
+|---|---|---|
+| Pantalla y entorno | Inclinación, curvatura, bordes suaves, luz ambiental con desenfoque, sala oscura con reflejo, brillo / contraste / saturación, pantalla en cinemáticas, acercar en el inventario, alejar la cámara, recentrado automático, perfiles. | Correcto. |
+| Pendientes de la guía | Atajos de teclado y mando con avisos, Follow por pasos, prueba de igualdad de ojos (0 píxeles distintos), prueba de velocidad, aviso de mods en conflicto, parche de pérdida de foco, menú en inglés, menú repartido en pestañas, perfiles Portal e Inmersivo. | Correcto. |
+| Profundidad (ideas 3) | Indicador de comodidad, paralaje al girar, profundidad automática por sala, ventana flotante, sala con paredes. | Correcto. La profundidad automática se siente bien; la ventana flotante es redundante con los bordes suaves. Las paredes daban sensación de caja: ahora se apagan donde no hay luz y tienen separación ajustable. |
+| Partículas (tandas A–D) | Motas flotando (cantidad, tamaño, velocidad, alcance hasta 400 motas), desenfoque cercano, destellos, reacción a la cabeza, motas según la zona, neblina, chispas de los golpes, ráfagas al curarse / recoger / descansar. | Correcto, tras dos arreglos: la pantalla se saturaba de blanco (el filtro de nitidez heredaba la mezcla aditiva) y las chispas eran demasiado pequeñas. |
+| Legibilidad | Profundidad de los textos relativa al plano jugable, tamaño y bajada de los diálogos, arranque automático de la VR. | Correcto. |
+
+**Descartado:**
+- **Relieve de personajes y Profundidad del primer plano.** Movían transforms del juego durante el render y, al devolverlos, rompían la interpolación de Rigidbody2D: Hornet iba lenta y a tirones. Se quitaron. Regla desde entonces: **no mover transforms del mundo durante el render**; solo los de HudCamera, que no tienen física (ver `docs/game-notes.md`).
+- **Ronda 4 de ideas**: ninguna convenció; se priorizó la legibilidad de los textos.
+- **Seguimiento ocular para la profundidad automática**: la profundidad automática se basa en la medida de cada sala, no en hacia dónde miras.
+
+---
+
+## 6. Riesgos y decisiones abiertas
 
 | Riesgo | Mitigación |
 |---|---|
@@ -244,7 +402,7 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 | Licencia de Sterallax. | Solo inspiración funcional; nada de código descompilado. |
 | Conflicto con otros mods (DebugMod, Sterallax). | Detectarlos al arrancar y avisar en el log y el menú. |
 
-## 5. Orden recomendado
+## 7. Orden recomendado
 
 **MVP** = Fases 0 → 1 → 2 → 3 → 4 → 5 (menú de opciones desde el principio y estéreo jugable en el casco).
 Después, por valor para el jugador: 7 (HUD/menús) → 8 (pacing) → 6 (6DOF) → 9 → 10.
