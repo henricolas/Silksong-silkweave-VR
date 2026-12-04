@@ -57,6 +57,9 @@ namespace SilksongVR
         public static SetRoomFn SetRoom;
         public static SetFloatFn SetRoomSharpness;
         public static SetFloatFn SetParticles, SetWallGap, SetHaze;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void BurstFn(float u, float v, int kind, float strength);
+        public static BurstFn Burst;                  // ráfaga de partículas en un punto de la imagen
+        public static SetSizeFloatFn SetBursts;      // chispas de golpes, ráfagas del juego
         public static Float4Fn SetParticleLook;      // cantidad, tamaño, velocidad, alcance
         public static SetSizeFloatFn SetParticleFx;  // desenfoque cercano, destellos
         public static SetSizeFloatFn SetParticleLife;  // reacción a la cabeza, motas según la zona  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
@@ -127,6 +130,8 @@ namespace SilksongVR
                 SetParticles = Fn<SetFloatFn>(module, "SVR_SetParticles");
                 SetWallGap = Fn<SetFloatFn>(module, "SVR_SetWallGap");
                 SetHaze = Fn<SetFloatFn>(module, "SVR_SetHaze");
+                Burst = Fn<BurstFn>(module, "SVR_Burst");
+                SetBursts = Fn<SetSizeFloatFn>(module, "SVR_SetBursts");
                 SetParticleLook = Fn<Float4Fn>(module, "SVR_SetParticleLook");
                 SetParticleFx = Fn<SetSizeFloatFn>(module, "SVR_SetParticleFx");
                 SetParticleLife = Fn<SetSizeFloatFn>(module, "SVR_SetParticleLife");

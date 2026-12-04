@@ -104,6 +104,7 @@ static ID3D11Buffer* g_partCb;
 static volatile float g_particles = 0;  // 0 off .. 1
 static volatile float g_wallGap = 1.5f;  // metres from the stage edge to the side walls
 static volatile float g_haze = 0;        // low mist over the floor, 0 off .. 1
+static volatile bool g_sparksPending;     // bursts alive or queued: the picture copy is needed for their light
 static ID3D11PixelShader* g_hazePs;
 static const int kParts = 400, kPartsPerDraw = 20;
 static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
@@ -445,7 +446,8 @@ cbuffer Stage : register(b0) {
 cbuffer Parts : register(b1) {
     float4 pvert[120]; // 20 dust motes, 6 corners each, in clip space
     float4 pinfo[20];  // stage u, v where its light comes from, brightness, out of focus 0..1
-    float4 pglobal;    // mip level of the light, own glow colour of the theme (embers, ash, spores)
+    float4 pcolor[20]; // own glow colour (embers, sparks...), how much of the picture's light it takes
+    float4 pglobal;    // mip level of the light
 };
 void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
     uv = float2((id >> 1) / size.w, id & 1);
@@ -538,8 +540,9 @@ void pvs(uint id : SV_VertexID, out float4 pos : SV_Position, out float3 t : TEX
     t = float3(c * 2 - 1, id / 6);
 }
 float4 pps(float4 pos : SV_Position, float3 t : TEXCOORD0) : SV_Target {
-    float4 info = pinfo[(uint)(t.z + 0.5)];
-    float3 col = glowSrc.SampleLevel(linearClamp, info.xy, pglobal.x).rgb + pglobal.yzw;  // + the glow of embers, ash, spores
+    uint idx = (uint)(t.z + 0.5);
+    float4 info = pinfo[idx];
+    float3 col = glowSrc.SampleLevel(linearClamp, info.xy, pglobal.x).rgb * pcolor[idx].w + pcolor[idx].rgb;
     float r = length(t.xy);
     float sharp = saturate(1 - r);
     float disc = saturate((1 - r) / 0.25) * (0.8 + 0.2 * r);  // out of focus: a flat disc with a soft, slightly bright rim
@@ -593,7 +596,7 @@ static bool CreateStagePass() {
         g_dev->CreateVertexShader(pvsBlob->GetBufferPointer(), pvsBlob->GetBufferSize(), nullptr, &g_partVs);
         g_dev->CreatePixelShader(ppsBlob->GetBufferPointer(), ppsBlob->GetBufferSize(), nullptr, &g_partPs);
         D3D11_BUFFER_DESC pb{};
-        pb.ByteWidth = sizeof(float) * 4 * (6 * kPartsPerDraw + kPartsPerDraw + 1);
+        pb.ByteWidth = sizeof(float) * 4 * (6 * kPartsPerDraw + 2 * kPartsPerDraw + 1);
         pb.Usage = D3D11_USAGE_DEFAULT;
         pb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         g_dev->CreateBuffer(&pb, nullptr, &g_partCb);
@@ -915,7 +918,99 @@ static void DustBatch(const XrPosef& eye, const XrFovf& fov, int first, float* o
         info[4 * j + 1] = 1 - (qy - bottom) / H;
         info[4 * j + 2] = g_particles * g_pBright[i] * expf(-dStage / falloff) * flare / (grow * sqrtf(grow));
         info[4 * j + 3] = blur;
+        float* pc = info + 4 * kPartsPerDraw + 4 * j;
+        pc[0] = g_emissive[0]; pc[1] = g_emissive[1]; pc[2] = g_emissive[2]; pc[3] = 1;
     }
+}
+
+// Ideas 3: bursts from game events (a hit, damage, healing, an item, a bench). They start on the stage where it happened and
+// fly out towards the player: sparks fast and falling, the others slow and rising. Each has its own glow colour.
+static const int kBursts = 160;
+struct Spark { float p[3], v[3], age, life, size, bright, u, v2, col[3], take; bool alive; };
+static Spark g_sparks[kBursts];
+static int g_nextSpark;
+static volatile float g_sparkAmount = 0.6f, g_burstAmount = 0.6f;
+static unsigned g_sparkRand = 777;
+static float Rnd() { g_sparkRand = g_sparkRand * 1664525u + 1013904223u; return (g_sparkRand >> 8) / 16777216.0f; }
+static CRITICAL_SECTION g_sparkLock;
+static bool g_sparkLockInit;
+struct BurstReq { float u, v, strength; int kind; };
+static BurstReq g_burstQueue[32];
+static int g_burstQueued;
+
+// kind: 0 hit on an enemy, 1 damage to the player, 2 healing, 3 item, 4 bench.
+static void SpawnBurst(const BurstReq& r) {
+    float amount = r.kind <= 1 ? g_sparkAmount : g_burstAmount;
+    if (amount <= 0.001f) return;
+    static const float colours[5][3] = {{1.0f, 0.85f, 0.6f}, {1.0f, 0.25f, 0.18f}, {0.85f, 0.9f, 1.0f}, {1.0f, 0.8f, 0.3f}, {1.0f, 0.6f, 0.3f}};
+    int count = r.kind == 0 ? 14 : r.kind == 1 ? 26 : r.kind == 4 ? 30 : 22;
+    float W = g_stage[3], H = g_stage[4], bottom = g_floor[5];
+    bool fast = r.kind <= 1;
+    for (int n = 0; n < count; n++) {
+        Spark& s = g_sparks[g_nextSpark];
+        g_nextSpark = (g_nextSpark + 1) % kBursts;
+        s.p[0] = (r.u - 0.5f) * W; s.p[1] = bottom + (1 - r.v) * H; s.p[2] = 0.03f;
+        if (fast) {
+            s.v[0] = (Rnd() - 0.5f) * 1.8f; s.v[1] = (Rnd() - 0.3f) * 1.6f; s.v[2] = 0.8f + Rnd() * 1.2f;
+            s.life = 0.5f + Rnd() * 0.5f; s.size = 0.004f + Rnd() * 0.004f;
+        } else {
+            s.v[0] = (Rnd() - 0.5f) * 0.5f; s.v[1] = 0.25f + Rnd() * 0.5f; s.v[2] = 0.2f + Rnd() * 0.45f;
+            s.life = 1.2f + Rnd() * 0.9f; s.size = 0.006f + Rnd() * 0.006f;
+        }
+        s.age = 0; s.bright = amount * r.strength * (0.7f + 0.3f * Rnd());
+        s.u = r.u; s.v2 = r.v;
+        for (int k = 0; k < 3; k++) s.col[k] = colours[r.kind][k] * (fast ? 0.9f : 0.6f);
+        s.take = fast ? 0.4f : 0.2f;
+        s.alive = true;
+    }
+}
+
+static bool SimulateSparks(float dt) {
+    if (g_sparkLockInit) {
+        EnterCriticalSection(&g_sparkLock);
+        for (int i = 0; i < g_burstQueued; i++) SpawnBurst(g_burstQueue[i]);
+        g_burstQueued = 0;
+        LeaveCriticalSection(&g_sparkLock);
+    }
+    bool any = false;
+    float drag = expf(-dt * 1.2f);
+    for (Spark& s : g_sparks) {
+        if (!s.alive) continue;
+        s.age += dt;
+        if (s.age >= s.life) { s.alive = false; continue; }
+        bool fast = s.take > 0.3f;
+        s.v[1] += (fast ? -1.5f : 0.15f) * dt;
+        for (int k = 0; k < 3; k++) { s.v[k] *= drag; s.p[k] += s.v[k] * dt; }
+        any = true;
+    }
+    return any;
+}
+
+// Fills one batch of 20 sparks (alive or not: the dead ones are left empty). Returns how many were alive.
+static int SparkBatch(const XrPosef& eye, const XrFovf& fov, int first, float* out) {
+    float* info = out + 4 * 6 * kPartsPerDraw;
+    float* pcol = info + 4 * kPartsPerDraw;
+    int alive = 0;
+    for (int j = 0; j < kPartsPerDraw; j++) {
+        Spark& s = g_sparks[first + j];
+        float* o0 = out + 4 * 6 * j;
+        V3 v = ToEye(eye, V3{s.p[0], s.p[1], s.p[2]});
+        if (!s.alive || v.z > -0.1f) { for (int k = 0; k < 24; k++) o0[k] = 0; info[4 * j + 2] = 0; continue; }
+        alive++;
+        float dEye = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+        float blur = fminf(fmaxf((0.6f - dEye) / 0.45f, 0.0f), 1.0f) * g_bokeh;
+        float grow = 1 + 3 * blur, sz = s.size * grow;
+        for (int k = 0; k < 6; k++) {
+            float cx = (k == 1 || k == 3 || k == 4) ? 1.0f : -1.0f, cy = (k == 2 || k == 4 || k == 5) ? 1.0f : -1.0f;
+            Lens(fov, V3{v.x + cx * sz, v.y + cy * sz, v.z}, o0 + 4 * k);
+        }
+        float left = 1 - s.age / s.life;
+        info[4 * j + 0] = s.u; info[4 * j + 1] = s.v2;
+        info[4 * j + 2] = s.bright * left * sqrtf(left) / (grow * sqrtf(grow));
+        info[4 * j + 3] = blur;
+        pcol[4 * j + 0] = s.col[0]; pcol[4 * j + 1] = s.col[1]; pcol[4 * j + 2] = s.col[2]; pcol[4 * j + 3] = s.take;
+    }
+    return alive;
 }
 
 // Draws the eye image onto the stage inside the eye's full view and fills one projection view. The pose and lens are
@@ -993,7 +1088,8 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
         };
         if (e == 0) g_partTime += f.period / 1e9;
-        if (glow || room || dust || haze) {
+        bool sparkTex = g_partVs && g_sparksPending;
+        if (glow || room || dust || haze || sparkTex) {
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
         }
@@ -1083,17 +1179,22 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
         if (haze) drawHaze(true);
-        if (dust) {
+        static bool sparksAlive;
+        if (e == 0) {
+            sparksAlive = SimulateSparks((float)(f.period / 1e9));
+            if (!sparksAlive && g_burstQueued == 0) g_sparksPending = false;
+        }
+        bool sparks = sparksAlive && g_partVs && g_partPs && g_partCb && g_blendAdd && haveGlowTex;
+        if (dust || sparks) {
             // Dust over the stage (it floats between the player and the stage), additive, in batches of 20.
-            static float pcb[4 * (6 * kPartsPerDraw + kPartsPerDraw + 1)];
+            static float pcb[4 * (6 * kPartsPerDraw + 2 * kPartsPerDraw + 1)];
             if (e == 0) {
                 float dt = (float)(f.period / 1e9);
-                if (g_flashAmount > 0.001f || g_themed > 0.001f) UpdatePulse(g_glowMips, dt);
-                SimulateDust(f, dt);
+                if (dust && (g_flashAmount > 0.001f || g_themed > 0.001f)) UpdatePulse(g_glowMips, dt);
+                if (dust) SimulateDust(f, dt);
             }
-            float* pg = pcb + 4 * (6 * kPartsPerDraw + kPartsPerDraw);
+            float* pg = pcb + 4 * (6 * kPartsPerDraw + 2 * kPartsPerDraw);
             pg[0] = fmaxf(0.0f, (float)g_glowMips - 6.0f);
-            pg[1] = g_emissive[0]; pg[2] = g_emissive[1]; pg[3] = g_emissive[2];
             g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             g_ctx->VSSetShader(g_partVs, nullptr, 0);
             g_ctx->VSSetConstantBuffers(1, 1, &g_partCb);
@@ -1101,11 +1202,18 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_partPs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
             g_ctx->OMSetBlendState(g_blendAdd, nullptr, 0xffffffff);
-            for (int first = 0; first < g_partCount && first < kParts; first += kPartsPerDraw) {
-                DustBatch(f.pose[e], f.fov[e], first, pcb);
-                g_ctx->UpdateSubresource(g_partCb, 0, nullptr, pcb, 0, 0);
-                g_ctx->Draw(6 * kPartsPerDraw, 0);
-            }
+            if (dust)
+                for (int first = 0; first < g_partCount && first < kParts; first += kPartsPerDraw) {
+                    DustBatch(f.pose[e], f.fov[e], first, pcb);
+                    g_ctx->UpdateSubresource(g_partCb, 0, nullptr, pcb, 0, 0);
+                    g_ctx->Draw(6 * kPartsPerDraw, 0);
+                }
+            if (sparks)
+                for (int first = 0; first < kBursts; first += kPartsPerDraw) {
+                    if (SparkBatch(f.pose[e], f.fov[e], first, pcb) == 0) continue;
+                    g_ctx->UpdateSubresource(g_partCb, 0, nullptr, pcb, 0, 0);
+                    g_ctx->Draw(6 * kPartsPerDraw, 0);
+                }
             ID3D11ShaderResourceView* none = nullptr;
             g_ctx->PSSetShaderResources(1, 1, &none);
         }
@@ -1706,6 +1814,16 @@ API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
 API void SVR_SetParticles(float amount) { g_particles = amount; }
 API void SVR_SetWallGap(float metres) { g_wallGap = metres; }
 API void SVR_SetHaze(float amount) { g_haze = amount; }
+API void SVR_SetBursts(float sparks, float bursts) { g_sparkAmount = sparks; g_burstAmount = bursts; }
+// A game event at (u, v) of the picture (0..1, v from the top). Called from Unity's main thread; spawned on the render thread.
+API void SVR_Burst(float u, float v, int kind, float strength) {
+    if (kind < 0 || kind > 4) return;
+    if (!g_sparkLockInit) { InitializeCriticalSection(&g_sparkLock); g_sparkLockInit = true; }
+    EnterCriticalSection(&g_sparkLock);
+    if (g_burstQueued < 32) g_burstQueue[g_burstQueued++] = BurstReq{u, v, strength, kind};
+    LeaveCriticalSection(&g_sparkLock);
+    g_sparksPending = true;
+}
 API void SVR_SetParticleLook(float count, float size, float speed, float spread) {
     g_partCount = (int)fminf(fmaxf(count, 0.0f), (float)kParts); g_partSize = size; g_partSpeed = speed; g_partSpread = spread;
 }

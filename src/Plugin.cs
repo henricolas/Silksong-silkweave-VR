@@ -448,6 +448,15 @@ namespace SilksongVR
                 + "cae en zonas frías o claras, esporas lentas en zonas verdes, y polvo en el resto. Cambian poco a poco.",
                 phase: 9, format: "0%");
             Part(pTheme, () => XrRig.ParticleThemed = pTheme.Value);
+            var pSparks = Settings.AddFloat(Parts, "Sparks", "Chispas de los golpes", 0.6f, 0f, 1f, 0.1f,
+                "Cuando golpeas a un enemigo, o te golpean, salen chispas desde ese punto de la pantalla hacia ti (rojas si es "
+                + "daño tuyo). Funcionan aunque «Partículas flotando» esté a 0 %. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            var pBursts = Settings.AddFloat(Parts, "Bursts", "Ráfagas del juego", 0.6f, 0f, 1f, 0.1f,
+                "Una ráfaga lenta de luz que sube al curarte (blanca), al recoger un objeto (dorada) y al descansar en un banco "
+                + "(cálida). Solo con el modo de imagen Steady.", phase: 9, format: "0%");
+            void Bursts() { XrRig.Sparks = pSparks.Value; XrRig.Bursts = pBursts.Value; GameBursts.Wanted = pSparks.Value > 0f || pBursts.Value > 0f; }
+            Part(pSparks, Bursts);
+            Part(pBursts, Bursts);
             var gap = Settings.AddFloat(Room, "WallGap", "Separación de las paredes", 1.5f, 0.3f, 5f, 0.1f,
                 "Con «Sala con paredes»: distancia de los bordes de la pantalla a las paredes de los lados. Más lejos, la sala se "
                 + "siente más amplia.", phase: 9, unit: " m", format: "0.0");
@@ -473,7 +482,7 @@ namespace SilksongVR
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
-                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed");
+                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");

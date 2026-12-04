@@ -71,6 +71,8 @@ namespace SilksongVR
             { "Partículas.Size", new[] { "Size", "Size of the motes: 100% is 1 to 3 cm." } },
             { "Partículas.Speed", new[] { "Speed", "How fast they float and rise. 0% keeps them still." } },
             { "Partículas.Spread", new[] { "Reach", "0%: only between you and the screen. 100%: all over the room, up to 4 m to the sides, above and behind you, dimmer the further from the screen. With a lot of reach, raise the amount." } },
+            { "Partículas.Sparks", new[] { "Hit sparks", "When you hit an enemy, or get hit, sparks fly from that point of the screen towards you (red if it is your damage). They work even with «Floating particles» at 0%. Steady picture mode only." } },
+            { "Partículas.Bursts", new[] { "Game bursts", "A slow burst of light rising when you heal (white), pick up an item (golden) and rest on a bench (warm). Steady picture mode only." } },
             { "Partículas.HeadReact", new[] { "Head reaction", "When you move your head quickly, nearby motes move aside and get dragged along, as if you moved the air, and slowly come back." } },
             { "Partículas.Themed", new[] { "By area", "The motes change with the colours of the scene: embers rising in warm or red areas, ash or snow falling in cold or pale areas, slow spores in green areas, and dust elsewhere. They change gradually." } },
             { "Partículas.Bokeh", new[] { "Close blur", "Motes closer than 60 cm to your eyes look bigger, softer and dimmer, as if out of focus in a camera." } },
