@@ -269,6 +269,44 @@ namespace SilksongVR
                 }
             });
 
+            // Para revisar dónde se dibujan los textos del juego (diálogos, avisos, títulos de zona, indicaciones): ruta, capa,
+            // posición, qué cámaras los dibujan y qué profundidad del mod les toca (HudLayers).
+            Section(sb, "Textos, diálogos y avisos", () =>
+            {
+                var textTypes = new HashSet<string> { "TextMeshPro", "TextMeshProUGUI", "Text", "tk2dTextMesh", "TextMesh" };
+                var boxTypes = new HashSet<string> { "DialogueBox", "DialogueYesNoBox", "NpcDialogueTitle", "AreaTitle", "AreaTitleController",
+                    "PromptMarker", "InventoryItemButtonPromptDisplay" };
+                var cams = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                string CamsFor(GameObject go)
+                {
+                    var names = cams.Where(c => (c.cullingMask & (1 << go.layer)) != 0).Select(c => c.name).ToArray();
+                    return names.Length == 0 ? "(ninguna)" : string.Join(",", names);
+                }
+                sb.AppendLine("  Profundidad del mod por grupo: " + HudLayers.Describe());
+                int n = 0;
+                foreach (var b in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    if (b == null) continue;
+                    string tn = b.GetType().Name;
+                    bool box = boxTypes.Contains(tn), text = textTypes.Contains(tn);
+                    if (!box && !(text && b.isActiveAndEnabled)) continue;
+                    if (text && ++n > 120) continue;
+                    var t = b.transform;
+                    string content = "";
+                    if (text)
+                    {
+                        var p = b.GetType().GetProperty("text");
+                        try { content = (p?.GetValue(b, null) as string ?? "").Replace("\n", " "); } catch { }
+                        if (content.Length > 40) content = content.Substring(0, 40) + "…";
+                    }
+                    sb.AppendFormat(Inv, "  [{0}{1}] {2}  capa={3} pos=({4:F2},{5:F2},{6:F2}) escala={7:F3} cámaras={8}{9}\n",
+                        tn, box ? (b.isActiveAndEnabled ? " activo" : " inactivo") : "", Path0(t), LayerMask.LayerToName(b.gameObject.layer),
+                        t.position.x, t.position.y, t.position.z, t.lossyScale.x, CamsFor(b.gameObject),
+                        content.Length > 0 ? "  «" + content + "»" : "");
+                }
+                if (n > 120) sb.AppendLine("  (" + (n - 120) + " textos más sin listar)");
+            });
+
             Section(sb, "Sorting layers", () =>
             {
                 foreach (var l in SortingLayer.layers) sb.AppendFormat(Inv, "  [{0}] {1} (id={2})\n", l.value, l.name, l.id);
