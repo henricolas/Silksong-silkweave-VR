@@ -88,6 +88,7 @@ namespace SilksongVR
             { "Sala.EyeHeight", new[] { "Eye height above the floor", "Where the virtual floor is: about 1.2 m seated, 1.6 m standing, less if you play reclined. Measured from the last recentre." } },
 
             { "Desarrollo.VrStatus", new[] { "VR status", "OpenXR status. If it fails, the reason shows here after pressing VR, and in BepInEx/LogOutput.log." } },
+            { "Desarrollo.AutoStart", new[] { "Start VR with the game", "Starts VR on its own when the game opens, without pressing \"VR\". Needs SteamVR (or Virtual Desktop) running." } },
             { "Desarrollo.VrTest", new[] { "VR", "Starts or stops VR: the game in 3D inside the headset. Needs SteamVR (or Virtual Desktop) running and the headset on. The game keeps showing on the monitor too.", "Start / stop" } },
             { "Desarrollo.TestPattern", new[] { "Test pattern", "Sends the Phase 4 pattern to the headset (red to the left eye, blue to the right, white mark at the top left) instead of the game." } },
             { "Desarrollo.FlipY", new[] { "Flip picture vertically", "If the picture is upside down in the headset (with the pattern: the white mark at the bottom), change this option." } },

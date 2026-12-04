@@ -126,7 +126,19 @@ namespace SilksongVR
             catch (Exception) { InputBridge.MenuKey = KeyCode.Insert; }
         }
 
-        void Start() { Checks.WarnConflictsOnce(); }
+        System.Collections.IEnumerator Start()
+        {
+            Checks.WarnConflictsOnce();
+            var auto = Settings.Get<BoolSetting>("Desarrollo.AutoStart");
+            if (auto == null || !auto.Value) yield break;
+            // Un momento para que el juego termine de arrancar (dispositivo gráfico y primeras escenas).
+            yield return new WaitForSecondsRealtime(1f);
+            if (Rig != null && !Rig.Active)
+            {
+                Log.LogInfo("Iniciando la VR automáticamente al arrancar el juego.");
+                Rig.Begin();
+            }
+        }
 
         void Update()
         {
@@ -329,6 +341,8 @@ namespace SilksongVR
             Settings.AddAction(Dev, "VrTest", "VR", "Iniciar / detener", () => Rig?.Toggle(),
                 "Arranca o para la VR: el juego en 3D dentro del casco. Necesita SteamVR (o Virtual Desktop) en marcha y el casco puesto. "
                 + "El juego sigue también en el monitor.");
+            Settings.AddBool(Dev, "AutoStart", "Iniciar VR al arrancar el juego", true,
+                "Arranca la VR sola al abrir el juego, sin tener que pulsar «VR». Necesita SteamVR (o Virtual Desktop) en marcha.", phase: 9);
             Settings.AddBool(Dev, "TestPattern", "Patrón de prueba", false,
                 "Envía al casco el patrón de la Fase 4 (rojo al ojo izquierdo, azul al derecho, marca blanca arriba a la izquierda) en lugar del juego.");
             Settings.AddBool(Dev, "FlipY", "Invertir imagen vertical", true,
@@ -505,7 +519,7 @@ namespace SilksongVR
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
             Settings.Layout("Menú", "Menú.Size", "Menú.Height", "Menú.PauseGame", "Menú.OpenKey", "Menú.Sounds", "Menú.Language", "Menú.Reset");
-            Settings.Layout("VR", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Desarrollo.Conflicts", "Desarrollo.TestPattern", "Desarrollo.FlipY", "Desarrollo.MenuFlip");
+            Settings.Layout("VR", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.TestPattern", "Desarrollo.FlipY", "Desarrollo.MenuFlip");
             Settings.Layout("Diagnóstico", "Desarrollo.EyeCapture", "Desarrollo.Burst", "Desarrollo.Dump", "Desarrollo.DebugHud", "Desarrollo.EyeEquality",
                 "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
             Settings.FinishLayout();
