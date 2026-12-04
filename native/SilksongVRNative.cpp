@@ -943,7 +943,9 @@ static void SpawnBurst(const BurstReq& r) {
     float amount = r.kind <= 1 ? g_sparkAmount : g_burstAmount;
     if (amount <= 0.001f) return;
     static const float colours[5][3] = {{1.0f, 0.85f, 0.6f}, {1.0f, 0.25f, 0.18f}, {0.85f, 0.9f, 1.0f}, {1.0f, 0.8f, 0.3f}, {1.0f, 0.6f, 0.3f}};
-    int count = r.kind == 0 ? 14 : r.kind == 1 ? 26 : r.kind == 4 ? 30 : 22;
+    int count = r.kind == 0 ? 20 : r.kind == 1 ? 32 : r.kind == 4 ? 36 : 28;
+    static int logged;
+    if (logged < 5) { logged++; Log("burst %d at %.2f, %.2f (x%.1f)", r.kind, r.u, r.v, amount); }
     float W = g_stage[3], H = g_stage[4], bottom = g_floor[5];
     bool fast = r.kind <= 1;
     for (int n = 0; n < count; n++) {
@@ -952,10 +954,10 @@ static void SpawnBurst(const BurstReq& r) {
         s.p[0] = (r.u - 0.5f) * W; s.p[1] = bottom + (1 - r.v) * H; s.p[2] = 0.03f;
         if (fast) {
             s.v[0] = (Rnd() - 0.5f) * 1.8f; s.v[1] = (Rnd() - 0.3f) * 1.6f; s.v[2] = 0.8f + Rnd() * 1.2f;
-            s.life = 0.5f + Rnd() * 0.5f; s.size = 0.004f + Rnd() * 0.004f;
+            s.life = 0.6f + Rnd() * 0.6f; s.size = 0.010f + Rnd() * 0.010f;
         } else {
             s.v[0] = (Rnd() - 0.5f) * 0.5f; s.v[1] = 0.25f + Rnd() * 0.5f; s.v[2] = 0.2f + Rnd() * 0.45f;
-            s.life = 1.2f + Rnd() * 0.9f; s.size = 0.006f + Rnd() * 0.006f;
+            s.life = 1.4f + Rnd() * 1.0f; s.size = 0.012f + Rnd() * 0.012f;
         }
         s.age = 0; s.bright = amount * r.strength * (0.7f + 0.3f * Rnd());
         s.u = r.u; s.v2 = r.v;

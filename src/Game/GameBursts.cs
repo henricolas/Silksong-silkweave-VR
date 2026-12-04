@@ -13,23 +13,40 @@ namespace SilksongVR
     {
         public static bool Wanted;   // alguna de las dos opciones por encima de 0
         static float lastHitAt;
+        static readonly string[] kinds = { "golpe", "daño", "curación", "objeto", "banco" };
+        static readonly bool[] seen = new bool[5];
+        static readonly HashSet<string> told = new HashSet<string>();
+
+        static void Once(string why) { if (told.Add(why)) Plugin.Log.LogInfo("Ráfagas: " + why); }
+
+        // Prueba desde el menú: una ráfaga de chispas en el centro y otra de curación a un lado.
+        public static void Test()
+        {
+            if (NativeBridge.Burst == null) { Once("el DLL nativo no tiene SVR_Burst (¿está actualizado?)"); return; }
+            NativeBridge.Burst(0.5f, 0.5f, 0, 1f);
+            NativeBridge.Burst(0.3f, 0.6f, 2, 1f);
+            MenuUI.Toast(Loc.T("Ráfaga de prueba"));
+        }
 
         public static void At(Vector3 world, int kind, float strength = 1f)
         {
             try
             {
-                if (!Wanted || Plugin.Rig == null || !Plugin.Rig.Active || NativeBridge.Burst == null) return;
+                if (!seen[kind]) { seen[kind] = true; Plugin.Log.LogInfo("Ráfagas: primer evento de " + kinds[kind] + " en " + world); }
+                if (!Wanted) { Once("desactivadas en el menú"); return; }
+                if (Plugin.Rig == null || !Plugin.Rig.Active) return;
+                if (NativeBridge.Burst == null) { Once("el DLL nativo no tiene SVR_Burst (¿está actualizado?)"); return; }
                 // Golpes muy seguidos (varios enemigos o golpes múltiples): no más de uno cada 50 ms.
                 if (kind == 0) { if (Time.unscaledTime - lastHitAt < 0.05f) return; lastHitAt = Time.unscaledTime; }
                 var gc = GameRefs.Cameras;
                 var cam = gc != null ? gc.mainCamera : null;
                 if (cam == null) return;
                 var vp = cam.WorldToViewportPoint(world);
-                if (vp.z <= 0f) return;
+                if (vp.z <= 0f) { Once("punto detrás de la cámara " + world); return; }
                 // Con «Alejar la cámara», los ojos ven más que la cámara del juego: su encuadre ocupa el centro de la imagen.
                 float zoom = Mathf.Max(1f, EyeRenderer.Zoom);
                 float u = 0.5f + (vp.x - 0.5f) / zoom, v = 1f - (0.5f + (vp.y - 0.5f) / zoom);
-                if (u < -0.05f || u > 1.05f || v < -0.05f || v > 1.05f) return;
+                if (u < -0.05f || u > 1.05f || v < -0.05f || v > 1.05f) { Once("punto fuera de la imagen u=" + u + " v=" + v); return; }
                 NativeBridge.Burst(Mathf.Clamp01(u), Mathf.Clamp01(v), kind, strength);
             }
             catch (Exception e) { Plugin.Log.LogWarning("Ráfaga: " + e.Message); }

@@ -102,7 +102,11 @@ namespace SilksongVR
             key.Changed += () => ApplyMenuKey(key);
 
             // Sin parches todavía; la instancia queda lista para las fases siguientes.
-            new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
+            var harmony = new Harmony(Guid);
+            harmony.PatchAll(typeof(Plugin).Assembly);
+            var patched = new List<string>();
+            foreach (var m in harmony.GetPatchedMethods()) patched.Add(m.DeclaringType?.Name + "." + m.Name);
+            Log.LogInfo("Parches de Harmony: " + string.Join(", ", patched.ToArray()));
 
             // Que el componente sobreviva a los cambios de escena.
             gameObject.hideFlags = HideFlags.HideAndDontSave;
@@ -457,6 +461,9 @@ namespace SilksongVR
             void Bursts() { XrRig.Sparks = pSparks.Value; XrRig.Bursts = pBursts.Value; GameBursts.Wanted = pSparks.Value > 0f || pBursts.Value > 0f; }
             Part(pSparks, Bursts);
             Part(pBursts, Bursts);
+            Settings.AddAction(Parts, "BurstTest", "Probar ráfagas", "Probar", GameBursts.Test,
+                "Con la VR activa, lanza unas chispas desde el centro de la pantalla y una ráfaga de curación a un lado, para ver "
+                + "cómo quedan sin tener que buscar un enemigo.", phase: 9);
             var gap = Settings.AddFloat(Room, "WallGap", "Separación de las paredes", 1.5f, 0.3f, 5f, 0.1f,
                 "Con «Sala con paredes»: distancia de los bordes de la pantalla a las paredes de los lados. Más lejos, la sala se "
                 + "siente más amplia.", phase: 9, unit: " m", format: "0.0");
@@ -482,7 +489,7 @@ namespace SilksongVR
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
-                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts");
+                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
