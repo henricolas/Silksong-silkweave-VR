@@ -113,6 +113,7 @@ namespace SilksongVR
             var rig = Plugin.Rig;
             bool vr = rig != null && rig.Active;
             if (vr) sb.AppendFormat("VR: {0}\nRendimiento: {1}\n", rig.Status, rig.PerfText);
+            if (vr) sb.Append(HudLayers.TextStatus()).Append('\n');
             sb.Append("F10 ocultar   F12 volcado");
             var content = new GUIContent(sb.ToString());
             var size = hudStyle.CalcSize(content);
@@ -283,6 +284,7 @@ namespace SilksongVR
                     return names.Length == 0 ? "(ninguna)" : string.Join(",", names);
                 }
                 sb.AppendLine("  Profundidad del mod por grupo: " + HudLayers.Describe());
+                sb.AppendLine("  " + HudLayers.TextStatus());
                 int n = 0;
                 foreach (var b in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {

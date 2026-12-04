@@ -115,6 +115,12 @@ namespace SilksongVR
                 if (!IsFullScreen(c.name)) entries.Add(new Entry { t = c, kind = kind });
         }
 
+        // Línea del HUD F10: profundidad de los textos y cuánto se movieron en el último ojo (para comprobar que se aplica).
+        static float lastTextShift; static int lastTextCount;
+        public static string TextStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "Textos: v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds",
+            Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift);
+
         public static string Describe()
         {
             var sb = new StringBuilder();
@@ -138,6 +144,7 @@ namespace SilksongVR
             bool resize = Mathf.Abs(Size - 1f) > 0.001f || Inset > 0.001f;
             bool dialogResize = Mathf.Abs(DialogSize - 1f) > 0.001f || DialogLower > 0.001f;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
+            int textCount = 0;
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
@@ -163,9 +170,11 @@ namespace SilksongVR
                     e.t.localScale = e.t.localScale * DialogSize;
                     e.t.position = pivot + (e.t.position - pivot) * DialogSize - up * (2f * hud.orthographicSize * Mathf.Clamp01(DialogLower));
                 }
+                if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
             }
+            lastTextCount = textCount;
         }
 
         public static void Restore()
