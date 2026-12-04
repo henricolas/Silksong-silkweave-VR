@@ -73,6 +73,9 @@ namespace SilksongVR
             Rig.Saturation = Settings.Get<FloatSetting>("Imagen.Saturation");
             Rig.HudSize = Settings.Get<FloatSetting>("Profundidad.HudSize");
             Rig.HudInset = Settings.Get<FloatSetting>("Profundidad.HudInset");
+            Rig.TextDepth = Settings.Get<FloatSetting>("Profundidad.Text");
+            Rig.DialogSize = Settings.Get<FloatSetting>("Profundidad.DialogSize");
+            Rig.DialogLower = Settings.Get<FloatSetting>("Profundidad.DialogLower");
             Rig.Curve = Settings.Get<FloatSetting>("Stage.Curve");
             Rig.Glow = Settings.Get<FloatSetting>("Stage.Glow");
             Rig.GlowSize = Settings.Get<FloatSetting>("Stage.GlowSize");
@@ -91,7 +94,7 @@ namespace SilksongVR
             Rig.Menu = menu;
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
-                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
+                Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.TextDepth, Rig.DialogSize, Rig.DialogLower, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
                 Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight, Rig.RoomSharpness })
                 s.Changed += Rig.ApplyStage;
 
@@ -259,6 +262,13 @@ namespace SilksongVR
                 "Agranda o encoge el HUD de la esquina (máscaras, seda, rosarios, herramientas), hacia dentro de la pantalla.", phase: 9, format: "0%");
             Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.6f, 0.02f,
                 "Mueve el HUD de la esquina hacia el centro de la pantalla para que quede dentro de la vista y se lea mejor.", phase: 9, format: "0%");
+            Settings.AddFloat(Depth, "Text", "Profundidad de los textos", 0.05f, -0.5f, 0.5f, 0.05f,
+                "Diálogos, carteles del mundo («ASCEND») y nombres de zona y personaje. Siguen al plano jugable (donde está Hornet) "
+                + "en vez de quedarse en la pantalla: 0 a la misma distancia que Hornet, positivo un poco más cerca de ti, negativo más lejos.", phase: 9);
+            Settings.AddFloat(Depth, "DialogSize", "Tamaño de los diálogos", 1f, 0.4f, 1.2f, 0.05f,
+                "Agranda o encoge los cuadros de diálogo (también los de sí/no y los mensajes de recuerdos), desde el centro de arriba de la pantalla.", phase: 9, format: "0%");
+            Settings.AddFloat(Depth, "DialogLower", "Bajar los diálogos", 0f, 0f, 0.6f, 0.02f,
+                "Baja los cuadros de diálogo en la pantalla, en fracción de su alto, para leerlos sin levantar la vista.", phase: 9, format: "0%");
             Settings.AddBool(Depth, "Flat", "Modo 2D (F6)", false,
                 "Quita el 3D y el head tracking: la imagen se ve plana en la pantalla. F6 lo activa y lo desactiva en cualquier momento.",
                 phase: 9);
@@ -482,7 +492,8 @@ namespace SilksongVR
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
             Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
-            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset");
+            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
+                "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");

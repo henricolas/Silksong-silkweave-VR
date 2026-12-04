@@ -266,6 +266,9 @@ namespace SilksongVR
 
                     if (hud != null && hud.isActiveAndEnabled)
                     {
+                        // Profundidad del plano jugable (z = 0) en la escala de HudLayers: separación cruzada / IPD.
+                        HudLayers.PlayPlane = hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0]
+                            ? (PlaneX(0, 0f) - PlaneX(1, 0f)) / (2f * lastHalfW) * stageWidth / hudIpd : 0f;
                         // El HUD y la UI se dibujan al tamaño de la pantalla, el mismo que usa el juego para el monitor.
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.

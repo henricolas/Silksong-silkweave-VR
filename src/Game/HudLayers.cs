@@ -11,6 +11,7 @@ namespace SilksongVR
     // ojos es la que tendría un objeto a esa profundidad:
     //   valor v (pestaña Profundidad): separación en el stage = IPD · v.
     //   v = 0 sobre la pantalla, v = 1 a medio camino hacia ti, v = −1 en el infinito (no se permite pasar de −0,95).
+    //   Textos (diálogos, Prompts, Area Title y los PromptMarker del mundo): relativos al plano jugable, no a la pantalla.
     //
     // Categorías (rutas de los volcados F12):
     //   HUD:   HudCamera/In-game/* salvo el inventario, el mapa y los fundidos (máscaras, seda, rosarios, herramientas).
@@ -25,10 +26,19 @@ namespace SilksongVR
         // se acerca al centro (0 en su sitio, 0,3 un 30 % más cerca). Se escala alrededor de su anclaje, así que crece
         // hacia dentro de la pantalla.
         public static float Size = 1f, Inset = 0f;
+        // Textos del mundo (diálogos, carteles «ASCEND», nombres de zona y de personaje). Van relativos al plano jugable, no
+        // a la pantalla: si el plano jugable sale hacia ti (PopOut, profundidad automática) y el texto se queda en la
+        // pantalla, se dibuja encima de algo que los ojos ven más cerca y cuesta enfocarlo. Text = cuánto más cerca que el
+        // plano jugable (misma escala que v); PlayPlane lo pone EyeRenderer cada frame.
+        public static float Text = 0.05f, PlayPlane;
+        // Tamaño de los cuadros de diálogo (alrededor del centro de arriba de la vista) y cuánto bajan (fracción del alto).
+        public static float DialogSize = 1f, DialogLower = 0f;
 
-        enum Kind { Hud, Ui, Menu }
+        enum Kind { Hud, Ui, Menu, Text }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner; public Vector2 cornerSign; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; }
+
+        static bool IsText(string n) => n.Contains("dialogue") || n.Contains("prompts") || n.Contains("area title");
 
         // Esquina de un anclaje del HUD por su nombre («Anchor TL» arriba a la izquierda...). El objeto del anclaje no tiene
         // por qué estar en la esquina (comprobado: acercarlo al centro desde su posición no lo movía), así que se usa la
@@ -70,7 +80,7 @@ namespace SilksongVR
                 {
                     string n = c.name.ToLowerInvariant();
                     if (IsFullScreen(c.name) || n.Contains("map rendering")) continue;
-                    var kind = n.Contains("inventory") ? Kind.Menu : Kind.Hud;
+                    var kind = n.Contains("inventory") ? Kind.Menu : IsText(n) ? Kind.Text : Kind.Hud;
                     Vector2 sign = Vector2.zero;
                     bool corner = kind == Kind.Hud && n.StartsWith("anchor") && CornerOf(c.name, out sign);
                     if (corner && !logged)
@@ -79,12 +89,15 @@ namespace SilksongVR
                         Plugin.Log.LogInfo(string.Format("HUD de esquina {0}: esquina ({1}, {2}), posición respecto a la cámara ({3:F2}, {4:F2}), media vista {5:F2} x {6:F2}",
                             c.name, sign.x, sign.y, rel.x, rel.y, hud.orthographicSize * hud.aspect, hud.orthographicSize));
                     }
-                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero });
+                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager") });
                     // Dentro del inventario, lo que cubre toda la pantalla se queda quieto.
                     foreach (var r in c.GetComponentsInChildren<Renderer>(true))
                         if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
                 }
             }
+            // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
+            foreach (var pm in Object.FindObjectsOfType<PromptMarker>())
+                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame))) entries.Add(new Entry { t = pm.transform, kind = Kind.Text });
             AddCanvas("UICanvas", Kind.Menu);
             AddCanvas("GenericMessageCanvas", Kind.Ui);
             if (!logged)
@@ -123,11 +136,12 @@ namespace SilksongVR
             var camPos = hud.transform.position;
             var fwd = hud.transform.forward;
             bool resize = Mathf.Abs(Size - 1f) > 0.001f || Inset > 0.001f;
+            bool dialogResize = Mathf.Abs(DialogSize - 1f) > 0.001f || DialogLower > 0.001f;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
-                float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : Menus);
+                float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
@@ -140,6 +154,14 @@ namespace SilksongVR
                     var pivot = camPos + fwd * along + toCorner;
                     e.t.localScale = e.t.localScale * Size;
                     e.t.position = pivot + (e.t.position - pivot) * Size - toCorner * Mathf.Clamp01(Inset);
+                }
+                if (dialogResize && e.dialog)
+                {
+                    // Escala alrededor del centro de arriba de la vista (el cuadro sale arriba) y después lo baja.
+                    float along = Vector3.Dot(e.t.position - camPos, fwd);
+                    var pivot = camPos + fwd * along + up * hud.orthographicSize;
+                    e.t.localScale = e.t.localScale * DialogSize;
+                    e.t.position = pivot + (e.t.position - pivot) * DialogSize - up * (2f * hud.orthographicSize * Mathf.Clamp01(DialogLower));
                 }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);

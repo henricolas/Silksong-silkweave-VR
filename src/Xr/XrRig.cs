@@ -22,7 +22,7 @@ namespace SilksongVR
         public static float TurnParallax, Particles, WallGap = 1.5f, Haze, Sparks = 0.6f, Bursts = 0.6f;
         public static float ParticleCount = 60, ParticleSize = 1, ParticleSpeed = 1, ParticleSpread, ParticleBokeh = 0.6f, ParticleFlash = 0.5f, ParticleHead = 0.5f, ParticleThemed;
         public FloatSetting HudDepth, UiDepth, MenuDepth;
-        public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize;
+        public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize, TextDepth, DialogSize, DialogLower;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
         public BoolSetting Flat;
         public FloatSetting CameraZoom, RoomReflection, FloorEyeHeight, RoomSharpness;
@@ -327,6 +327,9 @@ namespace SilksongVR
             if (MenuDepth != null) HudLayers.Menus = MenuDepth.Value * k;
             if (HudSize != null) HudLayers.Size = HudSize.Value;
             if (HudInset != null) HudLayers.Inset = HudInset.Value;
+            if (TextDepth != null) HudLayers.Text = TextDepth.Value * k;
+            if (DialogSize != null) HudLayers.DialogSize = DialogSize.Value;
+            if (DialogLower != null) HudLayers.DialogLower = DialogLower.Value;
             if (!NativeBridge.Loaded) return;
             NativeBridge.SetSharpen(Sharpen.Value);
             NativeBridge.SetLayerMode(WantSteady ? 1 : 0);
