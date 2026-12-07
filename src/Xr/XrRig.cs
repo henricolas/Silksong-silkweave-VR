@@ -532,6 +532,11 @@ namespace SilksongVR
                 string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 SavePng(eyeRender[0], System.IO.Path.Combine(dir, "eyes_" + stamp + "_izq.png"));
                 SavePng(eyeRender[1], System.IO.Path.Combine(dir, "eyes_" + stamp + "_der.png"));
+                // Primer plano: la imagen con más separación y la máscara (con alfa) del ojo izquierdo.
+                if (EyeRenderer.Foreground > 1.01f && EyeRenderer.ForegroundMask(0) != null)
+                {
+                    SavePng(EyeRenderer.ForegroundMask(0), System.IO.Path.Combine(dir, "eyes_" + stamp + "_fg_mask.png"), true);
+                }
                 if (Menu != null && Menu.IsOpen && Menu.VrTarget != null)
                     SavePng(Menu.VrTarget, System.IO.Path.Combine(dir, "eyes_" + stamp + "_menu.png"));
                 Plugin.Log.LogInfo(string.Format("Captura de los ojos guardada: eyes_{0}_*.png ({1}x{2}, menú {3}, rect {4}, Invertir menú {5})",
@@ -543,11 +548,11 @@ namespace SilksongVR
                 Width.Value, Distance.Value, WantSteady ? "Steady" : "Panel", Depth.Value, Intensity.Value, EyeRenderer.DepthReport(Distance.Value, Width.Value)));
         }
 
-        static void SavePng(RenderTexture rt, string path)
+        static void SavePng(RenderTexture rt, string path, bool alpha = false)
         {
             var old = RenderTexture.active;
             RenderTexture.active = rt;
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            var tex = new Texture2D(rt.width, rt.height, alpha ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
             tex.Apply(false);
             RenderTexture.active = old;

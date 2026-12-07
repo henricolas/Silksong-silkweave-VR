@@ -106,14 +106,15 @@ namespace SilksongVR
         static Vector3 lastCamPos;
         static bool haveCamPos;
         // Ideas 5, tanda C: primer plano con más separación entre ojos (1 = como el resto). Sin mover nada del juego: la
-        // cámara principal dibuja el ojo sin lo que está delante de z = ForegroundSplit; después se dibuja la imagen entera
-        // otra vez con los ojos más separados (fgFull, con todos los efectos de la cámara del juego) y una cámara propia, sin
-        // efectos, dibuja solo el primer plano para saber qué píxeles ocupa (fgMask). El nativo pone fgFull sobre el ojo
-        // donde fgMask tiene algo.
+        // cámara principal dibuja el ojo sin lo que está delante de z = ForegroundSplit, y una cámara propia, sin efectos,
+        // dibuja solo el primer plano con los ojos más separados sobre negro transparente (fgMask); el nativo lo pone encima.
+        // Primera versión: la imagen entera otra vez con más separación (con los efectos del juego), pegada donde había
+        // primer plano. Las capas translúcidas de delante que cubren toda la pantalla hacían que todo saliera doble.
         public static float Foreground = 1f;
         public const float ForegroundSplit = -1.5f;  // Hornet y el terreno están en z ≈ 0; la decoración de delante, de -1 a -24
-        static readonly RenderTexture[] fgFull = new RenderTexture[2], fgMask = new RenderTexture[2];
+        static readonly RenderTexture[] fgMask = new RenderTexture[2];
         static Camera fgCam;
+        public static RenderTexture ForegroundMask(int i) => fgMask[i];
         static bool loggedFg;
 
         static RenderTexture FgTexture(RenderTexture[] arr, int i, RenderTexture like, string name)
@@ -441,42 +442,19 @@ namespace SilksongVR
             var local = (eye - headLocal) * scale + headUnits;
             float x = local.x, y = local.y;
             float dz = eyeDist - camDist;
-            var full = FgTexture(fgFull, i, rt, "foreground full");
             var mask = FgTexture(fgMask, i, rt, "foreground mask");
-            var view = main.worldToCameraMatrix;
-            float savedNear = main.nearClipPlane, savedFar = main.farClipPlane;
+            var eyeView = Matrix4x4.TRS(new Vector3(-x, -y, -dz), Quaternion.identity, Vector3.one) * main.worldToCameraMatrix;
+
+            float savedNear = main.nearClipPlane;
             float n = Mathf.Max(savedNear + dz, 0.05f);
-            float f = Mathf.Max(savedFar + dz, n + 0.01f);
-            var eyeView = Matrix4x4.TRS(new Vector3(-x, -y, -dz), Quaternion.identity, Vector3.one) * view;
-            var eyeProj = EyeProjection(n, f, halfH, aspect, dist, x, y, eyeDist, planeZ);
-
-            // La imagen entera, con los efectos del juego, desde los ojos del primer plano.
-            main.nearClipPlane = n;
-            main.farClipPlane = f;
-            main.worldToCameraMatrix = eyeView;
-            main.projectionMatrix = eyeProj;
-            main.cullingMatrix = eyeProj * eyeView;
-            var savedTarget = main.targetTexture;
-            main.targetTexture = full;
-            try { main.Render(); }
-            finally
-            {
-                main.targetTexture = savedTarget;
-                main.ResetCullingMatrix();
-                main.ResetWorldToCameraMatrix();
-                main.ResetProjectionMatrix();
-                main.nearClipPlane = savedNear;
-                main.farClipPlane = savedFar;
-            }
-
-            // Solo el primer plano, sin efectos, sobre un magenta apagado con alfa 0: dice qué píxeles ocupa.
+            // Solo el primer plano, con una cámara propia sin efectos, sobre negro transparente: el nativo lo pone encima.
             float fgFar = Mathf.Max(eyeDist + ForegroundSplit, n + 0.01f);
             var fc = FgCamera();
             fc.CopyFrom(main);
             fc.enabled = false;
             fc.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
             fc.clearFlags = CameraClearFlags.SolidColor;
-            fc.backgroundColor = new Color(0.5f, 0f, 0.5f, 0f);
+            fc.backgroundColor = new Color(0f, 0f, 0f, 0f);
             fc.nearClipPlane = n;
             fc.farClipPlane = fgFar;
             var maskProj = EyeProjection(n, fgFar, halfH, aspect, dist, x, y, eyeDist, planeZ);
@@ -488,7 +466,7 @@ namespace SilksongVR
             fc.targetTexture = null;
 
             if (!loggedFg) { loggedFg = true; Plugin.Log.LogInfo("Primer plano: pasada activa (corte en z = " + ForegroundSplit + ", ojos x" + Foreground.ToString("F2") + ")"); }
-            NativeBridge.SetForeground(i, rt.GetNativeTexturePtr(), full.GetNativeTexturePtr(), mask.GetNativeTexturePtr());
+            NativeBridge.SetForeground(i, rt.GetNativeTexturePtr(), mask.GetNativeTexturePtr(), mask.GetNativeTexturePtr());
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventForeground0 + i);
         }
 

@@ -218,16 +218,14 @@ float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 result = (c + (n + s + e + w) * weight) / (1 + 4 * weight);
     return float4(saturate(result), 1);
 }
-// Ideas 5, foreground: the eye image drawn again with more eye separation (full) and a coverage picture of only the
-// foreground, drawn by a plain camera over a dull magenta with alpha 0 (mask). Where the mask shows something, the full
-// image goes over the eye. Coverage: the alpha the sprites wrote, or how far the colour moved from the magenta (for
-// shaders that do not write alpha, and black silhouettes).
+// Ideas 5, foreground: only the foreground, drawn with more eye separation by a plain camera over transparent black, goes
+// over the eye image (premultiplied: the sprites leave colour x alpha in rgb and alpha squared in a).
+// (First try: the whole image drawn again with more separation, pasted where the foreground was. Translucent foreground
+// layers covering the screen made the whole picture show twice.)
 Texture2D maskTex : register(t1);
 float4 fgps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    float3 full = src.Sample(pointClamp, uv).rgb;
     float4 m = maskTex.Sample(pointClamp, uv);
-    float cover = max(sqrt(saturate(m.a)), saturate(length(m.rgb - float3(0.5, 0, 0.5)) * 3));
-    return float4(full, cover);
+    return float4(m.rgb, sqrt(saturate(m.a)));
 }
 )";
 static ID3D11PixelShader* g_fgPs;
@@ -256,7 +254,7 @@ static bool CreateSharpenPass() {
     } else Log("foreground off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
     D3D11_BLEND_DESC fb{};
     fb.RenderTarget[0].BlendEnable = TRUE;
-    fb.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    fb.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
     fb.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
     fb.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
     fb.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
