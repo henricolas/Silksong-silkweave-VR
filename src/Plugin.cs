@@ -511,6 +511,13 @@ namespace SilksongVR
                 + "Los diálogos con recuadro se quedan como estén.", phase: 9);
             tFloor.Changed += () => HudLayers.TextFloor = tFloor.Value;
             HudLayers.TextFloor = tFloor.Value;
+            var tFrost = Settings.AddFloat(Depth, "TextFrost", "Esmerilado detrás de los textos", 0.8f, 0f, 1f, 0.05f,
+                "Detrás de los textos sueltos (nombres de zona, carteles del mundo, mensajes, avisos) pone un cristal esmerilado "
+                + "como el del inventario: el escenario de detrás se ve difuminado y algo más oscuro, con el borde suave, y el "
+                + "texto destaca como una pieza aparte, más fácil de enfocar. 0 lo quita; al 100 % el panel tapa del todo lo de "
+                + "detrás. Los diálogos con recuadro no lo llevan.", phase: 9, format: "0%");
+            tFrost.Changed += () => TextFrost.Amount = tFrost.Value;
+            TextFrost.Amount = tFrost.Value;
             var relief = Settings.AddFloat(Depth, "HudRelief", "Relieve del HUD y el inventario", 0f, 0f, 3f, 0.1f,
                 "Experimental. Da volumen dentro del HUD y sobre todo del inventario: cada pieza sale hacia ti según lo "
                 + "delante que la pone el propio juego (fondos detrás; iconos, cursor y textos delante). Lo hace la tarjeta gráfica "
@@ -588,7 +595,7 @@ namespace SilksongVR
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
             Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
-                "Profundidad.Text", "Profundidad.TextFloor", "Profundidad.DialogSize", "Profundidad.DialogLower");
+                "Profundidad.Text", "Profundidad.TextFloor", "Profundidad.TextFrost", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");

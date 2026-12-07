@@ -75,7 +75,7 @@ namespace SilksongVR
 
         // Difuminado barato: reducir y volver a ampliar con filtrado bilineal. blurT 0 = nítido, 1 = muy difuminado,
         // como el del juego al terminar de abrir el inventario.
-        static RenderTexture Blur(RenderTexture src, float blurT)
+        internal static RenderTexture Blur(RenderTexture src, float blurT)
         {
             int steps = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(blurT) * 5f), 0, 5);
             var outTex = RenderTexture.GetTemporary(src.width, src.height, 0, src.format);

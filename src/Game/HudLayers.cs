@@ -36,7 +36,51 @@ namespace SilksongVR
 
         enum Kind { Hud, Ui, Menu, Text }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public List<TMPro.TMP_Text> texts; }
+
+        // Textos de un grupo suelto (para el esmerilado): los TMP de debajo, sin los del recuadro de diálogo.
+        static List<TMPro.TMP_Text> LooseTexts(Transform t)
+        {
+            var list = new List<TMPro.TMP_Text>();
+            var box = t.Find("DialogueBox");
+            foreach (var x in t.GetComponentsInChildren<TMPro.TMP_Text>(true))
+                if (box == null || !x.transform.IsChildOf(box)) list.Add(x);
+            return list;
+        }
+
+        static readonly Vector3[] corners = new Vector3[4];
+
+        // Rectángulo en la vista (0..1) y alfa de los textos visibles de un grupo, o alfa 0 si no hay ninguno.
+        static TextFrost.Panel PanelOf(Camera hud, List<TMPro.TMP_Text> texts, float dxView)
+        {
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue, alpha = 0f, lineH = 0f;
+            foreach (var t in texts)
+            {
+                if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) continue;
+                float a = t.color.a;
+                if (t is TMPro.TextMeshProUGUI && t.canvasRenderer != null) a *= t.canvasRenderer.GetInheritedAlpha();
+                if (a <= 0.02f) continue;
+                var b = t.textBounds;
+                if (b.size.x <= 0f || b.size.y <= 0f) continue;
+                var c = b.center; var e = b.extents;
+                corners[0] = t.transform.TransformPoint(new Vector3(c.x - e.x, c.y - e.y, c.z));
+                corners[1] = t.transform.TransformPoint(new Vector3(c.x + e.x, c.y - e.y, c.z));
+                corners[2] = t.transform.TransformPoint(new Vector3(c.x + e.x, c.y + e.y, c.z));
+                corners[3] = t.transform.TransformPoint(new Vector3(c.x - e.x, c.y + e.y, c.z));
+                float ty0 = float.MaxValue, ty1 = float.MinValue;
+                foreach (var w in corners)
+                {
+                    var v = hud.WorldToViewportPoint(w);
+                    x0 = Mathf.Min(x0, v.x); x1 = Mathf.Max(x1, v.x); y0 = Mathf.Min(y0, v.y); y1 = Mathf.Max(y1, v.y);
+                    ty0 = Mathf.Min(ty0, v.y); ty1 = Mathf.Max(ty1, v.y);
+                }
+                int lines = Mathf.Max(1, t.textInfo != null ? t.textInfo.lineCount : 1);
+                lineH = Mathf.Max(lineH, (ty1 - ty0) / lines);
+                alpha = Mathf.Max(alpha, a);
+            }
+            if (alpha <= 0f || x1 <= x0) return new TextFrost.Panel();
+            return new TextFrost.Panel { rect = Rect.MinMaxRect(x0 + dxView, y0, x1 + dxView, y1), alpha = alpha, lineHeight = lineH };
+        }
 
         static bool IsText(string n) => n.Contains("dialogue") || n.Contains("prompts") || n.Contains("area title");
 
@@ -172,7 +216,8 @@ namespace SilksongVR
                         Plugin.Log.LogInfo(string.Format("HUD de esquina {0}: esquina ({1}, {2}), posición respecto a la cámara ({3:F2}, {4:F2}), media vista {5:F2} x {6:F2}",
                             c.name, sign.x, sign.y, rel.x, rel.y, hud.orthographicSize * hud.aspect, hud.orthographicSize));
                     }
-                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager") });
+                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager"),
+                        texts = kind == Kind.Text ? LooseTexts(c) : null });
                     if (n.Contains("dialoguemanager"))
                     {
                         var box = c.Find("DialogueBox");
@@ -185,7 +230,7 @@ namespace SilksongVR
             }
             // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
             foreach (var pm in Object.FindObjectsOfType<PromptMarker>())
-                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame))) entries.Add(new Entry { t = pm.transform, kind = Kind.Text });
+                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame))) entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = LooseTexts(pm.transform) });
             AddCanvas("UICanvas", Kind.Menu);
             AddCanvas("GenericMessageCanvas", Kind.Ui);
             if (!logged)
@@ -200,7 +245,7 @@ namespace SilksongVR
             var go = GameObject.Find("_UIManager/" + name);
             if (go == null) return;
             foreach (Transform c in go.transform)
-                if (!IsFullScreen(c.name)) entries.Add(new Entry { t = c, kind = kind });
+                if (!IsFullScreen(c.name)) entries.Add(new Entry { t = c, kind = kind, texts = kind == Kind.Ui ? LooseTexts(c) : null });
         }
 
         // Línea del HUD F10: profundidad de los textos y cuánto se movieron en el último ojo (para comprobar que se aplica).
@@ -209,7 +254,8 @@ namespace SilksongVR
             "Textos: v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds; "
             + "lo más cercano {5:+0.00;-0.00;0}, suelo de los textos sueltos {6}, {7} subidos en el último ojo",
             Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift, NearPlane,
-            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount);
+            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount)
+            + "; " + TextFrost.Status();
 
         public static string Describe()
         {
@@ -238,18 +284,18 @@ namespace SilksongVR
             int textCount = 0;
             float floor = Mathf.Min(FloorMax, NearPlane + FloorMargin);
             lastFloor = floor;
-            bool boxShown = TextFloor && DialogBoxShown();
+            bool boxShown = DialogBoxShown();
             int raised = 0;
+            TextFrost.Panels.Clear();
+            bool frost = TextFrost.Amount > 0.01f;
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
-                if (TextFloor && (e.kind == Kind.Text || e.kind == Kind.Ui) && !(e.dialog && boxShown))
-                {
-                    // Lo que vaya a sumar o restar el relieve en la GPU cuenta: el suelo es para la profundidad final.
-                    float rv = ReliefV(Vector3.Dot(e.t.position - camPos, fwd));
-                    if (v + rv < floor) { v = floor - rv; raised++; }
-                }
+                bool loose = (e.kind == Kind.Text || e.kind == Kind.Ui) && !(e.dialog && boxShown);
+                float rv = loose ? ReliefV(Vector3.Dot(e.t.position - camPos, fwd)) : 0f;
+                // Lo que vaya a sumar o restar el relieve en la GPU cuenta: el suelo es para la profundidad final.
+                if (TextFloor && loose && v + rv < floor) { v = floor - rv; raised++; }
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
@@ -274,6 +320,13 @@ namespace SilksongVR
                 if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
+                if (frost && loose && e.texts != null && e.texts.Count > 0)
+                {
+                    // El panel va donde acaba el texto en este ojo, también con lo que lo mueva el relieve en la GPU.
+                    float dxView = sign * ipd * rv / Mathf.Max(0.1f, stageWidth) * 0.5f;
+                    var p = PanelOf(hud, e.texts, dxView);
+                    if (p.alpha > 0f) TextFrost.Panels.Add(p);
+                }
             }
             lastTextCount = textCount;
             raisedCount = raised;
