@@ -391,6 +391,7 @@ namespace SilksongVR
                         RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
+                        HudLayers.HideCorner = HudPanel.Active;
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         try { hud.Render(); }
                         finally { HudLayers.Restore(); }
@@ -401,6 +402,8 @@ namespace SilksongVR
                     }
                     HudMs += Lap();
                 }
+                HudPanel.Render(hud);
+                HudMs += Lap();
             }
             finally { InEyeRender = false; }
             return true;

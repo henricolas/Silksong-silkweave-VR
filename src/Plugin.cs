@@ -504,6 +504,23 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             lean.Changed += () => EyeRenderer.Lean = lean.Value;
             EyeRenderer.Lean = lean.Value;
+            // Ronda 5, idea 6: HUD flotante fuera de la imagen.
+            void Hud(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
+            var fHud = Settings.AddBool(Depth, "FloatingHud", "HUD flotante", false,
+                "Experimental. Saca el HUD (máscaras, seda, rosarios, herramientas) de la imagen del juego a un panel propio junto "
+                + "a la pantalla y algo más cerca de ti: la imagen queda limpia y el HUD sigue a mano. Con él activo no se usan "
+                + "«Profundidad del HUD», «Tamaño del HUD» ni «Acercar el HUD al centro».", phase: 9);
+            Hud(fHud, () => HudPanel.On = fHud.Value);
+            var fPlace = Settings.AddChoice(Depth, "FloatingHudPlace", "Posición del HUD flotante", "Debajo", new[] { "Debajo", "A la izquierda", "Encima" },
+                "Dónde va el panel del HUD flotante: debajo de la pantalla, a su izquierda (a la altura de arriba) o encima.", phase: 9);
+            Hud(fPlace, () => HudPanel.Place = fPlace.Index);
+            var fSize = Settings.AddFloat(Depth, "FloatingHudSize", "Tamaño del HUD flotante", 1f, 0.4f, 2.5f, 0.05f,
+                "Tamaño del panel del HUD flotante: 100 % es el tamaño que tenía el HUD en la pantalla.", phase: 9, format: "0%");
+            Hud(fSize, () => HudPanel.Size = fSize.Value);
+            var fCloser = Settings.AddFloat(Depth, "FloatingHudCloser", "Acercar el HUD flotante", 0.4f, 0f, 1.5f, 0.05f,
+                "Cuánto más cerca de ti que la pantalla está el panel del HUD flotante, en metros. El panel siempre queda de cara a ti.",
+                phase: 9, format: "0.00", unit: " m");
+            Hud(fCloser, () => HudPanel.Closer = fCloser.Value);
             // Partículas: pestaña propia
             const string Parts = "Partículas";
             void Part(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
@@ -567,7 +584,8 @@ namespace SilksongVR
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
             Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
-            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
+            Settings.Layout("HUD", "Profundidad.FloatingHud", "Profundidad.FloatingHudPlace", "Profundidad.FloatingHudSize", "Profundidad.FloatingHudCloser",
+                "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");

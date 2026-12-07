@@ -246,6 +246,7 @@ namespace SilksongVR
             var c = viewPoint + rot * new Vector3(0f, 0f, -EffDistance) + Vector3.up * (Height != null ? Height.Value : 0f);
             NativeBridge.SetStage(c.x, c.y, c.z, EffWidth, EffWidth * EyeHeight / EyeWidth, rot.y, rot.w);
             NativeBridge.SetStageTilt(rot.x, rot.y, rot.z, rot.w);
+            HudPanel.Layout(c, rot, EffWidth, EffWidth * EyeHeight / EyeWidth, viewPoint);
             // Imagen del casco (solo en Steady). Borde suave: hasta un 8 % del ancho. Curva: radio = distancia / curvatura.
             float curve = Curve != null ? Curve.Value : 0f;
             NativeBridge.SetLook(Brightness != null ? Brightness.Value : 1f, Contrast != null ? Contrast.Value : 1f,
@@ -626,6 +627,7 @@ namespace SilksongVR
                     bool sameTest = equalityNext;
                     if (sameTest) { equalityNext = false; EyeRenderer.SameEyes = true; }
                     bool drewGame;
+                    HudPanel.BeginFrame();
                     try { drewGame = !TestPattern.Value && RenderGame(info); }
                     finally { EyeRenderer.SameEyes = false; }
                     if (sameTest) CompareEyes(drewGame);
@@ -643,6 +645,7 @@ namespace SilksongVR
                     renderMsCount++;
                     if (drewGame) renderedPairs++;
                 }
+                HudPanel.EndFrame();
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 submittedPairs++;
                 MotionProbe.Sample();
@@ -677,6 +680,7 @@ namespace SilksongVR
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
                     if (EyeRenderer.NearBoost > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
+                    if (HudPanel.On) Plugin.Log.LogInfo(HudPanel.Status());
                     float fps = (submittedPairs - pairsAtStat) / 5f;
                     PerfText = string.Format("{0:F0}/{1:F0} fps · {5} {2} · {6} {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
                         AvailableRates.Length > 0 ? " · " + Loc.T("casco") + ": " + AvailableRates : "", Loc.T("perdidos"), Loc.T("ojos"));

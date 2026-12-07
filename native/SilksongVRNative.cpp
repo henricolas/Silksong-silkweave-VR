@@ -1667,6 +1667,77 @@ static bool CopyEye(int e, ID3D11Texture2D* src, XrCompositionLayerQuad& quad) {
     return true;
 }
 
+// Floating HUD (round 5, idea 6): the game's HUD drawn into a texture of its own and shown as a separate panel (a quad
+// layer with alpha) beside the stage, instead of inside the picture. The managed side renders the texture and sends its
+// pose and size; here it is copied into a swapchain of its own size and added after the stage layers.
+static std::mutex g_hudLock;
+static ID3D11Texture2D* g_hudTex;  // Unity's texture, referenced while it is ours
+static bool g_hudOn;
+static XrPosef g_hudPose{{0, 0, 0, 1}, {0, 0, -2}};
+static XrExtent2Df g_hudSize{0.5f, 0.3f};
+static Swap g_hudSwap;
+static int g_hudW, g_hudH;
+static LONG g_hudLogged = -1;
+
+static bool HudPanel(XrCompositionLayerQuad& quad) {
+    ID3D11Texture2D* tex = nullptr;
+    XrPosef pose;
+    XrExtent2Df size;
+    {
+        std::lock_guard<std::mutex> l(g_hudLock);
+        if (!g_hudOn || !g_hudTex) return false;
+        tex = g_hudTex;
+        tex->AddRef();
+        pose = g_hudPose;
+        size = g_hudSize;
+    }
+    D3D11_TEXTURE2D_DESC td;
+    tex->GetDesc(&td);
+    bool ok = false;
+    if (!g_hudSwap.handle || (int)td.Width != g_hudW || (int)td.Height != g_hudH) {
+        if (g_hudSwap.handle) { p_destroySwap(g_hudSwap.handle); g_hudSwap.handle = XR_NULL_HANDLE; }
+        XrSwapchainCreateInfo c{XR_TYPE_SWAPCHAIN_CREATE_INFO};
+        c.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
+        c.format = g_format;
+        c.sampleCount = 1;
+        c.width = td.Width;
+        c.height = td.Height;
+        c.faceCount = c.arraySize = c.mipCount = 1;
+        uint32_t ic = 0;
+        if (XR_SUCCEEDED(p_createSwap(g_sess, &c, &g_hudSwap.handle)) && XR_SUCCEEDED(p_enumImages(g_hudSwap.handle, 0, &ic, nullptr))) {
+            g_hudSwap.images.assign(ic, XrSwapchainImageD3D11KHR{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
+            p_enumImages(g_hudSwap.handle, ic, &ic, (XrSwapchainImageBaseHeader*)g_hudSwap.images.data());
+            g_hudW = td.Width;
+            g_hudH = td.Height;
+            Log("floating HUD: swapchain %dx%d", g_hudW, g_hudH);
+        } else {
+            Log("floating HUD: no swapchain");
+            g_hudSwap.handle = XR_NULL_HANDLE;
+        }
+    }
+    uint32_t idx = 0;
+    if (g_hudSwap.handle && XR_SUCCEEDED(p_acquire(g_hudSwap.handle, nullptr, &idx))) {
+        XrSwapchainImageWaitInfo wi{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+        wi.timeout = 100000000;
+        if (XR_SUCCEEDED(p_waitImage(g_hudSwap.handle, &wi))) {
+            g_ctx->CopySubresourceRegion(g_hudSwap.images[idx].texture, 0, 0, 0, 0, tex, 0, nullptr);
+            ok = true;
+        }
+        p_release(g_hudSwap.handle, nullptr);
+    }
+    tex->Release();
+    if (!ok) return false;
+    quad = XrCompositionLayerQuad{XR_TYPE_COMPOSITION_LAYER_QUAD};
+    quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;  // premultiplied: drawn over transparent black
+    quad.space = g_space;
+    quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+    quad.subImage.swapchain = g_hudSwap.handle;
+    quad.subImage.imageRect.extent = {g_hudW, g_hudH};
+    quad.pose = pose;
+    quad.size = size;
+    return true;
+}
+
 static void DoSubmit() {
     PendingFrame f;
     {
@@ -1680,7 +1751,8 @@ static void DoSubmit() {
     XrCompositionLayerQuad quads[2];
     XrCompositionLayerProjectionView views[2];
     XrCompositionLayerProjection proj{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
-    const XrCompositionLayerBaseHeader* layers[3];
+    const XrCompositionLayerBaseHeader* layers[4];
+    XrCompositionLayerQuad hudQuad;
     XrCompositionLayerProjection backdrop{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     XrCompositionLayerProjectionView bviews[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}, {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
     uint32_t count = 0;
@@ -1742,6 +1814,9 @@ static void DoSubmit() {
             g_skippedAcquire++;
         }
     }
+    LONG hudShown = 0;
+    if (count > 0 && HudPanel(hudQuad)) { layers[count++] = (XrCompositionLayerBaseHeader*)&hudQuad; hudShown = 1; }
+    if (f.shouldRender && hudShown != g_hudLogged) { g_hudLogged = hudShown; Log("floating HUD %s", hudShown ? "shown" : "off"); }
     XrFrameEndInfo fei{XR_TYPE_FRAME_END_INFO};
     fei.displayTime = f.displayTime;
     fei.environmentBlendMode = !SeeThrough() ? XR_ENVIRONMENT_BLEND_MODE_OPAQUE
@@ -1778,6 +1853,10 @@ static void DoShutdown() {
     g_projState = 0;
     g_backdrop.handle = XR_NULL_HANDLE;
     g_backdrop.images.clear();
+    g_hudSwap.handle = XR_NULL_HANDLE;
+    g_hudSwap.images.clear();
+    g_hudW = g_hudH = 0;
+    g_hudLogged = -1;
     g_loggedSurround = -1;
     g_activeLayer = -1;
     g_loggedMode = -1;
@@ -2229,6 +2308,22 @@ static void __stdcall RenderEvent(int id) {
 }
 
 API void* SVR_GetRenderEvent() { return (void*)RenderEvent; }
+
+// Floating HUD: the texture (null or on = 0 to hide it), the panel's centre and orientation in the room and its size in
+// metres. The texture is kept referenced until another one replaces it.
+API void SVR_SetHudPanel(void* texture, int on, float px, float py, float pz, float qx, float qy, float qz, float qw, float width, float height) {
+    std::lock_guard<std::mutex> l(g_hudLock);
+    auto tex = (ID3D11Texture2D*)texture;
+    if (tex != g_hudTex) {
+        if (tex) tex->AddRef();
+        if (g_hudTex) g_hudTex->Release();
+        g_hudTex = tex;
+    }
+    g_hudOn = on && tex;
+    g_hudPose.position = {px, py, pz};
+    g_hudPose.orientation = {qx, qy, qz, qw};
+    g_hudSize = {width, height};
+}
 API int SVR_State() { return (int)g_state; }
 
 API void SVR_SetStage(float cx, float cy, float cz, float width, float height, float qy, float qw) {
