@@ -67,15 +67,28 @@ namespace SilksongVR
             static void Postfix(HealthManager __instance) { if (__instance != null) { EyeRenderer.Kick(0.7f); At(__instance.transform.position, 0); } }
         }
 
-        [HarmonyPatch(typeof(HeroController), nameof(HeroController.TakeHealth))]
-        static class HeroDamaged
+        // Daño a Hornet. HeroController.TakeHealth no se llama en el juego (el log nunca registró un daño): el daño entra por
+        // varios caminos (enemigos, pinchos, peligros, veneno...) y todos acaban restando de PlayerData.health. Así que se
+        // vigila la vida cada frame: si baja, es daño, venga de donde venga.
+        static int lastHealth = -1;
+        static float watchFrom;
+        public static void Tick()
         {
-            static void Postfix(HeroController __instance, int amount)
+            try
             {
-                if (amount <= 0) return;
+                var pd = PlayerData.instance;
+                var hero = HeroController.instance;
+                if (pd == null || hero == null) { lastHealth = -1; return; }
+                int h = pd.health;
+                // Al cargar una sala o una partida la vida puede cambiar de golpe: se espera un momento antes de vigilar.
+                if (lastHealth < 0 || Time.timeSinceLevelLoad < 1f) { lastHealth = h; watchFrom = Time.unscaledTime + 0.5f; return; }
+                int lost = lastHealth - h;
+                lastHealth = h;
+                if (lost <= 0 || lost > 10 || Time.unscaledTime < watchFrom) return;
                 EyeRenderer.Kick(1f);
-                At(HeroPos(__instance), 1, Mathf.Min(1.5f, 0.8f + 0.2f * amount));
+                At(HeroPos(hero), 1, Mathf.Min(1.5f, 0.8f + 0.2f * lost));
             }
+            catch (Exception) { }
         }
 
         [HarmonyPatch(typeof(HeroController), nameof(HeroController.AddHealth))]

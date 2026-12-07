@@ -146,6 +146,7 @@ namespace SilksongVR
             Settings.Tick();
             Shortcuts.Tick(menu != null && menu.IsOpen);
             RoomDepth.Tick();
+            GameBursts.Tick();
             Checks.Tick();
         }
 
