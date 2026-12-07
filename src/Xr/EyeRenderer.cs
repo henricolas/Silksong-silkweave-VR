@@ -383,6 +383,16 @@ namespace SilksongVR
                         // Profundidad del plano jugable (z = 0) en la escala de HudLayers: separación cruzada / IPD.
                         HudLayers.PlayPlane = hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0]
                             ? (PlaneX(0, 0f) - PlaneX(1, 0f)) / (2f * lastHalfW) * stageWidth / hudIpd : 0f;
+                        // Y la de lo más cercano de la sala (lo que no recorta la cámara), con la separación extra que le da la
+                        // curva de profundidad: los textos sueltos no deben quedar detrás de lo que tapan.
+                        if (hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0])
+                        {
+                            float zn = Mathf.Max(Mathf.Min(Near, -0.01f), -(camDist - main.nearClipPlane) + 0.5f);
+                            float boost = NearBoost > 0.01f && DepthCurve.Ready && sep > 0.001f
+                                ? NearBoost * Mathf.SmoothStep(0f, 1f, -zn / (0.25f * frameDist)) : 0f;
+                            HudLayers.NearPlane = (PlaneX(0, zn) - PlaneX(1, zn)) / (2f * lastHalfW) * stageWidth / hudIpd * (1f + boost);
+                        }
+                        else HudLayers.NearPlane = HudLayers.PlayPlane;
                         // El HUD y la UI se dibujan al tamaño de la pantalla, el mismo que usa el juego para el monitor.
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
@@ -391,11 +401,12 @@ namespace SilksongVR
                         RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
-                        HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         // Relieve dentro del HUD y el inventario (curva de profundidad en modo ortográfico). La misma escala
                         // que HudLayers: separación = IPD · v; cada unidad de profundidad delante de la referencia suma
                         // 0,05 · Relief a v (hasta 4 unidades; a más de 8 de la referencia, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
+                        HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
+                        HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         if (relief)
                         {
                             var gpu = GL.GetGPUProjectionMatrix(hud.projectionMatrix, true);

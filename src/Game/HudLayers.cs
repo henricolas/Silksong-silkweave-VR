@@ -60,6 +60,36 @@ namespace SilksongVR
         // Relieve en la GPU (curva de profundidad en modo ortográfico): profundidad de referencia del grupo a la vista, el
         // inventario si está abierto y si no el HUD de la esquina (mediana de la distancia a HudCamera de sus renderers).
         public static float Relief;
+        public static bool ReliefOn;  // este ojo se dibuja con relieve (lo pone EyeRenderer antes de Shift)
+
+        // v que el relieve suma a algo a la profundidad d de HudCamera: lo mismo que hace el shader (0,05 · Relief por unidad
+        // delante de la referencia, hasta 4 unidades y a 0 a las 8).
+        static float ReliefV(float d)
+        {
+            if (!ReliefOn) return 0f;
+            float r = FocusDepth - d, ar = Mathf.Abs(r);
+            float f = ar <= 4f ? r : Mathf.Sign(r) * Mathf.Max(0f, 8f - ar);
+            return 0.05f * Relief * f;
+        }
+
+        // Textos sueltos (nombres de zona, carteles del mundo, mensajes de recuerdos y de la aguja, avisos): se dibujan encima
+        // de todo, así que si su profundidad los deja detrás de lo que tapan (el primer plano, que con la profundidad de lo
+        // cercano sale mucho) la vista no consigue fusionarlos. Con TextFloor no bajan de lo más cercano de la sala + un
+        // margen (NearPlane lo pone EyeRenderer cada frame, con la separación extra de la curva). Los diálogos con recuadro
+        // tapan lo que hay detrás y se quedan con su profundidad.
+        public static bool TextFloor = true;
+        public static float NearPlane;
+        const float FloorMargin = 0.05f, FloorMax = 1.5f;  // 1,5: a 1/2,5 de la distancia de la pantalla
+        static int raisedCount;
+        static float lastFloor;
+        static readonly List<Renderer> dialogBox = new List<Renderer>();
+
+        static bool DialogBoxShown()
+        {
+            foreach (var r in dialogBox)
+                if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy) return true;
+            return false;
+        }
         public static float FocusDepth = 36f;
         static string focusName = "-";
         static float focusLo, focusHi, nextFocus, nextRendererScan;
@@ -124,6 +154,7 @@ namespace SilksongVR
         static void Scan(Camera hud)
         {
             entries.Clear();
+            dialogBox.Clear();
             scannedFor = hud;
             var ingame = hud.transform.Find("In-game");
             if (ingame != null)
@@ -142,6 +173,11 @@ namespace SilksongVR
                             c.name, sign.x, sign.y, rel.x, rel.y, hud.orthographicSize * hud.aspect, hud.orthographicSize));
                     }
                     entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager") });
+                    if (n.Contains("dialoguemanager"))
+                    {
+                        var box = c.Find("DialogueBox");
+                        if (box != null) dialogBox.AddRange(box.GetComponentsInChildren<Renderer>(true));
+                    }
                     // Dentro del inventario, lo que cubre toda la pantalla se queda quieto.
                     foreach (var r in c.GetComponentsInChildren<Renderer>(true))
                         if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
@@ -170,8 +206,10 @@ namespace SilksongVR
         // Línea del HUD F10: profundidad de los textos y cuánto se movieron en el último ojo (para comprobar que se aplica).
         static float lastTextShift; static int lastTextCount;
         public static string TextStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-            "Textos: v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds",
-            Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift);
+            "Textos: v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds; "
+            + "lo más cercano {5:+0.00;-0.00;0}, suelo de los textos sueltos {6}, {7} subidos en el último ojo",
+            Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift, NearPlane,
+            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount);
 
         public static string Describe()
         {
@@ -198,10 +236,20 @@ namespace SilksongVR
             bool dialogResize = Mathf.Abs(DialogSize - 1f) > 0.001f || DialogLower > 0.001f;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
             int textCount = 0;
+            float floor = Mathf.Min(FloorMax, NearPlane + FloorMargin);
+            lastFloor = floor;
+            bool boxShown = TextFloor && DialogBoxShown();
+            int raised = 0;
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
+                if (TextFloor && (e.kind == Kind.Text || e.kind == Kind.Ui) && !(e.dialog && boxShown))
+                {
+                    // Lo que vaya a sumar o restar el relieve en la GPU cuenta: el suelo es para la profundidad final.
+                    float rv = ReliefV(Vector3.Dot(e.t.position - camPos, fwd));
+                    if (v + rv < floor) { v = floor - rv; raised++; }
+                }
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
@@ -228,6 +276,7 @@ namespace SilksongVR
                 e.t.position += right * (e.pinned ? -shift : shift);
             }
             lastTextCount = textCount;
+            raisedCount = raised;
         }
 
         public static void Restore()
