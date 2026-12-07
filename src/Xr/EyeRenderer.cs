@@ -106,37 +106,69 @@ namespace SilksongVR
         static Vector3 lastCamPos;
         static bool haveCamPos;
         // Ideas 5, tanda C: primer plano con más separación entre ojos (1 = como el resto). Sin mover nada del juego: la
-        // cámara principal dibuja el ojo sin lo que está delante de z = ForegroundSplit, y una cámara propia, sin efectos,
-        // dibuja solo el primer plano con los ojos más separados sobre negro transparente (fgMask); el nativo lo pone encima.
-        // Primera versión: la imagen entera otra vez con más separación (con los efectos del juego), pegada donde había
-        // primer plano. Las capas translúcidas de delante que cubren toda la pantalla hacían que todo saliera doble.
+        // cámara principal no dibuja lo que está delante de z = ForegroundSplit (se le sube el near), y un CommandBuffer en
+        // la propia cámara, justo antes de sus efectos de imagen, dibuja esos objetos con sus materiales desde unos ojos más
+        // separados. Así el primer plano pasa por la corrección de color, el bloom y el resto como siempre.
+        // Intentos anteriores, descartados: (1) la imagen entera otra vez con más separación pegada donde había primer plano
+        // (las capas translúcidas que cubren la pantalla hacían que todo saliera doble); (2) el primer plano con una cámara
+        // propia pegado al final (sin los filtros del juego: se perdía color y los velos oscuros quedaban encima).
         public static float Foreground = 1f;
         public const float ForegroundSplit = -1.5f;  // Hornet y el terreno están en z ≈ 0; la decoración de delante, de -1 a -24
-        static readonly RenderTexture[] fgMask = new RenderTexture[2];
-        static Camera fgCam;
-        public static RenderTexture ForegroundMask(int i) => fgMask[i];
+        static readonly List<Renderer> fgAll = new List<Renderer>(), fgDraw = new List<Renderer>();
+        static float fgNextScan;
+        static int fgScene = -1;
+        static UnityEngine.Rendering.CommandBuffer fgCmd;
         static bool loggedFg;
 
-        static RenderTexture FgTexture(RenderTexture[] arr, int i, RenderTexture like, string name)
+        // Los renderers del primer plano de la escena (se buscan al cambiar de escena y cada 2 s).
+        static void ScanForeground()
         {
-            var t = arr[i];
-            if (t != null && t.width == like.width && t.height == like.height) return t;
-            if (t != null) { t.Release(); Object.Destroy(t); }
-            t = new RenderTexture(like.width, like.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
-                { name = "SilksongVR " + name + " " + i, hideFlags = HideFlags.HideAndDontSave };
-            t.Create();
-            arr[i] = t;
-            return t;
+            int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (scene == fgScene && Time.unscaledTime < fgNextScan) return;
+            fgScene = scene;
+            fgNextScan = Time.unscaledTime + 2f;
+            fgAll.Clear();
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (r != null && r.bounds.center.z < ForegroundSplit)
+                    fgAll.Add(r);
         }
 
-        static Camera FgCamera()
+        static int SortKey(Renderer r, out int layer)
         {
-            if (fgCam != null) return fgCam;
-            var go = new GameObject("SilksongVR foreground mask") { hideFlags = HideFlags.HideAndDontSave };
-            Object.DontDestroyOnLoad(go);
-            fgCam = go.AddComponent<Camera>();
-            fgCam.enabled = false;
-            return fgCam;
+            layer = SortingLayer.GetLayerValueFromID(r.sortingLayerID);
+            var m = r.sharedMaterial;
+            return m != null ? m.renderQueue : 3000;
+        }
+
+        // Prepara el CommandBuffer del primer plano para un ojo: vista y proyección de los ojos separados y los objetos
+        // ordenados como los ordena Unity (cola del material, sorting layer, orden, y de lejos a cerca).
+        static UnityEngine.Rendering.CommandBuffer BuildForeground(Camera main, Matrix4x4 view, Matrix4x4 proj, Matrix4x4 backView, Matrix4x4 backProj)
+        {
+            ScanForeground();
+            if (fgCmd == null) fgCmd = new UnityEngine.Rendering.CommandBuffer { name = "SilksongVR foreground" };
+            fgCmd.Clear();
+            fgDraw.Clear();
+            int mask = main.cullingMask;
+            foreach (var r in fgAll)
+                if (r != null && r.enabled && r.gameObject.activeInHierarchy && (mask & (1 << r.gameObject.layer)) != 0 && r.sharedMaterial != null)
+                    fgDraw.Add(r);
+            fgDraw.Sort((a, b) =>
+            {
+                int qa = SortKey(a, out int la), qb = SortKey(b, out int lb);
+                if (qa != qb) return qa.CompareTo(qb);
+                if (la != lb) return la.CompareTo(lb);
+                if (a.sortingOrder != b.sortingOrder) return a.sortingOrder.CompareTo(b.sortingOrder);
+                return b.bounds.center.z.CompareTo(a.bounds.center.z);  // más lejos (z mayor) primero
+            });
+            fgCmd.SetViewProjectionMatrices(view, proj);
+            foreach (var r in fgDraw)
+            {
+                var mats = r.sharedMaterials;
+                for (int k = 0; k < mats.Length; k++)
+                    if (mats[k] != null) fgCmd.DrawRenderer(r, mats[k], k);
+            }
+            fgCmd.SetViewProjectionMatrices(backView, backProj);
+            return fgCmd;
         }
 
         // Asomarse: el head tracking crece cuanto más te inclinas hacia la pantalla (hasta 1 + 2·Lean veces).
@@ -313,8 +345,7 @@ namespace SilksongVR
                     GL.Clear(true, true, Color.black);
                     RenderTexture.active = old;
 
-                    bool fg = Foreground > 1.01f && !lastFlat && !frozen && NativeBridge.SetForeground != null && main.isActiveAndEnabled
-                              && eyeDist + ForegroundSplit > 0.5f;
+                    bool fg = Foreground > 1.01f && !lastFlat && !frozen && main.isActiveAndEnabled && eyeDist + ForegroundSplit > 0.5f;
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
@@ -340,7 +371,24 @@ namespace SilksongVR
                         {
                             var savedTarget = cam.targetTexture;
                             cam.targetTexture = rt;
-                            cam.Render();
+                            UnityEngine.Rendering.CommandBuffer fgBuf = null;
+                            if (fg)
+                            {
+                                try
+                                {
+                                    // Los ojos del primer plano: más separados, misma cabeza y misma distancia.
+                                    var fl = (eye - headLocal) * (sep * Foreground * unitsPerMetre) + headUnits;
+                                    float fn = Mathf.Max(savedNear + dz, 0.05f);
+                                    var fView = Matrix4x4.TRS(new Vector3(-fl.x, -fl.y, -dz), Quaternion.identity, Vector3.one) * view;
+                                    var fProj = EyeProjection(fn, f, halfH, aspect, dist, fl.x, fl.y, eyeDist, planeZ);
+                                    fgBuf = BuildForeground(cam, fView, fProj, eyeView, eyeProj);
+                                    cam.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, fgBuf);
+                                    if (!loggedFg) { loggedFg = true; Plugin.Log.LogInfo("Primer plano: " + fgDraw.Count + " objetos delante de z = " + ForegroundSplit + " (de " + fgAll.Count + " en la escena)"); }
+                                }
+                                catch (System.Exception ex) { fgBuf = null; if (!loggedFg) { loggedFg = true; Plugin.Log.LogWarning("Primer plano: " + ex); } }
+                            }
+                            try { cam.Render(); }
+                            finally { if (fgBuf != null) cam.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, fgBuf); }
                             cam.targetTexture = savedTarget;
                         }
                         else
@@ -354,11 +402,6 @@ namespace SilksongVR
                         cam.farClipPlane = savedFar;
                     }
 
-                    if (fg)
-                    {
-                        try { RenderForeground(main, i, rt, eye, headLocal, headUnits, sep * Foreground * unitsPerMetre, eyeDist, camDist, halfH, aspect, dist, planeZ); }
-                        catch (System.Exception ex) { if (!loggedFg) { loggedFg = true; Plugin.Log.LogWarning("Primer plano: " + ex.Message); } }
-                    }
                     if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
                     if (vignetteShown > 0.005f) DrawVignette(rt, vignetteShown);
                     WorldMs += Lap();
@@ -435,40 +478,6 @@ namespace SilksongVR
         // Línea del HUD F10.
         public static string ComfortStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
             "Confort: cámara {0:F2} anchos/s, viñeta {1:0%}, empujón {2:0%}", camSpeed, vignetteShown, punchShown * Punch);
-
-        static void RenderForeground(Camera main, int i, RenderTexture rt, Vector3 eye, Vector3 headLocal, Vector3 headUnits, float scale,
-            float eyeDist, float camDist, float halfH, float aspect, float dist, float planeZ)
-        {
-            var local = (eye - headLocal) * scale + headUnits;
-            float x = local.x, y = local.y;
-            float dz = eyeDist - camDist;
-            var mask = FgTexture(fgMask, i, rt, "foreground mask");
-            var eyeView = Matrix4x4.TRS(new Vector3(-x, -y, -dz), Quaternion.identity, Vector3.one) * main.worldToCameraMatrix;
-
-            float savedNear = main.nearClipPlane;
-            float n = Mathf.Max(savedNear + dz, 0.05f);
-            // Solo el primer plano, con una cámara propia sin efectos, sobre negro transparente: el nativo lo pone encima.
-            float fgFar = Mathf.Max(eyeDist + ForegroundSplit, n + 0.01f);
-            var fc = FgCamera();
-            fc.CopyFrom(main);
-            fc.enabled = false;
-            fc.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
-            fc.clearFlags = CameraClearFlags.SolidColor;
-            fc.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            fc.nearClipPlane = n;
-            fc.farClipPlane = fgFar;
-            var maskProj = EyeProjection(n, fgFar, halfH, aspect, dist, x, y, eyeDist, planeZ);
-            fc.worldToCameraMatrix = eyeView;
-            fc.projectionMatrix = maskProj;
-            fc.cullingMatrix = maskProj * eyeView;
-            fc.targetTexture = mask;
-            fc.Render();
-            fc.targetTexture = null;
-
-            if (!loggedFg) { loggedFg = true; Plugin.Log.LogInfo("Primer plano: pasada activa (corte en z = " + ForegroundSplit + ", ojos x" + Foreground.ToString("F2") + ")"); }
-            NativeBridge.SetForeground(i, rt.GetNativeTexturePtr(), mask.GetNativeTexturePtr(), mask.GetNativeTexturePtr());
-            GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventForeground0 + i);
-        }
 
         // Velocidad de la cámara del juego en anchos de su encuadre por segundo. De 0,3 a 0,9 la viñeta va de nada a toda. Sube en ~0,15 s y baja en ~0,5 s. Los saltos de cámara (cambio de sala) no cuentan.
         static void UpdateVignette(Vector3 camPos, float viewWidth, float dt)

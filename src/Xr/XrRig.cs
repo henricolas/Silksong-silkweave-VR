@@ -532,11 +532,6 @@ namespace SilksongVR
                 string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 SavePng(eyeRender[0], System.IO.Path.Combine(dir, "eyes_" + stamp + "_izq.png"));
                 SavePng(eyeRender[1], System.IO.Path.Combine(dir, "eyes_" + stamp + "_der.png"));
-                // Primer plano: la imagen con más separación y la máscara (con alfa) del ojo izquierdo.
-                if (EyeRenderer.Foreground > 1.01f && EyeRenderer.ForegroundMask(0) != null)
-                {
-                    SavePng(EyeRenderer.ForegroundMask(0), System.IO.Path.Combine(dir, "eyes_" + stamp + "_fg_mask.png"), true);
-                }
                 if (Menu != null && Menu.IsOpen && Menu.VrTarget != null)
                     SavePng(Menu.VrTarget, System.IO.Path.Combine(dir, "eyes_" + stamp + "_menu.png"));
                 Plugin.Log.LogInfo(string.Format("Captura de los ojos guardada: eyes_{0}_*.png ({1}x{2}, menú {3}, rect {4}, Invertir menú {5})",
