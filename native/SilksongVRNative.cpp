@@ -1851,22 +1851,43 @@ static bool CurveHlsl(const std::vector<SigElem>& elems, std::string& out) {
         if (elems[i].sysval == D3D_NAME_POSITION && elems[i].mask == 0xF) pos = (int)i;
     }
     if (pos < 0) return false;
-    char body[1024];
-    sprintf_s(body,
-        "cbuffer SVRCurve : register(b0) { float4 c0; float4 c1; };\n"
+    // Effects that copy the screen and draw it again (heat haze, distortion) work out in the vertex shader where on the
+    // screen copy each vertex reads: the clip position itself, or (x + w) / 2 as Unity's ComputeScreenPos/ComputeGrabScreenPos
+    // give it, with the same w. When the curve moves the vertex, that read position has to move with it, or the effect
+    // redraws the picture shifted and leaves a seam at its edge. Any float4 output that holds one of those, vertex by vertex,
+    // is moved along.
+    std::string fix;
+    char line[512];
+    for (size_t i = 0; i < elems.size(); i++) {
+        auto& e = elems[i];
+        if ((int)i == pos || e.sysval != D3D_NAME_UNDEFINED || e.mask != 0xF || e.type != D3D_REGISTER_COMPONENT_FLOAT32) continue;
+        sprintf_s(line,
+            "      if (abs(v.m%zu.w - w) <= tol) {\n"
+            "        if (abs(v.m%zu.x - x0) <= tol) v.m%zu.x += dx;\n"
+            "        else if (abs(v.m%zu.x - 0.5 * (x0 + w)) <= tol) v.m%zu.x += 0.5 * dx;\n"
+            "      }\n", i, i, i, i, i);
+        fix += line;
+    }
+    std::string body = "cbuffer SVRCurve : register(b0) { float4 c0; float4 c1; };\n"
         "[maxvertexcount(3)]\n"
         "void main(triangle V i[3], inout TriangleStream<V> s) {\n"
         "  [unroll] for (int k = 0; k < 3; k++) {\n"
-        "    V v = i[k];\n"
+        "    V v = i[k];\n";
+    sprintf_s(line,
         "    float w = v.m%d.w;\n"
         "    if (w > 1.001 && w < c0.w) {\n"
         "      float a = c1.y * smoothstep(0, 1, (c0.w - w) / c1.x);\n"
-        "      v.m%d.x += a * c0.x * (w - c0.z);\n"
-        "      v.m%d.y += a * c0.y * (w - c0.z);\n"
-        "    }\n"
+        "      float x0 = v.m%d.x;\n"
+        "      float dx = a * c0.x * (w - c0.z);\n"
+        "      float tol = 1e-3 * w;\n"
+        "      v.m%d.x += dx;\n"
+        "      v.m%d.y += a * c0.y * (w - c0.z);\n", pos, pos, pos, pos);
+    body += line;
+    body += fix;
+    body += "    }\n"
         "    s.Append(v);\n"
         "  }\n"
-        "}\n", pos, pos, pos);
+        "}\n";
     out = "struct V {\n" + decl + "};\n" + body;
     return true;
 }
