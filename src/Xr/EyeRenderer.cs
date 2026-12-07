@@ -71,6 +71,24 @@ namespace SilksongVR
         public static float Punch;
         static float punchTarget, punchShown;
         public static void Kick(float strength) { kicks++; if (Punch > 0f) punchTarget = Mathf.Max(punchTarget, Mathf.Clamp01(strength)); }
+        // Prueba desde el menú: viñeta entera 2,5 s, un empujón entero a los 0,5 s y una captura de los ojos a los 0,6 s.
+        static float testStart = -1f;
+        static bool testKicked, testCaptured;
+        public static void TestComfort()
+        {
+            testStart = Time.unscaledTime; testKicked = testCaptured = false;
+            Kick(1f);
+            MenuUI.Toast(Loc.T("Prueba de empujón y viñeta"));
+        }
+        static float TestTick()
+        {
+            if (testStart < 0f) return 0f;
+            float t = Time.unscaledTime - testStart;
+            if (t > 2.5f) { testStart = -1f; return 0f; }
+            if (!testKicked && t > 0.5f) { testKicked = true; Kick(1f); }
+            if (!testCaptured && t > 0.6f) { testCaptured = true; Plugin.Rig?.RequestEyeCapture(); }
+            return 1f;
+        }
         // Para el log cada 5 s: golpes recibidos y máximos de velocidad, viñeta y empujón.
         static int kicks;
         static float maxSpeed, maxVignette, maxPunch, maxPlaneShift;
@@ -388,6 +406,7 @@ namespace SilksongVR
             }
             lastCamPos = camPos;
             haveCamPos = true;
+            target = Mathf.Max(target, TestTick());
             maxSpeed = Mathf.Max(maxSpeed, camSpeed);
             vignetteShown = Mathf.Lerp(vignetteShown, target, 1f - Mathf.Exp(-dt / (target > vignetteShown ? 0.15f : 0.5f)));
         }

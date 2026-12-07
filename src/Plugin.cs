@@ -454,6 +454,9 @@ namespace SilksongVR
                 + "la imagen y los aclara al pararse. Ayuda si te mareas. 0 % la quita.", phase: 9, format: "0%");
             vignette.Changed += () => EyeRenderer.Vignette = vignette.Value;
             EyeRenderer.Vignette = vignette.Value;
+            Settings.AddAction(Head, "ComfortTest", "Probar empujón y viñeta", "Probar", EyeRenderer.TestComfort,
+                "Con la VR activa: oscurece los bordes 2,5 s, da dos empujones y guarda una captura de los ojos en SilksongVR_Debug/ "
+                + "para comprobar que se dibujan.", phase: 9);
             var lean = Settings.AddFloat(Head, "Lean", "Asomarse al acercarte", 0f, 0f, 1f, 0.1f,
                 "Con movimientos pequeños el head tracking va igual; cuanto más te inclinas hacia la pantalla, más mueve la escena "
                 + "(hasta el triple al 100 %), para asomarte por las esquinas sin que el resto del tiempo se mueva de más.",
@@ -527,7 +530,7 @@ namespace SilksongVR
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
-            Settings.Layout("Confort", "Head tracking.Vignette");
+            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");
