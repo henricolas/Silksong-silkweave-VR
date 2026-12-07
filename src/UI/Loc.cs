@@ -49,7 +49,7 @@ namespace SilksongVR
             { "Profundidad.DialogLower", new[] { "Lower dialogue", "Moves dialogue boxes down the screen, as a fraction of its height, so you can read them without looking up." } },
             { "Profundidad.HudInset", new[] { "Move HUD inwards", "Moves the corner HUD towards the centre of the screen so it stays in view and is easier to read." } },
             { "Profundidad.Flat", new[] { "2D mode (F6)", "Turns off 3D and head tracking: the picture looks flat on the screen. F6 switches it on and off at any time." } },
-            { "Profundidad.BackgroundDepth", new[] { "Background depth", "Depth of the far (blurred) background relative to the gameplay plane: 100% is the same, higher pushes it away, lower brings it closer to the screen." } },
+            { "Profundidad.BackgroundDepth", new[] { "Background depth", "Depth of the far (blurred) background relative to the gameplay plane: 100% is the same, higher pushes it away, lower brings it closer to the screen. With automatic depth the background stays as far and the rest changes: lower (e.g. 80%) gives more 3D to the play area and the foreground." } },
             { "Profundidad.MonoCinematics", new[] { "2D cutscenes", "Shows cutscene videos flat, without 3D, centred on the screen." } },
 
             { "Head tracking.Scale", new[] { "Head tracking scale", "How many game units the camera moves for each metre you move your head (about 13 is natural with the default screen). 0 leaves only the 3D of the two eyes, without your head moving the scene." } },

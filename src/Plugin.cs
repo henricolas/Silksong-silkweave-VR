@@ -288,7 +288,8 @@ namespace SilksongVR
                 phase: 9);
             Settings.AddFloat(Depth, "BackgroundDepth", "Profundidad del fondo", 1f, 0f, 2f, 0.05f,
                 "Profundidad del fondo lejano (difuminado) respecto al plano de juego: 100 % es la misma, más alto lo aleja, "
-                + "más bajo lo acerca a la pantalla.", phase: 9, format: "0%");
+                + "más bajo lo acerca a la pantalla. Con la profundidad automática el fondo se queda igual de lejos y lo que cambia "
+                + "es el resto: más bajo (p. ej. 80 %) da más 3D a la zona de juego y al primer plano.", phase: 9, format: "0%");
             Settings.AddBool(Depth, "MonoCinematics", "Cinemáticas en 2D", true,
                 "Muestra los vídeos de las cinemáticas en plano, sin 3D, centrados en la pantalla.", phase: 7);
 

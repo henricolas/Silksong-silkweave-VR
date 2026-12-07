@@ -116,7 +116,7 @@ namespace SilksongVR
 
         // Geometría del último frame, para el informe de profundidad de F11.
         static readonly float[] lastEyeX = new float[2], lastEyeDist = new float[2];
-        static float lastHalfW, lastPlaneZ, lastUpm, lastIpd;
+        static float lastHalfW, lastPlaneZ, lastUpm, lastIpd, lastCut = 19f;
         static int lastWidth;
         static float lastStageWidth;
         static bool lastFlat;
@@ -154,9 +154,11 @@ namespace SilksongVR
                 lastIpd, lastEyeX[1] - lastEyeX[0], lastEyeX[0], lastEyeX[1], lastUpm, EffectiveSeparation, HeadScale < 0 ? lastUpm : HeadScale);
             foreach (float z in new[] { -10f, 0f, 10f, 30f, 60f, 150f })
             {
+                // Detrás del corte con BlurCamera la separación va multiplicada por la profundidad del fondo.
+                float k = z > lastCut ? BackgroundDepth : 1f;
                 float px0 = PlaneX(0, z), px1 = PlaneX(1, z);
-                float dPx = (px1 - px0) / (2f * lastHalfW) * lastWidth;
-                float dM = (px1 - px0) / (2f * lastHalfW) * stageWidth;
+                float dPx = (px1 - px0) * k / (2f * lastHalfW) * lastWidth;
+                float dM = (px1 - px0) * k / (2f * lastHalfW) * stageWidth;
                 // Profundidad aparente: con separación d en el stage y ojos a p, el punto se ve a D·p/(p−d) de los ojos.
                 string seen = lastIpd - dM > 0.0005f ? (stageDistance * lastIpd / (lastIpd - dM)).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m" : "infinito";
                 sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, " z={0:+0;-0;0}: {1:F1} px, se ve a {2};", z, dPx, seen);
@@ -230,11 +232,14 @@ namespace SilksongVR
                 sep = autoSep;
             }
             else autoSep = -1f;
-            if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / gFar);
+            // El fondo lejano lo dibuja BlurCamera con la separación × BackgroundDepth: el límite tiene que contar con ella
+            // (antes no lo hacía: con el fondo por encima de 1 dejaba divergir y por debajo recortaba de más).
+            if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / (gFar * Mathf.Max(0.2f, BackgroundDepth)));
             EffectiveSeparation = sep;
 
             lastHalfW = halfH * (dist + planeZ) / dist * aspect;
             lastPlaneZ = planeZ;
+            lastCut = main.transform.position.z + main.farClipPlane;
             lastUpm = unitsPerMetre;
             lastIpd = (eyeLocal1 - eyeLocal0).magnitude;
             lastWidth = rt0.width;
