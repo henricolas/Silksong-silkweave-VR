@@ -493,6 +493,12 @@ namespace SilksongVR
                 + "objeto; más, la lleva hacia el fondo.", phase: 9, format: "0.0");
             shadowGap.Changed += () => EyeRenderer.ShadowGap = shadowGap.Value;
             EyeRenderer.ShadowGap = shadowGap.Value;
+            var shadowFollow = Settings.AddFloat(Depth, "ShadowFollow", "Sombra: según la luz", 1f, 0f, 1f, 0.1f,
+                "La sombra va hacia el lado contrario de donde viene la luz de la imagen (la zona más clara que la media), en vez de "
+                + "siempre abajo a la derecha. Cambia despacio, para que los destellos no la muevan. Si la imagen no tiene una "
+                + "zona clara clara, vuelve a la dirección fija. 0 % siempre abajo a la derecha.", phase: 9, format: "0%");
+            shadowFollow.Changed += () => EyeRenderer.ShadowFollow = shadowFollow.Value;
+            EyeRenderer.ShadowFollow = shadowFollow.Value;
             var floating = Settings.AddFloat(Depth, "FloatingWindow", "Ventana flotante", 0f, 0f, 1.5f, 0.1f,
                 "Experimental. Como en el cine 3D: tapa una franja del borde izquierdo en el ojo izquierdo y del derecho en el derecho, "
                 + "del ancho de la separación del primer plano más cercano. Así lo que sale de la pantalla y queda cortado por el borde "
@@ -559,6 +565,12 @@ namespace SilksongVR
             };
             HudLayers.Relief = relief.Value;
             if (relief.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), false);
+            var mapRelief = Settings.AddFloat(Depth, "MapRelief", "Relieve del mapa", 1f, 0f, 3f, 0.1f,
+                "Experimental. En el mapa (el rápido y el del inventario) las salas quedan al fondo, los nombres de zona un poco "
+                + "delante y los iconos (marcadores, bancos, dónde está Hornet) más delante. El mapa se vuelve a dibujar en cada "
+                + "ojo con sus piezas desplazadas y se deja como estaba. 0 % plano, como lo dibuja el juego.", phase: 9, format: "0%");
+            mapRelief.Changed += () => MapRelief.Amount = mapRelief.Value;
+            MapRelief.Amount = mapRelief.Value;
             // Partículas: pestaña propia
             const string Parts = "Partículas";
             void Part(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
@@ -621,8 +633,8 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
-            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.TextFloor", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");

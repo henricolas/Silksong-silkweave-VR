@@ -83,6 +83,36 @@ namespace SilksongVR
         // Sombra de profundidad (ver ShadowDraw en el nativo): fuerza (0 apagada), desplazamiento hacia abajo y al lado en
         // unidades del juego y a qué distancia detrás de lo que la proyecta parece estar.
         public static float Shadow, ShadowOffset = 0.15f, ShadowGap = 2f;
+        // Ideas 2 (última lluvia): la sombra va hacia el lado contrario de la luz de la imagen (zona más brillante que la
+        // media, ver UpdateLight en el nativo) en vez de siempre abajo a la derecha. ShadowFollow 0 = siempre la fija.
+        public static float ShadowFollow = 1f;
+        static readonly Vector2 ShadowDefault = new Vector2(0.6f, -1f);
+        static Vector2 shadowDir = ShadowDefault;
+        static float lightX, lightY, lightS, lightT;
+        static bool lightAsked;
+
+        static void UpdateShadowDir()
+        {
+            bool want = Shadow > 0.01f && ShadowFollow > 0.01f && NativeBridge.Light != null;
+            if (want != lightAsked && NativeBridge.SetLightWanted != null) { NativeBridge.SetLightWanted(want ? 1 : 0); lightAsked = want; }
+            var target = ShadowDefault;
+            lightT = 0f;
+            if (want)
+            {
+                NativeBridge.Light(out lightX, out lightY, out lightS);
+                var l = new Vector2(lightX, lightY);
+                // Cuánto se fía de la medida: la luz tiene que estar descentrada y destacar sobre la media.
+                lightT = ShadowFollow * Mathf.SmoothStep(0f, 1f, (l.magnitude * lightS - 0.01f) / 0.05f);
+                if (l.sqrMagnitude > 1e-6f) target = Vector2.Lerp(ShadowDefault, -l.normalized * ShadowDefault.magnitude, lightT);
+                target = target.sqrMagnitude > 1e-4f ? target.normalized * ShadowDefault.magnitude : ShadowDefault;
+            }
+            // Despacio (constante de 1,5 s): la luz de una sala cambia poco y los destellos no deben mover la sombra.
+            shadowDir = Vector2.Lerp(shadowDir, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 1.5f));
+        }
+
+        public static string ShadowStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "Sombra de profundidad: {0:0%}; luz de la imagen hacia ({1:F2}, {2:F2}) destaca {3:F2}, se sigue al {4:0%}; sombra hacia ({5:F2}, {6:F2})",
+            Shadow, lightX, lightY, lightS, lightT, shadowDir.x, shadowDir.y);
 
         // Ideas 5, tanda A.
         // Empujón: en golpes y daño la escena sale un instante hacia ti (un pulso de «Salir de la pantalla») y vuelve.
@@ -323,6 +353,7 @@ namespace SilksongVR
 
                     bool curve = NearBoost > 0.01f && DepthCurve.Ready && !lastFlat && !frozen && sep > 0.001f;
                     bool shadow = Shadow > 0.01f && DepthCurve.ShadowReady && !lastFlat && !frozen;
+                    if (i == 0) UpdateShadowDir();
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
@@ -362,10 +393,11 @@ namespace SilksongVR
                             float ax = e.x / (hc * aspect);
                             if (camShadow)
                             {
-                                // Hacia abajo y a la derecha en el mundo; la matriz de la GPU ya lleva la y invertida de la RT.
+                                // Hacia el lado contrario de la luz (o abajo a la derecha) en el mundo; la matriz de la GPU ya
+                                // lleva la y invertida de la RT.
                                 var gp = GL.GetGPUProjectionMatrix(eyeProj, true);
                                 DepthCurve.Begin(ax, 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, curve ? NearBoost : 0f,
-                                    Shadow, ShadowOffset * 0.6f * gp.m00, -ShadowOffset * gp.m11, ShadowGap, eyeDist + 0.3f, 1.5f);
+                                    Shadow, ShadowOffset * shadowDir.x * gp.m00, ShadowOffset * shadowDir.y * gp.m11, ShadowGap, eyeDist + 0.3f, 1.5f);
                             }
                             else DepthCurve.Begin(ax, 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, NearBoost);
                         }
@@ -424,6 +456,7 @@ namespace SilksongVR
                         // 0,05 · Relief · FocusGain a v (hasta FocusRange unidades; a más del doble, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
                         HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
+                        if (!lastFlat) MapRelief.Render(hud, i, hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         if (relief)
                         {

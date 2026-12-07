@@ -195,6 +195,7 @@ namespace SilksongVR
             try { CameraRenderScaled.RemoveForceFullResolution(this); } catch (Exception) { }
             OverlayCanvases.RestoreAll();
             HudLayers.Forget();
+            MapRelief.Forget();
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventShutdown);
             Plugin.Log.LogInfo("VR detenido tras " + submittedPairs + " frames (" + renderedPairs + " con el juego en estéreo)");
             StartCoroutine(ReleaseLater());
@@ -766,6 +767,7 @@ namespace SilksongVR
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
                     if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f || EyeRenderer.Shadow > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
+                    if (EyeRenderer.Shadow > 0.01f) Plugin.Log.LogInfo(EyeRenderer.ShadowStatus());
                     if (HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(HudLayers.ReliefStatus());
                     Plugin.Log.LogInfo(HudLayers.TextStatus());
                     float fps = (submittedPairs - pairsAtStat) / 5f;

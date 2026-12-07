@@ -846,6 +846,67 @@ static void UpdatePulse(int topMip, float dt) {
     g_pulse = fmaxf(target, g_pulse - dt * 2.5f);
 }
 
+// Where the light of the picture comes from, for the depth shadow: a small mip level of the left eye (16 pixels across at
+// most), read back one frame late like the brightness. The pixels brighter than the average pull the centre: its offset
+// from the middle of the picture (x to the right, y up, -0.5 to 0.5) and how much brighter they are than the average.
+static volatile bool g_lightWanted;
+static float g_light[3];
+static ID3D11Texture2D* g_lightStaging[2];
+static int g_lightW, g_lightH;
+static unsigned g_lightFrame;
+
+static void UpdateLight() {
+    if (!g_glowTex[0] || g_glowMips <= 0) return;
+    int mip = 0;
+    while ((g_w >> mip) > 16 && mip < g_glowMips) mip++;
+    int w = g_w >> mip, h = g_h >> mip;
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    if (w != g_lightW || h != g_lightH || !g_lightStaging[0] || !g_lightStaging[1]) {
+        for (auto& t : g_lightStaging) if (t) { t->Release(); t = nullptr; }
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS; td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_STAGING; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        for (auto& t : g_lightStaging)
+            if (FAILED(g_dev->CreateTexture2D(&td, nullptr, &t))) { t = nullptr; return; }
+        g_lightW = w; g_lightH = h; g_lightFrame = 0;
+    }
+    int k = g_lightFrame & 1;
+    g_lightFrame++;
+    g_ctx->CopySubresourceRegion(g_lightStaging[k], 0, 0, 0, 0, g_glowTex[0], (UINT)mip, nullptr);
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (g_lightFrame < 2 || FAILED(g_ctx->Map(g_lightStaging[k ^ 1], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m))) return;
+    static float lum[64 * 64];
+    int n = w * h;
+    if (n > 64 * 64) { g_ctx->Unmap(g_lightStaging[k ^ 1], 0); return; }
+    float mean = 0;
+    for (int y = 0; y < h; y++) {
+        const unsigned char* row = (const unsigned char*)m.pData + (size_t)y * m.RowPitch;
+        for (int x = 0; x < w; x++) {
+            const unsigned char* p = row + 4 * x;
+            float l = (0.3f * p[0] + 0.6f * p[1] + 0.1f * p[2]) / 255.0f;
+            lum[y * w + x] = l;
+            mean += l;
+        }
+    }
+    g_ctx->Unmap(g_lightStaging[k ^ 1], 0);
+    mean /= (float)n;
+    float sum = 0, sx = 0, sy = 0;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float wgt = lum[y * w + x] - mean;
+            if (wgt <= 0) continue;
+            sum += wgt;
+            sx += wgt * ((x + 0.5f) / w - 0.5f);
+            sy += wgt * (0.5f - (y + 0.5f) / h);  // row 0 is the top of the picture
+        }
+    if (sum < 1e-5f) { g_light[0] = g_light[1] = g_light[2] = 0; return; }
+    g_light[0] = sx / sum;
+    g_light[1] = sy / sum;
+    g_light[2] = sum / n / fmaxf(mean, 0.05f);
+}
+
 // Ideas 3: the motes move once per frame (not per eye). Each one keeps its rise phase and a push from the head, so speeds
 // and themes can change without the motes jumping.
 static float g_pY[kParts], g_pOff[kParts][3], g_pPos[kParts][3], g_pBright[kParts];
@@ -1135,9 +1196,11 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         };
         if (e == 0) g_partTime += f.period / 1e9;
         bool sparkTex = g_partVs && g_sparksPending;
-        if (glow || room || dust || haze || sparkTex) {
+        bool light = e == 0 && g_lightWanted && haveGlowTex;
+        if (glow || room || dust || haze || sparkTex || light) {
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
+            if (light) UpdateLight();
         }
         GpuMark(mk + 2);
         if (glow) {
@@ -2649,6 +2712,8 @@ API void SVR_SetParticleLook(float count, float size, float speed, float spread)
     g_partCount = (int)fminf(fmaxf(count, 0.0f), (float)kParts); g_partSize = size; g_partSpeed = speed; g_partSpread = spread;
 }
 API void SVR_SetParticleFx(float bokeh, float flash) { g_bokeh = bokeh; g_flashAmount = flash; }
+API void SVR_SetLightWanted(int on) { g_lightWanted = on != 0; }
+API void SVR_Light(float* x, float* y, float* strength) { *x = g_light[0]; *y = g_light[1]; *strength = g_light[2]; }
 API void SVR_SetParticleLife(float headReact, float themed) { g_headReact = headReact; g_themed = themed; }
 
 API void SVR_SetRoom(int mode, float ox, float oy, float oz, float qy, float qw, float stageBottom, float reflection, float playerDistance) {
