@@ -95,7 +95,7 @@ namespace SilksongVR
         public static string ComfortReport()
         {
             string r = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Confort (5 s): opciones empujón {0:0%} viñeta {1:0%}; golpes {2}, empujón máx {3:0%} (plano {4:F2} uds), velocidad máx {5:F2} anchos/s, viñeta máx {6:0%}",
+                "Confort (5 s): opciones empujón {0:0%} viñeta {1:0%}; golpes {2}, empujón máx {3:0%} (ojos {4:F2} uds más cerca), velocidad máx {5:F2} anchos/s, viñeta máx {6:0%}",
                 Punch, Vignette, kicks, maxPunch, maxPlaneShift, maxSpeed, maxVignette);
             kicks = 0; maxSpeed = maxVignette = maxPunch = maxPlaneShift = 0f;
             return r;
@@ -210,12 +210,14 @@ namespace SilksongVR
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
             float planeZ = PopOut * dist;
             float gFar = 1f - (dist + planeZ) / (dist + Far);
-            // Empujón: sube rápido (30 ms) y baja en ~150 ms. Solo cambia el plano que cae en la pantalla: la cámara del juego
-            // y el encuadre de Hornet no cambian. El 3D automático se calcula con el plano sin empujón.
+            // Empujón: sube rápido (30 ms) y baja en ~0,2 s. Acerca los ojos al plano jugable, como si te inclinaras de golpe
+            // hacia la pantalla: la escena crece y sale hacia ti. (Primera versión: solo se movía el plano de la pantalla; eso
+            // cambia la convergencia pero no el tamaño, y en el casco no se notaba.)
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             punchTarget *= Mathf.Exp(-dt / 0.22f);
             punchShown = Mathf.Lerp(punchShown, punchTarget, 1f - Mathf.Exp(-dt / 0.03f));
-            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) { planeZ += punchShown * Punch * 0.35f * dist; maxPlaneShift = Mathf.Max(maxPlaneShift, punchShown * Punch * 0.35f * dist); }
+            float punchUnits = punchShown * Punch * 0.15f * dist;
+            maxPlaneShift = Mathf.Max(maxPlaneShift, punchUnits);
             maxPunch = Mathf.Max(maxPunch, punchShown * Punch);
             UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
             float sep = Separation;
@@ -244,6 +246,7 @@ namespace SilksongVR
             // Asomarse: a partir de 5 cm hacia la pantalla la ganancia crece, y llega al máximo a 35 cm.
             if (Lean > 0f) headUnits *= 1f + 2f * Lean * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((headLocal.z - 0.05f) / 0.3f));
             if (ClampToRoom) headUnits = ClampHead(gc, main.transform.position, headUnits);
+            headUnits.z += punchUnits;
             // Cinemáticas en 2D: el vídeo está en el plano jugable; sin separación ni movimiento de cabeza queda plano y quieto.
             if ((MonoCinematics && gc.IsInCinematic) || Flat) { sep = 0f; headUnits = Vector3.zero; }
             float hudIpd = Flat ? 0f : (eyeLocal1 - eyeLocal0).magnitude;

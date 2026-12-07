@@ -445,8 +445,8 @@ namespace SilksongVR
             XrRig.Particles = dust.Value;
             // Ideas 5, tanda A
             var punch = Settings.AddFloat(Depth, "Punch", "Empujón en los golpes", 0.5f, 0f, 1f, 0.1f,
-                "Al golpear a un enemigo (suave) y al recibir daño (fuerte), la escena sale un instante hacia ti y vuelve, como un "
-                + "impacto. No cambia el encuadre ni nada del juego. 0 % lo quita.", phase: 9, format: "0%");
+                "Al golpear a un enemigo (suave) y al recibir daño (fuerte), la escena se acerca de golpe un instante y vuelve, como un "
+                + "impacto. No cambia nada del juego. 0 % lo quita.", phase: 9, format: "0%");
             punch.Changed += () => EyeRenderer.Punch = punch.Value;
             EyeRenderer.Punch = punch.Value;
             var vignette = Settings.AddFloat(Head, "Vignette", "Viñeta de confort", 0f, 0f, 1f, 0.1f,

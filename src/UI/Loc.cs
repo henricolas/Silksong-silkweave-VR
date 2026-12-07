@@ -88,7 +88,7 @@ namespace SilksongVR
             { "Sala.EyeHeight", new[] { "Eye height above the floor", "Where the virtual floor is: about 1.2 m seated, 1.6 m standing, less if you play reclined. Measured from the last recentre." } },
 
             { "Desarrollo.VrStatus", new[] { "VR status", "OpenXR status. If it fails, the reason shows here after pressing VR, and in BepInEx/LogOutput.log." } },
-            { "Profundidad.Punch", new[] { "Hit punch", "When you hit an enemy (lightly) or take damage (strongly), the scene jumps towards you for an instant and goes back, like an impact. It doesn't change the framing or anything in the game. 0 % turns it off." } },
+            { "Profundidad.Punch", new[] { "Hit punch", "When you hit an enemy (lightly) or take damage (strongly), the scene jumps closer for an instant and goes back, like an impact. It doesn't change anything in the game. 0 % turns it off." } },
             { "Head tracking.Vignette", new[] { "Comfort vignette", "When the game camera moves very fast (long falls, fast travel), darkens the edges of the picture and clears them when it stops. Helps if you get motion sick. 0 % turns it off." } },
             { "Head tracking.ComfortTest", new[] { "Test punch and vignette", "With VR on: darkens the edges for 2.5 s, gives two punches and saves an eye capture in SilksongVR_Debug/ to check they are drawn.", "Test" } },
             { "Head tracking.Lean", new[] { "Lean in to peek", "Small movements work as usual; the more you lean towards the screen, the more the scene moves (up to three times at 100 %), so you can peek around corners without the scene moving too much the rest of the time." } },
