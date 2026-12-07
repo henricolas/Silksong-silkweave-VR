@@ -65,6 +65,18 @@ namespace SilksongVR
         // mismo mecanismo que acercar o alejar la cabeza (near/far corregidos), no cambia la proporción de la imagen.
         public static float Zoom = 1f;
         public static float BackgroundDepth = 1f;
+        // Ideas 6: perspectiva. Los ojos se acercan al plano jugable Perspective veces sin cambiar el encuadre (el campo de
+        // visión se abre): lo cercano gana tamaño y separación y el fondo se aleja, como al acercar la cámara y abrir el
+        // objetivo. 1 = como ahora (Zoom aleja los ojos); con Zoom 1,3 y Perspective 1,3 los ojos quedan donde la cámara del
+        // juego. Nunca más cerca que el 78 % de la distancia del juego (el corte near queda a más de 1 unidad del ojo).
+        public static float Perspective = 1f;
+        // Convergencia automática: con la profundidad automática, además de la separación coloca el plano de la pantalla para
+        // que lo más cercano de la sala se vea a NearTarget metros y el fondo más lejano al 90 % del límite (el par de
+        // ecuaciones de abajo). StageDistance: distancia de la pantalla a los ojos, en metros (la pone XrRig).
+        public static bool AutoConvergence;
+        public static float NearTarget = 1f, StageDistance = 2.5f;
+        static float autoPlane = float.NaN;
+        public static float EffectivePlaneZ;
 
         // Ideas 5, tanda A.
         // Empujón: en golpes y daño la escena sale un instante hacia ti (un pulso de «Salir de la pantalla») y vuelve.
@@ -150,8 +162,9 @@ namespace SilksongVR
             if (lastWidth == 0) return "sin datos";
             var sb = new System.Text.StringBuilder();
             sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
-                "ojos separados {0:F3} m (real), en el juego {1:F2} uds (x {2:F2} / {3:F2}), {4:F2} uds/m, separación usada {5:F2}, cabeza {6:F2} uds/m:",
-                lastIpd, lastEyeX[1] - lastEyeX[0], lastEyeX[0], lastEyeX[1], lastUpm, EffectiveSeparation, HeadScale < 0 ? lastUpm : HeadScale);
+                "ojos separados {0:F3} m (real), en el juego {1:F2} uds (x {2:F2} / {3:F2}), {4:F2} uds/m, separación usada {5:F2}, cabeza {6:F2} uds/m, ojos a {7:F1} uds del plano jugable, pantalla en z={8:F1}, fondo x{9:F2}:",
+                lastIpd, lastEyeX[1] - lastEyeX[0], lastEyeX[0], lastEyeX[1], lastUpm, EffectiveSeparation, HeadScale < 0 ? lastUpm : HeadScale,
+                (lastEyeDist[0] + lastEyeDist[1]) * 0.5f, lastPlaneZ, BackgroundDepth);
             foreach (float z in new[] { -10f, 0f, 10f, 30f, 60f, 150f })
             {
                 // Detrás del corte con BlurCamera la separación va multiplicada por la profundidad del fondo.
@@ -203,15 +216,33 @@ namespace SilksongVR
             // Inventario y otras pantallas congeladas: ver FrozenView.
             bool frozen = FrozenView.Active(out var frozenPlane, out var frozenCam, out float frozenBlur);
 
-            float dist = -main.transform.position.z;  // el plano jugable es z = 0
-            if (dist < 1f) dist = 38.1f;
-            float camDist = dist;              // distancia real de las cámaras del juego al plano jugable
-            dist *= Mathf.Max(1f, Zoom);       // la de los ojos (y la de la ventana al mundo)
+            float camDist = -main.transform.position.z;  // distancia real de las cámaras del juego al plano jugable (z = 0)
+            if (camDist < 1f) camDist = 38.1f;
+            float frameDist = camDist * Mathf.Max(1f, Zoom);  // la del encuadre: la ventana al mundo es la de un ojo a esta distancia
+            // La de los ojos: igual que la del encuadre, o más cerca con la perspectiva (el encuadre del plano jugable no cambia).
+            float dist = Mathf.Max(frameDist / Mathf.Max(1f, Perspective), camDist * 0.78f);
             float aspect = rt0.width / (float)rt0.height;
-            float halfH = dist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfH = frameDist * Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad);  // media altura en el plano jugable
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
-            float planeZ = PopOut * dist;
-            float gFar = 1f - (dist + planeZ) / (dist + Far);
+            float planeZ = PopOut * frameDist;
+            float bgK = Mathf.Max(0.2f, BackgroundDepth);
+            // Convergencia automática (ver arriba). Separación en la pantalla, en IPD, de un punto en z por unidad de separación:
+            // g(z) = D·(z − P) / ((D + z)·(D + P)). Con lo más cercano zn a NearTarget (g·sep = 1 − S/Dn) y el fondo F al 90 %
+            // (g·sep·bgK = 0,9), el cociente da P sin depender de sep: (zn − P)/(F − P) = r ⇒ P = (zn − r·F)/(1 − r).
+            if (AutoDepth && AutoConvergence && !Flat && Far > 5f)
+            {
+                float zn = Mathf.Max(Mathf.Min(Near, -10f), -(camDist - main.nearClipPlane) + 0.5f);
+                float c = 1f - Mathf.Max(0.5f, StageDistance) / Mathf.Max(0.3f, NearTarget);
+                float r = c * bgK * (dist + zn) / (0.9f * (dist + Far));
+                float wantP = r < 0.95f ? Mathf.Clamp((zn - r * Far) / (1f - r), -0.3f * frameDist, 1.5f * frameDist) : planeZ;
+                autoPlane = float.IsNaN(autoPlane) ? wantP : Mathf.MoveTowards(autoPlane, wantP, Time.unscaledDeltaTime * 0.5f * frameDist);
+                planeZ = autoPlane;
+            }
+            else autoPlane = float.NaN;
+            EffectivePlaneZ = planeZ;
+            // Separación del fondo más lejano en la pantalla, en IPD, por unidad de separación (exacta; antes se usaba
+            // (F − P)/(D + F), que deja fuera el factor D/(D + P) y quedaba lejos del 90 % que dice la opción).
+            float gFar = dist * (Far - planeZ) / ((dist + Far) * (dist + planeZ));
             // Empujón: sube rápido (30 ms) y baja en ~0,2 s. Acerca los ojos al plano jugable, como si te inclinaras de golpe
             // hacia la pantalla: la escena crece y sale hacia ti. (Primera versión: solo se movía el plano de la pantalla; eso
             // cambia la convergencia pero no el tamaño, y en el casco no se notaba.)
@@ -221,20 +252,20 @@ namespace SilksongVR
             float punchUnits = punchShown * Punch * 0.15f * dist;
             maxPlaneShift = Mathf.Max(maxPlaneShift, punchUnits);
             maxPunch = Mathf.Max(maxPunch, punchShown * Punch);
-            UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
+            UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);  // ancho de la vista del juego
             float sep = Separation;
             // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
             // fondo aplicada), entre 0,3 y 2,5, y con un paso suave de una sala a otra.
             if (AutoDepth && gFar > 0.01f)
             {
-                float want = Mathf.Clamp(0.9f / (gFar * Mathf.Max(0.2f, BackgroundDepth)), 0.3f, 2.5f);
+                float want = Mathf.Clamp(0.9f / (gFar * bgK), 0.3f, 2.5f);
                 autoSep = autoSep < 0f ? want : Mathf.MoveTowards(autoSep, want, Time.unscaledDeltaTime * 1.5f);
                 sep = autoSep;
             }
             else autoSep = -1f;
             // El fondo lejano lo dibuja BlurCamera con la separación × BackgroundDepth: el límite tiene que contar con ella
             // (antes no lo hacía: con el fondo por encima de 1 dejaba divergir y por debajo recortaba de más).
-            if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / (gFar * Mathf.Max(0.2f, BackgroundDepth)));
+            if (LimitDivergence && gFar > 0.01f) sep = Mathf.Min(sep, 0.95f / (gFar * bgK));
             EffectiveSeparation = sep;
 
             lastHalfW = halfH * (dist + planeZ) / dist * aspect;

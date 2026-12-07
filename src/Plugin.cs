@@ -433,6 +433,25 @@ namespace SilksongVR
                 + "«Profundidad 3D» no se usa (sí «Profundidad del fondo»).", phase: 9);
             autoDepth.Changed += () => EyeRenderer.AutoDepth = autoDepth.Value;
             EyeRenderer.AutoDepth = autoDepth.Value;
+            // Ideas 6: más 3D sin partir el render (perspectiva y convergencia automática).
+            var autoConv = Settings.AddBool(Depth, "AutoConvergence", "Convergencia automática", false,
+                "Con la profundidad automática: además de la fuerza del 3D, coloca la pantalla en cada sala para que lo más cercano "
+                + "se vea a la distancia de abajo y el fondo más lejano al 90 % del límite. Así cada sala usa todo el margen cómodo, "
+                + "por delante y por detrás. Mientras está activa, «Salir de la pantalla» no se usa.", phase: 9);
+            autoConv.Changed += () => EyeRenderer.AutoConvergence = autoConv.Value;
+            EyeRenderer.AutoConvergence = autoConv.Value;
+            var nearTarget = Settings.AddFloat(Depth, "NearTarget", "Lo más cercano a", 1f, 0.5f, 2f, 0.05f,
+                "Con la convergencia automática: a qué distancia de tus ojos se ve lo más cercano de cada sala (las plantas y "
+                + "rocas de delante). Menos es más 3D y más esfuerzo para los ojos.", phase: 9, format: "0.00", unit: " m");
+            nearTarget.Changed += () => EyeRenderer.NearTarget = nearTarget.Value;
+            EyeRenderer.NearTarget = nearTarget.Value;
+            var persp = Settings.AddFloat(Depth, "Perspective", "Perspectiva", 1f, 1f, 2f, 0.05f,
+                "Acerca tus ojos al plano de juego y abre el campo de visión para que el encuadre no cambie: lo cercano sale más y "
+                + "gana tamaño, y el fondo se aleja. 100 % como ahora. Con «Alejar la cámara» a 130 %, 130 % aquí es la perspectiva "
+                + "del propio juego; más alto, más marcada que la del juego. Por los lados se ve algo más de fondo lejano.",
+                phase: 9, format: "0%");
+            persp.Changed += () => EyeRenderer.Perspective = persp.Value;
+            EyeRenderer.Perspective = persp.Value;
             var floating = Settings.AddFloat(Depth, "FloatingWindow", "Ventana flotante", 0f, 0f, 1.5f, 0.1f,
                 "Experimental. Como en el cine 3D: tapa una franja del borde izquierdo en el ojo izquierdo y del derecho en el derecho, "
                 + "del ancho de la separación del primer plano más cercano. Así lo que sale de la pantalla y queda cortado por el borde "
@@ -534,7 +553,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",

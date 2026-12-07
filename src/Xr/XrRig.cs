@@ -321,6 +321,7 @@ namespace SilksongVR
             EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
             EyeRenderer.Flat = Flat != null && Flat.Value;
             EyeRenderer.Zoom = CameraZoom != null ? CameraZoom.Value : 1f;
+            EyeRenderer.StageDistance = Distance.Value;
             EyeRenderer.BackgroundDepth = BackgroundDepth != null ? BackgroundDepth.Value : 1f;
             if (HudDepth != null) HudLayers.Hud = HudDepth.Value * k;
             if (UiDepth != null) HudLayers.Ui = UiDepth.Value * k;
