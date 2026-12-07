@@ -14,7 +14,7 @@
 // eye only; under Virtual Desktop those quads squash and shear when the head moves. Errors are logged, never fatal: a
 // failed OpenXR start leaves the game running flat.
 #include <windows.h>
-#include <d3d11_1.h>
+#include <d3d11_4.h>
 #include <d3dcompiler.h>
 #include <cmath>
 #include <cstdarg>
@@ -1997,8 +1997,45 @@ static ID3D11GeometryShader* CurvePick(ID3D11DeviceContext* c) {
     return s->gs;
 }
 
+// Replaces one entry of a COM vtable; the previous function is kept in *orig.
+template <class T> static bool CurvePatch(void* obj, int slot, T hook, T* orig) {
+    void** vt = *(void***)obj;
+    if (vt[slot] == (void*)hook) return true;
+    DWORD old;
+    if (!VirtualProtect(&vt[slot], sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
+    *orig = (T)vt[slot];
+    InterlockedExchangePointer(&vt[slot], (void*)hook);
+    VirtualProtect(&vt[slot], sizeof(void*), old, &old);
+    return true;
+}
+
+// Unity's immediate context, under each interface it may be called through, and every vtable those use (each with its
+// own original functions: a vtable can be swapped at run time, and a hook looks up the originals of the vtable that
+// called it).
+static const int kDrawSlots[6] = {12, 13, 20, 21, 39, 40};  // DrawIndexed, Draw, DrawIndexedInstanced, DrawInstanced, ...Indirect
+struct CtxTable { void** vt; void* orig[6]; };
+static CtxTable g_tables[8];
+static volatile LONG g_tableCount;
+static ID3D11DeviceContext* g_ctxs[5];
+static int g_ctxCount;
+static volatile LONG g_cEvents, g_cHookCalls, g_cOtherCtx, g_cRepatch;
+
+static void* CurveOrig(ID3D11DeviceContext* c, int k) {
+    void** vt = *(void***)c;
+    LONG n = g_tableCount;
+    for (LONG i = 0; i < n; i++) if (g_tables[i].vt == vt) return g_tables[i].orig[k];
+    return g_tables[0].orig[k];
+}
+
+static bool CurveIsUnity(ID3D11DeviceContext* c) {
+    for (int i = 0; i < g_ctxCount; i++) if (g_ctxs[i] == c) return true;
+    return false;
+}
+
 template <class F> static void CurveDraw(ID3D11DeviceContext* c, F&& draw) {
-    ID3D11GeometryShader* gs = (g_curveOn && c == g_hookCtx) ? CurvePick(c) : nullptr;
+    g_cHookCalls++;
+    if (!CurveIsUnity(c)) { g_cOtherCtx++; draw(); return; }
+    ID3D11GeometryShader* gs = CurvePick(c);
     if (!gs) { draw(); return; }
     ID3D11Buffer* oldCb = nullptr;
     c->GSGetConstantBuffers(0, 1, &oldCb);
@@ -2015,45 +2052,60 @@ typedef void(STDMETHODCALLTYPE* PFN_Draw)(ID3D11DeviceContext*, UINT, UINT);
 typedef void(STDMETHODCALLTYPE* PFN_DrawIndexedInstanced)(ID3D11DeviceContext*, UINT, UINT, UINT, INT, UINT);
 typedef void(STDMETHODCALLTYPE* PFN_DrawInstanced)(ID3D11DeviceContext*, UINT, UINT, UINT, UINT);
 typedef void(STDMETHODCALLTYPE* PFN_DrawIndirect)(ID3D11DeviceContext*, ID3D11Buffer*, UINT);
-static PFN_DrawIndexed o_DrawIndexed;
-static PFN_Draw o_Draw;
-static PFN_DrawIndexedInstanced o_DrawIndexedInstanced;
-static PFN_DrawInstanced o_DrawInstanced;
-static PFN_DrawIndirect o_DrawIndexedInstancedIndirect, o_DrawInstancedIndirect;
 static void STDMETHODCALLTYPE H_DrawIndexed(ID3D11DeviceContext* c, UINT a, UINT b, INT d) {
-    if (!g_curveOn) { o_DrawIndexed(c, a, b, d); return; }
-    CurveDraw(c, [&] { o_DrawIndexed(c, a, b, d); });
+    auto o = (PFN_DrawIndexed)CurveOrig(c, 0);
+    if (!g_curveOn) { o(c, a, b, d); return; }
+    CurveDraw(c, [&] { o(c, a, b, d); });
 }
 static void STDMETHODCALLTYPE H_Draw(ID3D11DeviceContext* c, UINT a, UINT b) {
-    if (!g_curveOn) { o_Draw(c, a, b); return; }
-    CurveDraw(c, [&] { o_Draw(c, a, b); });
+    auto o = (PFN_Draw)CurveOrig(c, 1);
+    if (!g_curveOn) { o(c, a, b); return; }
+    CurveDraw(c, [&] { o(c, a, b); });
 }
 static void STDMETHODCALLTYPE H_DrawIndexedInstanced(ID3D11DeviceContext* c, UINT a, UINT b, UINT d, INT e, UINT f) {
-    if (!g_curveOn) { o_DrawIndexedInstanced(c, a, b, d, e, f); return; }
-    CurveDraw(c, [&] { o_DrawIndexedInstanced(c, a, b, d, e, f); });
+    auto o = (PFN_DrawIndexedInstanced)CurveOrig(c, 2);
+    if (!g_curveOn) { o(c, a, b, d, e, f); return; }
+    CurveDraw(c, [&] { o(c, a, b, d, e, f); });
 }
 static void STDMETHODCALLTYPE H_DrawInstanced(ID3D11DeviceContext* c, UINT a, UINT b, UINT d, UINT e) {
-    if (!g_curveOn) { o_DrawInstanced(c, a, b, d, e); return; }
-    CurveDraw(c, [&] { o_DrawInstanced(c, a, b, d, e); });
+    auto o = (PFN_DrawInstanced)CurveOrig(c, 3);
+    if (!g_curveOn) { o(c, a, b, d, e); return; }
+    CurveDraw(c, [&] { o(c, a, b, d, e); });
 }
-static void STDMETHODCALLTYPE H_DrawIndexedInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
-    if (!g_curveOn) { o_DrawIndexedInstancedIndirect(c, b, o); return; }
-    CurveDraw(c, [&] { o_DrawIndexedInstancedIndirect(c, b, o); });
+static void STDMETHODCALLTYPE H_DrawIndexedInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT off) {
+    auto o = (PFN_DrawIndirect)CurveOrig(c, 4);
+    if (!g_curveOn) { o(c, b, off); return; }
+    CurveDraw(c, [&] { o(c, b, off); });
 }
-static void STDMETHODCALLTYPE H_DrawInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
-    if (!g_curveOn) { o_DrawInstancedIndirect(c, b, o); return; }
-    CurveDraw(c, [&] { o_DrawInstancedIndirect(c, b, o); });
+static void STDMETHODCALLTYPE H_DrawInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT off) {
+    auto o = (PFN_DrawIndirect)CurveOrig(c, 5);
+    if (!g_curveOn) { o(c, b, off); return; }
+    CurveDraw(c, [&] { o(c, b, off); });
+}
+static void* const kDrawHooks[6] = {(void*)H_DrawIndexed, (void*)H_Draw, (void*)H_DrawIndexedInstanced, (void*)H_DrawInstanced,
+                                    (void*)H_DrawIndexedInstancedIndirect, (void*)H_DrawInstancedIndirect};
+
+static bool CurveWrite(void** entry, void* value) {
+    DWORD old;
+    if (!VirtualProtect(entry, sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
+    InterlockedExchangePointer(entry, value);
+    VirtualProtect(entry, sizeof(void*), old, &old);
+    return true;
 }
 
-// Replaces one entry of a COM vtable; the previous function is kept in *orig.
-template <class T> static bool CurvePatch(void* obj, int slot, T hook, T* orig) {
-    void** vt = *(void***)obj;
-    if (vt[slot] == (void*)hook) return true;
-    DWORD old;
-    if (!VirtualProtect(&vt[slot], sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
-    *orig = (T)vt[slot];
-    InterlockedExchangePointer(&vt[slot], (void*)hook);
-    VirtualProtect(&vt[slot], sizeof(void*), old, &old);
+// Hooks the draw calls of one context vtable (once per vtable). The originals are published before the entries change.
+static bool CurvePatchTable(ID3D11DeviceContext* c) {
+    void** vt = *(void***)c;
+    for (LONG i = 0; i < g_tableCount; i++) if (g_tables[i].vt == vt) return true;
+    if (g_tableCount >= 8) return false;
+    for (int k = 0; k < 6; k++) if (vt[kDrawSlots[k]] == kDrawHooks[k]) return true;  // already ours
+    CtxTable& t = g_tables[g_tableCount];
+    t.vt = vt;
+    for (int k = 0; k < 6; k++) t.orig[k] = vt[kDrawSlots[k]];
+    MemoryBarrier();
+    InterlockedIncrement(&g_tableCount);
+    for (int k = 0; k < 6; k++)
+        if (!CurveWrite(&vt[kDrawSlots[k]], kDrawHooks[k])) return false;
     return true;
 }
 
@@ -2062,6 +2114,14 @@ static void CurveEvent(int id) {
     if (id == kCurveOff) { g_curveOn = false; return; }
     int slot = id - kCurveOnBase;
     if (!g_curveHooked || slot < 0 || slot >= kCurveSlots || !g_hookDev) return;
+    g_cEvents++;
+    // The runtime can give a context another vtable later (multithread protection, layers): hook that one too.
+    for (int i = 0; i < g_ctxCount; i++) {
+        void** vt = *(void***)g_ctxs[i];
+        bool known = false;
+        for (LONG t = 0; t < g_tableCount; t++) if (g_tables[t].vt == vt) known = true;
+        if (!known && CurvePatchTable(g_ctxs[i])) { g_cRepatch++; Log("curve: context %d has a new vtable %p, hooked", i, (void*)vt); }
+    }
     if (!g_curveCb) {
         D3D11_BUFFER_DESC bd{};
         bd.ByteWidth = sizeof(CurveParams);
@@ -2098,16 +2158,23 @@ API int SVR_CurveInstall(void* texture) {
     }
     g_hookDev = dev;   // the references are kept: the hooks live as long as the game
     g_hookCtx = ctx;
-    bool ok = CurvePatch(dev, 12, (PFN_CreateVS)H_CreateVS, &o_CreateVS)
-        && CurvePatch(ctx, 12, (PFN_DrawIndexed)H_DrawIndexed, &o_DrawIndexed)
-        && CurvePatch(ctx, 13, (PFN_Draw)H_Draw, &o_Draw)
-        && CurvePatch(ctx, 20, (PFN_DrawIndexedInstanced)H_DrawIndexedInstanced, &o_DrawIndexedInstanced)
-        && CurvePatch(ctx, 21, (PFN_DrawInstanced)H_DrawInstanced, &o_DrawInstanced)
-        && CurvePatch(ctx, 39, (PFN_DrawIndirect)H_DrawIndexedInstancedIndirect, &o_DrawIndexedInstancedIndirect)
-        && CurvePatch(ctx, 40, (PFN_DrawIndirect)H_DrawInstancedIndirect, &o_DrawInstancedIndirect);
+    // The same context under the newer interfaces: Unity may call through any of them.
+    const IID iids[4] = {__uuidof(ID3D11DeviceContext1), __uuidof(ID3D11DeviceContext2), __uuidof(ID3D11DeviceContext3), __uuidof(ID3D11DeviceContext4)};
+    g_ctxs[g_ctxCount++] = ctx;
+    char seen[512];
+    int len = sprintf_s(seen, "context %p vtable %p", (void*)ctx, *(void**)ctx);
+    for (auto& iid : iids) {
+        ID3D11DeviceContext* p = nullptr;
+        if (SUCCEEDED(ctx->QueryInterface(iid, (void**)&p)) && p) {
+            if (!CurveIsUnity(p)) g_ctxs[g_ctxCount++] = p;
+            len += sprintf_s(seen + len, sizeof(seen) - len, "; %p vtable %p", (void*)p, *(void**)p);
+        }
+    }
+    bool ok = CurvePatch(dev, 12, (PFN_CreateVS)H_CreateVS, &o_CreateVS);
+    for (int i = 0; ok && i < g_ctxCount; i++) ok = CurvePatchTable(g_ctxs[i]);
     if (!ok) { Log("curve: vtable patch failed"); return 0; }
     g_curveHooked = 1;
-    Log("curve: hooks installed");
+    Log("curve: hooks installed (%s; %ld vtables)", seen, g_tableCount);
     return 1;
 }
 
@@ -2126,10 +2193,14 @@ API void SVR_CurveStats(char* out, int size) {
         sigs = (int)g_curveSigs.size();
         for (auto s : g_curveSigs) { if (s->state == 1) ok++; else if (s->state < 0) bad++; }
     }
-    sprintf_s(out, size, "hooks %s, vertex shaders seen %ld (%ld without a usable signature), signatures %d (ready %d, not usable %d); "
-              "draws with the curve %ld, unknown shader %ld, no geometry shader %ld, other topology %ld, game geometry shader %ld",
-              g_curveHooked ? "on" : "off", g_cTagged, g_cUnsupported, sigs, ok, bad, g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs);
-    g_cApplied = g_cUnknown = g_cNoGs = g_cTopo = g_cAppGs = 0;
+    void** vt = g_hookCtx ? *(void***)g_hookCtx : nullptr;
+    sprintf_s(out, size, "hooks %s (%ld vtables, rehooked %ld, Draw hooked now %s), vertex shaders seen %ld (%ld without a usable signature), "
+              "signatures %d (ready %d, not usable %d); curve events %ld, draw calls while on %ld (other context %ld): "
+              "with the curve %ld, unknown shader %ld, no geometry shader %ld, other topology %ld, game geometry shader %ld",
+              g_curveHooked ? "on" : "off", g_tableCount, g_cRepatch, vt && vt[13] == kDrawHooks[1] ? "yes" : "no",
+              g_cTagged, g_cUnsupported, sigs, ok, bad, g_cEvents, g_cHookCalls, g_cOtherCtx,
+              g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs);
+    g_cApplied = g_cUnknown = g_cNoGs = g_cTopo = g_cAppGs = g_cEvents = g_cHookCalls = g_cOtherCtx = 0;
 }
 
 static void __stdcall RenderEvent(int id) {
