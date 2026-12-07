@@ -77,6 +77,11 @@ static volatile LONG g_running = 0;
 static volatile LONG g_xrState = 0;
 static ID3D11Device* g_dev;
 static ID3D11DeviceContext* g_ctx;
+static void GpuMark(int k);  // GPU timing (see SVR_GpuStats)
+// Render-thread time blocked in xrWaitSwapchainImage and xrEndFrame, summed until SVR_GpuStats reads it.
+static double g_cpuWaitImageMs, g_cpuEndFrameMs;
+static long g_cpuFrames;
+static double QpcMs() { LARGE_INTEGER c, f; QueryPerformanceCounter(&c); QueryPerformanceFrequency(&f); return c.QuadPart * 1000.0 / f.QuadPart; }
 static ID3D11Texture2D* g_src[2];
 static int g_w, g_h;
 static float g_stage[7] = {0, 0, -2, 2, 1.125f, 0, 1};  // centre x, y, z, width, height in metres, turn as quaternion y, w
@@ -1033,10 +1038,15 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
     if (XR_FAILED(r)) { Log("acquire failed: %d", (int)r); return false; }
     XrSwapchainImageWaitInfo wi{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
     wi.timeout = 100000000;  // 100 ms
+    double w0 = QpcMs();
     r = p_waitImage(g_proj[e].handle, &wi);
+    g_cpuWaitImageMs += QpcMs() - w0;
     if (r != XR_SUCCESS) { Log("wait image: %d", (int)r); if (XR_FAILED(r)) { p_release(g_proj[e].handle, nullptr); return false; } }
+    const int mk = 10 + e * 10;
+    GpuMark(mk);
 
     ID3D11Texture2D* image = Sharpen(e, src);
+    GpuMark(mk + 1);
     bool srgb = g_format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     // Read and written with the same encoding, so the bytes reaching the headset are the ones the quads carried.
     ID3D11RenderTargetView*& rtv = g_projRtv[e][idx];
@@ -1102,6 +1112,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->CopySubresourceRegion(g_glowTex[e], 0, 0, 0, 0, image, 0, nullptr);
             g_ctx->GenerateMips(g_glowSrv[e]);
         }
+        GpuMark(mk + 2);
         if (glow) {
             float gm = g_glowSize;
             // cbuffer after vert[]: look 0-3, size 4-7, surround 8-11, glow 12-15, glow2 16-19.
@@ -1169,10 +1180,12 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
             if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);  // the glow mesh again
         }
+        GpuMark(mk + 3);
         if (haze) {
             drawHaze(false);
             if (glow) g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         }
+        GpuMark(mk + 4);
         if (glow) {
             g_ctx->PSSetShader(g_glowPs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
@@ -1183,11 +1196,14 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             g_ctx->PSSetShader(g_stagePs, nullptr, 0);
             extra[12] = extra[13] = extra[14] = 0;
         }
+        GpuMark(mk + 5);
         StageMesh(f.pose[e], f.fov[e], cb, 1, 1);
         g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
+        GpuMark(mk + 6);
         if (haze) drawHaze(true);
+        GpuMark(mk + 7);
         static bool sparksAlive;
         if (e == 0) {
             sparksAlive = SimulateSparks((float)(f.period / 1e9));
@@ -1226,6 +1242,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             ID3D11ShaderResourceView* none = nullptr;
             g_ctx->PSSetShaderResources(1, 1, &none);
         }
+        GpuMark(mk + 8);
         g_ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         ID3D11ShaderResourceView* noSrv = nullptr;
         ID3D11RenderTargetView* noRtv = nullptr;
@@ -1675,6 +1692,7 @@ static void DoSubmit() {
         f = g_frames.front();
         g_frames.pop_front();
     }
+    GpuMark(8);
     XrResult r = p_beginFrame(g_sess, nullptr);
     if (XR_FAILED(r)) { Log("xrBeginFrame failed: %d", (int)r); ReleaseFrame(f); return; }
     XrCompositionLayerQuad quads[2];
@@ -1754,7 +1772,11 @@ static void DoSubmit() {
     }
     fei.layerCount = count;
     fei.layers = layers;
+    GpuMark(30);
+    double e0 = QpcMs();
     r = p_endFrame(g_sess, &fei);
+    g_cpuEndFrameMs += QpcMs() - e0;
+    g_cpuFrames++;
     ReleaseFrame(f);
     if (XR_FAILED(r)) { Log("xrEndFrame failed: %d", (int)r); return; }
     g_submitted++;
@@ -2252,7 +2274,7 @@ API void SVR_CurveStats(char* out, int size) {
 // GPU timing: timestamp queries at marks the plugin issues through the frame (0 = frame start, before the game's own
 // cameras; 7 = after the submit). Each frame uses one set of a ring of 4 and is read back a few frames later without
 // waiting; a frame whose marks did not all arrive is dropped. SVR_GpuStats averages the time between consecutive marks.
-static const int kMarkBase = 0x5400, kMarks = 8, kRing = 4;
+static const int kMarkBase = 0x5400, kMarks = 32, kRing = 4;
 struct GpuSet { ID3D11Query* disjoint; ID3D11Query* ts[kMarks]; bool used[kMarks]; bool open, pending; };
 static GpuSet g_gpu[kRing];
 static int g_gpuCur = -1;
@@ -2292,7 +2314,7 @@ static void GpuCollect(GpuSet& s) {
 }
 
 static void GpuMark(int k) {
-    if (!GpuEnsure()) return;
+    if (k < 0 || k >= kMarks || g_state != StateReady || !GpuEnsure()) return;
     if (k == 0) {
         if (g_gpuCur >= 0 && g_gpu[g_gpuCur].open) { g_ctx->End(g_gpu[g_gpuCur].disjoint); g_gpu[g_gpuCur].open = false; g_gpuDropped++; }
         for (auto& s : g_gpu) GpuCollect(s);
@@ -2313,7 +2335,18 @@ static void GpuMark(int k) {
     if (k == kMarks - 1) { g_ctx->End(s.disjoint); s.open = false; s.pending = true; }
 }
 
-// Average ms between each mark and the previous one that arrived (seg[0] unused), and from mark 0 to mark 7.
+// Average ms between each mark and the previous one that arrived (seg[0] unused), and from mark 0 to the last mark (31).
+// Marks: 0 frame start, 1 eyes start, 2-5 world and HUD of each eye, 6 menu, 8 submit start, 10-18 and 20-28 each eye's
+// in-view pass (after the swapchain wait, sharpen, blur mips, floor and walls, mist behind, ambient light, stage, mist in
+// front, dust and sparks), 30 before xrEndFrame, 31 after the submit. cpu: render-thread ms blocked per frame in
+// xrWaitSwapchainImage (both eyes) and xrEndFrame.
+API void SVR_SubmitCpu(float* waitImage, float* endFrame) {
+    *waitImage = g_cpuFrames > 0 ? (float)(g_cpuWaitImageMs / g_cpuFrames) : 0.f;
+    *endFrame = g_cpuFrames > 0 ? (float)(g_cpuEndFrameMs / g_cpuFrames) : 0.f;
+    g_cpuWaitImageMs = g_cpuEndFrameMs = 0;
+    g_cpuFrames = 0;
+}
+
 API void SVR_GpuStats(float* seg, float* total, int* frames, int* dropped) {
     for (int k = 0; k < kMarks; k++) seg[k] = g_gpuN > 0 ? (float)(g_gpuSeg[k] / g_gpuN) : 0.f;
     *total = g_gpuN > 0 ? (float)(g_gpuTotal / g_gpuN) : 0.f;
@@ -2325,7 +2358,7 @@ API void SVR_GpuStats(float* seg, float* total, int* frames, int* dropped) {
 }
 
 static void __stdcall RenderEvent(int id) {
-    if (id >= kMarkBase && id < kMarkBase + kMarks) { if (g_state == StateReady) GpuMark(id - kMarkBase); return; }
+    if (id >= kMarkBase && id < kMarkBase + kMarks) { GpuMark(id - kMarkBase); return; }
     if (id == kCurveOff || (id >= kCurveOnBase && id < kCurveOnBase + kCurveSlots)) { CurveEvent(id); return; }
     if (id == EventInit && g_state == StateStarting) DoInit();
     else if (id == EventSubmit && g_state == StateReady) DoSubmit();

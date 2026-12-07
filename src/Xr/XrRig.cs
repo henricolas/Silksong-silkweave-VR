@@ -565,7 +565,7 @@ namespace SilksongVR
         double loopEnd;
         float gameMsSum, waitMsSum;
         int timedFrames;
-        readonly float[] gpuSeg = new float[8];
+        readonly float[] gpuSeg = new float[32];
 
         string TimingReport(int eyeFrames)
         {
@@ -578,10 +578,18 @@ namespace SilksongVR
             if (NativeBridge.GpuStats == null) return s + "; GPU sin medir (DLL nativo antiguo)";
             NativeBridge.GpuStats(gpuSeg, out float total, out int frames, out int dropped);
             if (frames == 0) return s + "; GPU sin datos (" + dropped + " frames descartados)";
+            float waitImage = 0f, endFrame = 0f;
+            if (NativeBridge.SubmitCpu != null) NativeBridge.SubmitCpu(out waitImage, out endFrame);
+            // Los dos ojos de la vista del casco sumados (marcas 10-18 y 20-28).
+            System.Func<int, float> eyes = k => gpuSeg[10 + k] + gpuSeg[20 + k];
             return s + string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "; GPU {0:F2} ms (juego en el monitor {1:F2}, mundo de los ojos {2:F2} + {3:F2}, HUD {4:F2} + {5:F2}, resto {6:F2}, "
-                + "menú, copia y envío {7:F2}; {8} frames medidos, {9} descartados)",
-                total, gpuSeg[1], gpuSeg[2], gpuSeg[4], gpuSeg[3], gpuSeg[5], gpuSeg[6], gpuSeg[7], frames, dropped);
+                "; GPU {0:F2} ms: juego en el monitor {1:F2}, mundo de los ojos {2:F2}, HUD {3:F2}, menú y copia {4:F2}; "
+                + "vista del casco (2 ojos): espera a la imagen {5:F2}, nitidez {6:F2}, difuminado {7:F2}, suelo y paredes {8:F2}, "
+                + "neblina {9:F2}, luz ambiental {10:F2}, pantalla {11:F2}, motas y chispas {12:F2}, xrEndFrame {13:F2}; "
+                + "hilo de render bloqueado: espera a la imagen {14:F2} ms, xrEndFrame {15:F2} ms; {16} frames medidos, {17} descartados",
+                total, gpuSeg[1], gpuSeg[2] + gpuSeg[4], gpuSeg[3] + gpuSeg[5], gpuSeg[6] + gpuSeg[8],
+                eyes(0), eyes(1), eyes(2), eyes(3), eyes(4) + eyes(7), eyes(5), eyes(6), eyes(8), gpuSeg[30] + gpuSeg[31],
+                waitImage, endFrame, frames, dropped);
         }
 
         IEnumerator Loop()
@@ -681,7 +689,7 @@ namespace SilksongVR
                     if (drewGame) renderedPairs++;
                 }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
-                NativeBridge.Mark(7);
+                NativeBridge.Mark(31);
                 submittedPairs++;
                 MotionProbe.Sample();
                 OverlayCanvases.Tick();

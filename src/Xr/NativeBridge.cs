@@ -87,6 +87,8 @@ namespace SilksongVR
         public const int EventMark = 0x5400;
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void GpuStatsFn([Out] float[] seg, out float total, out int frames, out int dropped);
         public static GpuStatsFn GpuStats;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SubmitCpuFn(out float waitImage, out float endFrame);
+        public static SubmitCpuFn SubmitCpu;
         public static void Mark(int k) { if (GpuStats != null) UnityEngine.GL.IssuePluginEvent(RenderEvent, EventMark + k); }
 
         public static bool Loaded { get; private set; }
@@ -171,6 +173,8 @@ namespace SilksongVR
             if (po != IntPtr.Zero) CurveSetOrtho = (CurveSetOrthoFn)Marshal.GetDelegateForFunctionPointer(po, typeof(CurveSetOrthoFn));
             var pg = GetProcAddress(module, "SVR_GpuStats");
             if (pg != IntPtr.Zero) GpuStats = (GpuStatsFn)Marshal.GetDelegateForFunctionPointer(pg, typeof(GpuStatsFn));
+            var pc = GetProcAddress(module, "SVR_SubmitCpu");
+            if (pc != IntPtr.Zero) SubmitCpu = (SubmitCpuFn)Marshal.GetDelegateForFunctionPointer(pc, typeof(SubmitCpuFn));
             RenderEvent = GetRenderEvent();
             Loaded = true;
             LoadProblem = null;
