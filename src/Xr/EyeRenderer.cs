@@ -95,9 +95,9 @@ namespace SilksongVR
         public static string ComfortReport()
         {
             string r = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Confort (5 s): opciones empujón {0:0%} viñeta {1:0%}; golpes {2}, empujón máx {3:0%} (ojos {4:F2} uds más cerca), velocidad máx {5:F2} anchos/s, viñeta máx {6:0%}",
-                Punch, Vignette, kicks, maxPunch, maxPlaneShift, maxSpeed, maxVignette);
-            kicks = 0; maxSpeed = maxVignette = maxPunch = maxPlaneShift = 0f;
+                "Confort (5 s): opciones empujón {0:0%} viñeta {1:0%}; golpes {2}, empujón máx {3:0%} (ojos {4:F2} uds más cerca), velocidad máx {5:F2} anchos/s, viñeta máx {6:0%}, temblor máx {7:F2} uds",
+                Punch, Vignette, kicks, maxPunch, maxPlaneShift, maxSpeed, maxVignette, maxShake);
+            kicks = 0; maxSpeed = maxVignette = maxPunch = maxPlaneShift = maxShake = 0f;
             return r;
         }
         // Viñeta de confort: oscurece los bordes cuando la cámara del juego va muy deprisa.
@@ -105,6 +105,12 @@ namespace SilksongVR
         static float vignetteShown, camSpeed;
         static Vector3 lastCamPos;
         static bool haveCamPos;
+        // Reducir temblores: el juego sacude la cámara moviendo tk2dCamera dentro de CameraParent (posición local x, y).
+        // Se deshace esa parte en la vista de los ojos (todas las cámaras del mundo son hijas de tk2dCamera).
+        public static float ShakeReduce;
+        static float maxShake;
+        static bool loggedShakeBase, haveShakeBase;
+        static Vector2 shakeBase;
         // Asomarse: el head tracking crece cuanto más te inclinas hacia la pantalla (hasta 1 + 2·Lean veces).
         public static float Lean;
 
@@ -219,6 +225,19 @@ namespace SilksongVR
             float punchUnits = punchShown * Punch * 0.15f * dist;
             maxPlaneShift = Mathf.Max(maxPlaneShift, punchUnits);
             maxPunch = Mathf.Max(maxPunch, punchShown * Punch);
+            var shakeOffset = Vector3.zero;
+            if (main.transform.parent != null)
+            {
+                var lp = main.transform.localPosition;
+                // El temblor oscila alrededor de su sitio: se resta la posición media (1,5 s) por si tk2dCamera no está en 0.
+                if (!haveShakeBase) { shakeBase = new Vector2(lp.x, lp.y); haveShakeBase = true; }
+                shakeBase = Vector2.Lerp(shakeBase, new Vector2(lp.x, lp.y), 1f - Mathf.Exp(-dt / 1.5f));
+                var local = new Vector3(lp.x - shakeBase.x, lp.y - shakeBase.y, 0f);
+                if (!loggedShakeBase) { loggedShakeBase = true; Plugin.Log.LogInfo("Temblor: tk2dCamera dentro de " + main.transform.parent.name + " en " + lp); }
+                shakeOffset = main.transform.parent.TransformVector(local);
+                maxShake = Mathf.Max(maxShake, shakeOffset.magnitude);
+            }
+            var unshake = ShakeReduce > 0f ? Matrix4x4.Translate(shakeOffset * Mathf.Clamp01(ShakeReduce)) : Matrix4x4.identity;
             UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
             float sep = Separation;
             // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
@@ -282,7 +301,7 @@ namespace SilksongVR
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
-                        var view = cam.worldToCameraMatrix;
+                        var view = cam.worldToCameraMatrix * unshake;
                         float savedNear = cam.nearClipPlane, savedFar = cam.farClipPlane;
                         float n = Mathf.Max(savedNear + dz, 0.05f);
                         float f = Mathf.Max(savedFar + dz, n + 0.01f);

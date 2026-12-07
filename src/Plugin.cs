@@ -147,6 +147,7 @@ namespace SilksongVR
             Shortcuts.Tick(menu != null && menu.IsOpen);
             RoomDepth.Tick();
             GameBursts.Tick();
+            Mood.Tick();
             Checks.Tick();
         }
 
@@ -455,6 +456,17 @@ namespace SilksongVR
                 + "la imagen y los aclara al pararse. Ayuda si te mareas. 0 % la quita.", phase: 9, format: "0%");
             vignette.Changed += () => EyeRenderer.Vignette = vignette.Value;
             EyeRenderer.Vignette = vignette.Value;
+            var shake = Settings.AddFloat(Head, "ShakeReduce", "Reducir temblores de cámara", 0f, 0f, 1f, 0.1f,
+                "Quita en el casco parte del temblor de cámara del juego (golpes, explosiones, jefes), que en VR puede marear. "
+                + "0 % como el juego, 100 % sin temblor. El monitor sigue temblando igual.", phase: 9, format: "0%");
+            shake.Changed += () => EyeRenderer.ShakeReduce = shake.Value;
+            EyeRenderer.ShakeReduce = shake.Value;
+            var mood = Settings.AddFloat(Room, "Mood", "La sala reacciona", 0f, 0f, 1f, 0.1f,
+                "La luz de la sala cambia con el juego: en las cinemáticas la sala se oscurece y la luz ambiental se intensifica, "
+                + "descansando en un banco se vuelve más cálida y al recibir daño parpadea en rojo. Se nota con «Entorno», la "
+                + "neblina o la luz ambiental. Solo con el modo de imagen Steady. 0 % la deja quieta.", phase: 9, format: "0%");
+            mood.Changed += () => Mood.Amount = mood.Value;
+            Mood.Amount = mood.Value;
             Settings.AddAction(Head, "ComfortTest", "Probar empujón y viñeta", "Probar", EyeRenderer.TestComfort,
                 "Con la VR activa: oscurece los bordes 2,5 s, da dos empujones y guarda una captura de los ojos en SilksongVR_Debug/ "
                 + "para comprobar que se dibujan.", phase: 9);
@@ -531,10 +543,10 @@ namespace SilksongVR
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
-            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");
+            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ShakeReduce", "Head tracking.ComfortTest");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
-            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");
+            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
                 "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest");
             Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");

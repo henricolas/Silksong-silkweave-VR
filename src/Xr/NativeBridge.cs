@@ -61,6 +61,7 @@ namespace SilksongVR
         public static BurstFn Burst;                  // ráfaga de partículas en un punto de la imagen
         public static SetSizeFloatFn SetBursts;      // chispas de golpes, ráfagas del juego
         public static Float4Fn SetParticleLook;      // cantidad, tamaño, velocidad, alcance
+        public static Float4Fn SetMood;              // la sala reacciona: tinte de su luz (rgb) y fuerza de la luz ambiental
         public static SetSizeFloatFn SetParticleFx;  // desenfoque cercano, destellos
         public static SetSizeFloatFn SetParticleLife;  // reacción a la cabeza, motas según la zona  // Ideas 3: polvo flotando, 0 a 1  // nitidez del reflejo del suelo, 0 a 1  // sala virtual: suelo bajo la pantalla, girado como ella  // desenfoque de la luz ambiental, 0 a 1
         public static SetSizeFloatFn SetGlow;  // luz ambiental: intensidad (0 apagada), tamaño en metros       // brillo, contraste, saturación, borde suave (m), radio de la curva (m, 0 plano)
@@ -133,6 +134,7 @@ namespace SilksongVR
                 Burst = Fn<BurstFn>(module, "SVR_Burst");
                 SetBursts = Fn<SetSizeFloatFn>(module, "SVR_SetBursts");
                 SetParticleLook = Fn<Float4Fn>(module, "SVR_SetParticleLook");
+                SetMood = Fn<Float4Fn>(module, "SVR_SetMood");
                 SetParticleFx = Fn<SetSizeFloatFn>(module, "SVR_SetParticleFx");
                 SetParticleLife = Fn<SetSizeFloatFn>(module, "SVR_SetParticleLife");
             }

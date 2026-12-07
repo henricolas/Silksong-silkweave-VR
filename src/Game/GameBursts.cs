@@ -86,7 +86,9 @@ namespace SilksongVR
                 lastHealth = h;
                 if (lost <= 0 || lost > 10 || Time.unscaledTime < watchFrom) return;
                 EyeRenderer.Kick(1f);
-                At(HeroPos(hero), 1, Mathf.Min(1.5f, 0.8f + 0.2f * lost));
+                Mood.Damaged();
+                // Las chispas rojas al recibir daño quedan desactivadas: no convencieron en el casco y necesitan más pruebas.
+                // At(HeroPos(hero), 1, Mathf.Min(1.5f, 0.8f + 0.2f * lost));
             }
             catch (Exception) { }
         }

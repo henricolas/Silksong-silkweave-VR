@@ -107,7 +107,8 @@ static volatile float g_haze = 0;        // low mist over the floor, 0 off .. 1
 static volatile bool g_sparksPending;     // bursts alive or queued: the picture copy is needed for their light
 static ID3D11PixelShader* g_hazePs;
 static const int kParts = 400, kPartsPerDraw = 20;
-static const int kExtra = 10;           // float4 values after vert[] in the stage constant buffer
+static const int kExtra = 11;
+static volatile float g_mood[4] = {1, 1, 1, 1};  // the room reacting to the game (see SVR_SetMood)           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
 static int g_recW, g_recH, g_newW, g_newH;
@@ -442,6 +443,7 @@ cbuffer Stage : register(b0) {
     float4 wo;         // a wall: corner (floor frame, metres), w = 1 to fade towards the end of u
     float4 wu;         // the wall's horizontal side (corner to corner)
     float4 wv;         // the wall's vertical side (floor to top)
+    float4 mood;       // the room reacting to the game: tint of its light (rgb), extra strength of the ambient light (w)
 };
 cbuffer Parts : register(b1) {
     float4 pvert[120]; // 20 dust motes, 6 corners each, in clip space
@@ -465,7 +467,7 @@ float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float2 outside = (max(-uv, 0) + max(uv - 1, 0)) * size.xy;
     float d = saturate(length(outside) / max(glow2.x, 0.001));
     float k = glow.z * (1 - d) * (1 - d);
-    return float4(g * k, k);
+    return float4(g * mood.rgb * mood.w * k, k);
 }
 // The floor: uv.x across, uv.y from the far end (0) to the near end (1). It reflects the bottom of the stage (mirrored and
 // blurred, fading with the distance) and catches the ambient light. It fades out at its edges.
@@ -480,6 +482,7 @@ float4 floorps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     col += refl * room2.x * across * exp(-d / max(0.5 * size.y, 0.1));
     float3 edge = glowSrc.SampleLevel(linearClamp, float2(saturate(u), 1), room2.w).rgb;
     col += edge * room2.z * 0.6 * exp(-length(float2(max(abs(p.x) - size.x * 0.5, 0), d)) / max(glow2.x, 0.2));
+    col *= mood.rgb;
     float fade = saturate(1 - length(p / float2(room.x * 0.5, p.y < 0 ? room.y : room.z)));
     return float4(col, fade * fade * (3 - 2 * fade));
 }
@@ -494,6 +497,7 @@ float4 wallps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float2 suv = float2(q.x / size.x + 0.5, 1 - (q.y - bottom) / size.y);
     float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
     float lit = (0.12 + 0.5 * room2.z) * exp(-dist / max(1.5 * glow2.x + 0.5, 0.3));
+    light *= mood.rgb;
     float3 col = float3(0.004, 0.004, 0.005) + light * lit;
     // Only the lit part shows: the wall is where the light falls and fades into the dark elsewhere (no visible box).
     float a = saturate((1 - uv.y) / 0.6);
@@ -524,7 +528,7 @@ float4 hazeps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float2 suv = float2(s.x / size.x + 0.5, 1 - (s.y - bottom) / size.y);
     float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
     float lit = exp(-dist / max(1.5 * glow2.x + 0.8, 0.5));
-    float3 col = float3(0.02, 0.02, 0.025) + light * (0.25 + 0.6 * lit);
+    float3 col = (float3(0.02, 0.02, 0.025) + light * (0.25 + 0.6 * lit)) * mood.rgb;
     // Fades towards the edges of the mist (an ellipse around the stage and the player).
     float2 e = float2(p.x / max(room.x * 0.5, 0.5), (p.z - (room.z - room.y) * 0.5) / max((room.z + room.y) * 0.5, 0.5));
     float edge = saturate(1 - length(e));
@@ -1049,6 +1053,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         memset(extra, 0, sizeof(float) * 4 * kExtra);
         extra[0] = g_bright; extra[1] = g_contrast; extra[2] = g_saturation; extra[3] = g_feather;
         extra[4] = g_stage[3]; extra[5] = g_stage[4]; extra[6] = srgb ? 1.0f : 0.0f; extra[7] = (float)kCols;
+        extra[40] = g_mood[0]; extra[41] = g_mood[1]; extra[42] = g_mood[2]; extra[43] = g_mood[3];
         ID3DDeviceContextState* unityState = nullptr;
         g_ctx1->SwapDeviceContextState(g_passState, &unityState);
         // Every piece of state is set here: the private state keeps whatever the last pass left in it.
@@ -1816,6 +1821,8 @@ API void SVR_SetRoomSharpness(float sharpness) { g_roomSharp = sharpness; }
 API void SVR_SetParticles(float amount) { g_particles = amount; }
 API void SVR_SetWallGap(float metres) { g_wallGap = metres; }
 API void SVR_SetHaze(float amount) { g_haze = amount; }
+// The room reacting to the game: tint of the light on the floor, walls and mist, and extra strength of the ambient light.
+API void SVR_SetMood(float r, float g, float b, float glow) { g_mood[0] = r; g_mood[1] = g; g_mood[2] = b; g_mood[3] = glow; }
 API void SVR_SetBursts(float sparks, float bursts) { g_sparkAmount = sparks; g_burstAmount = bursts; }
 // A game event at (u, v) of the picture (0..1, v from the top). Called from Unity's main thread; spawned on the render thread.
 API void SVR_Burst(float u, float v, int kind, float strength) {
