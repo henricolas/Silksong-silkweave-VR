@@ -33,7 +33,7 @@
 #define API extern "C" __declspec(dllexport)
 
 enum State { StateOff = 0, StateStarting = 1, StateReady = 2, StateFailed = 3 };
-enum Event { EventInit = 1, EventSubmit = 2, EventShutdown = 3, EventResize = 4 };
+enum Event { EventInit = 1, EventSubmit = 2, EventShutdown = 3, EventResize = 4, EventForeground0 = 5, EventForeground1 = 6 };
 
 #pragma pack(push, 4)
 struct EyeView { float px, py, pz, qx, qy, qz, qw, left, right, up, down; };
@@ -218,7 +218,21 @@ float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 result = (c + (n + s + e + w) * weight) / (1 + 4 * weight);
     return float4(saturate(result), 1);
 }
+// Ideas 5, foreground: the eye image drawn again with more eye separation (full) and a coverage picture of only the
+// foreground, drawn by a plain camera over a dull magenta with alpha 0 (mask). Where the mask shows something, the full
+// image goes over the eye. Coverage: the alpha the sprites wrote, or how far the colour moved from the magenta (for
+// shaders that do not write alpha, and black silhouettes).
+Texture2D maskTex : register(t1);
+float4 fgps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float3 full = src.Sample(pointClamp, uv).rgb;
+    float4 m = maskTex.Sample(pointClamp, uv);
+    float cover = max(sqrt(saturate(m.a)), saturate(length(m.rgb - float3(0.5, 0, 0.5)) * 3));
+    return float4(full, cover);
+}
 )";
+static ID3D11PixelShader* g_fgPs;
+static ID3D11BlendState* g_fgBlend;
+static void* g_fgTex[2][3];  // per eye: destination (the eye image), full image, mask
 
 static bool CreateSharpenPass() {
     HMODULE compilerDll = LoadLibraryA("d3dcompiler_47.dll");
@@ -235,6 +249,21 @@ static bool CreateSharpenPass() {
     }
     g_dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &g_vs);
     g_dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &g_ps);
+    ID3DBlob* fgBlob = nullptr;
+    if (SUCCEEDED(compile(g_shader, len, "sharpen", nullptr, nullptr, "fgps", "ps_5_0", 0, 0, &fgBlob, &err))) {
+        g_dev->CreatePixelShader(fgBlob->GetBufferPointer(), fgBlob->GetBufferSize(), nullptr, &g_fgPs);
+        fgBlob->Release();
+    } else Log("foreground off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
+    D3D11_BLEND_DESC fb{};
+    fb.RenderTarget[0].BlendEnable = TRUE;
+    fb.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    fb.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    fb.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    fb.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
+    fb.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+    fb.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    fb.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    g_dev->CreateBlendState(&fb, &g_fgBlend);
     D3D11_BUFFER_DESC cb{};
     cb.ByteWidth = 16;
     cb.Usage = D3D11_USAGE_DEFAULT;
@@ -353,6 +382,54 @@ static ID3D11Texture2D* Sharpen(int e, ID3D11Texture2D* src) {
     if (unityState) unityState->Release();
     srv->Release();
     return g_passTex[e];
+}
+
+// Ideas 5: puts the foreground (drawn with more eye separation) over the eye image, on Unity's render thread, between
+// the world cameras and the HUD.
+static void DoForeground(int e) {
+    if (!g_fgPs || !g_fgBlend || !g_passState || !g_vs) return;
+    auto dst = (ID3D11Texture2D*)g_fgTex[e][0];
+    auto full = (ID3D11Texture2D*)g_fgTex[e][1];
+    auto mask = (ID3D11Texture2D*)g_fgTex[e][2];
+    if (!dst || !full || !mask) return;
+    D3D11_TEXTURE2D_DESC td;
+    dst->GetDesc(&td);
+    ID3D11RenderTargetView* rtv = nullptr;
+    D3D11_RENDER_TARGET_VIEW_DESC rv{};
+    rv.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    rv.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+    if (FAILED(g_dev->CreateRenderTargetView(dst, &rv, &rtv)) && FAILED(g_dev->CreateRenderTargetView(dst, nullptr, &rtv))) {
+        static bool logged = false;
+        if (!logged) { logged = true; Log("foreground: no target view on the eye image"); }
+        return;
+    }
+    ID3D11ShaderResourceView* srv[2] = {nullptr, nullptr};
+    if (FAILED(MakeSrv(full, DXGI_FORMAT_R8G8B8A8_UNORM, &srv[0])) || FAILED(MakeSrv(mask, DXGI_FORMAT_R8G8B8A8_UNORM, &srv[1]))) {
+        if (srv[0]) srv[0]->Release();
+        rtv->Release();
+        return;
+    }
+    ID3DDeviceContextState* unityState = nullptr;
+    g_ctx1->SwapDeviceContextState(g_passState, &unityState);
+    D3D11_VIEWPORT vp{0, 0, (float)td.Width, (float)td.Height, 0, 1};
+    g_ctx->RSSetViewports(1, &vp);
+    g_ctx->OMSetRenderTargets(1, &rtv, nullptr);
+    g_ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    g_ctx->OMSetBlendState(g_fgBlend, nullptr, 0xffffffff);
+    g_ctx->VSSetShader(g_vs, nullptr, 0);
+    g_ctx->PSSetShader(g_fgPs, nullptr, 0);
+    g_ctx->PSSetSamplers(0, 1, &g_sampler);
+    g_ctx->PSSetShaderResources(0, 2, srv);
+    g_ctx->Draw(3, 0);
+    ID3D11ShaderResourceView* noSrv[2] = {nullptr, nullptr};
+    ID3D11RenderTargetView* noRtv = nullptr;
+    g_ctx->PSSetShaderResources(0, 2, noSrv);
+    g_ctx->OMSetRenderTargets(1, &noRtv, nullptr);
+    g_ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+    g_ctx1->SwapDeviceContextState(unityState, nullptr);
+    if (unityState) unityState->Release();
+    srv[0]->Release(); srv[1]->Release();
+    rtv->Release();
 }
 
 // Lab: writes the exact pixels going to the headset as a BMP, so the sharpen pass can be measured.
@@ -1794,6 +1871,12 @@ static void __stdcall RenderEvent(int id) {
     else if (id == EventSubmit && g_state == StateReady) DoSubmit();
     else if (id == EventResize && g_state == StateReady) DoResize();
     else if (id == EventShutdown && g_state != StateOff) DoShutdown();
+    else if ((id == EventForeground0 || id == EventForeground1) && g_state == StateReady) DoForeground(id - EventForeground0);
+}
+// Ideas 5: the textures of the foreground pass for one eye (called from Unity's main thread before the render event).
+API void SVR_SetForeground(int eye, void* dst, void* full, void* mask) {
+    if (eye < 0 || eye > 1) return;
+    g_fgTex[eye][0] = dst; g_fgTex[eye][1] = full; g_fgTex[eye][2] = mask;
 }
 
 API void* SVR_GetRenderEvent() { return (void*)RenderEvent; }
