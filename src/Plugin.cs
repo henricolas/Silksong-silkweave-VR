@@ -456,11 +456,6 @@ namespace SilksongVR
                 + "la imagen y los aclara al pararse. Ayuda si te mareas. 0 % la quita.", phase: 9, format: "0%");
             vignette.Changed += () => EyeRenderer.Vignette = vignette.Value;
             EyeRenderer.Vignette = vignette.Value;
-            var shake = Settings.AddFloat(Head, "ShakeReduce", "Reducir temblores de cámara", 0f, 0f, 1f, 0.1f,
-                "Quita en el casco parte del temblor de cámara del juego (golpes, explosiones, jefes), que en VR puede marear. "
-                + "0 % como el juego, 100 % sin temblor. El monitor sigue temblando igual.", phase: 9, format: "0%");
-            shake.Changed += () => EyeRenderer.ShakeReduce = shake.Value;
-            EyeRenderer.ShakeReduce = shake.Value;
             var mood = Settings.AddFloat(Room, "Mood", "La sala reacciona", 0f, 0f, 1f, 0.1f,
                 "La luz de la sala cambia con el juego: en las cinemáticas la sala se oscurece y la luz ambiental se intensifica, "
                 + "descansando en un banco se vuelve más cálida y al recibir daño parpadea en rojo. Se nota con «Entorno», la "
@@ -543,7 +538,7 @@ namespace SilksongVR
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
-            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ShakeReduce", "Head tracking.ComfortTest");
+            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood");
