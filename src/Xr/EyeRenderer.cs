@@ -377,6 +377,7 @@ namespace SilksongVR
                     if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
                     if (vignetteShown > 0.005f) DrawVignette(rt, vignetteShown);
                     WorldMs += Lap();
+                    NativeBridge.Mark(2 + 2 * i);  // GPU: fin del mundo de este ojo
 
                     if (hud != null && hud.isActiveAndEnabled)
                     {
@@ -422,6 +423,7 @@ namespace SilksongVR
                         RenderTexture.ReleaseTemporary(big);
                     }
                     HudMs += Lap();
+                    NativeBridge.Mark(3 + 2 * i);  // GPU: fin del HUD de este ojo
                 }
             }
             finally { InEyeRender = false; }

@@ -2249,7 +2249,83 @@ API void SVR_CurveStats(char* out, int size) {
     g_cApplied = g_cUnknown = g_cNoGs = g_cTopo = g_cAppGs = g_cEvents = g_cHookCalls = g_cAllCalls = 0;
 }
 
+// GPU timing: timestamp queries at marks the plugin issues through the frame (0 = frame start, before the game's own
+// cameras; 7 = after the submit). Each frame uses one set of a ring of 4 and is read back a few frames later without
+// waiting; a frame whose marks did not all arrive is dropped. SVR_GpuStats averages the time between consecutive marks.
+static const int kMarkBase = 0x5400, kMarks = 8, kRing = 4;
+struct GpuSet { ID3D11Query* disjoint; ID3D11Query* ts[kMarks]; bool used[kMarks]; bool open, pending; };
+static GpuSet g_gpu[kRing];
+static int g_gpuCur = -1;
+static bool g_gpuTried, g_gpuOk;
+static double g_gpuSeg[kMarks], g_gpuTotal;
+static long g_gpuN, g_gpuDropped;
+
+static bool GpuEnsure() {
+    if (g_gpuTried) return g_gpuOk;
+    g_gpuTried = true;
+    if (!g_dev || !g_ctx) return false;
+    for (auto& s : g_gpu) {
+        D3D11_QUERY_DESC qd{D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
+        if (FAILED(g_dev->CreateQuery(&qd, &s.disjoint))) { Log("GPU timing off: no disjoint query"); return false; }
+        qd.Query = D3D11_QUERY_TIMESTAMP;
+        for (auto& q : s.ts) if (FAILED(g_dev->CreateQuery(&qd, &q))) { Log("GPU timing off: no timestamp query"); return false; }
+    }
+    g_gpuOk = true;
+    return true;
+}
+
+static void GpuCollect(GpuSet& s) {
+    if (!s.pending) return;
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
+    if (g_ctx->GetData(s.disjoint, &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) return;  // not yet
+    s.pending = false;
+    if (dj.Disjoint || dj.Frequency == 0) { g_gpuDropped++; return; }
+    UINT64 t[kMarks];
+    for (int k = 0; k < kMarks; k++)
+        if (s.used[k] && g_ctx->GetData(s.ts[k], &t[k], sizeof(UINT64), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) { g_gpuDropped++; return; }
+    double ms = 1000.0 / (double)dj.Frequency;
+    int prev = 0;
+    for (int k = 1; k < kMarks; k++)
+        if (s.used[k]) { g_gpuSeg[k] += (double)(t[k] - t[prev]) * ms; prev = k; }
+    g_gpuTotal += (double)(t[kMarks - 1] - t[0]) * ms;
+    g_gpuN++;
+}
+
+static void GpuMark(int k) {
+    if (!GpuEnsure()) return;
+    if (k == 0) {
+        if (g_gpuCur >= 0 && g_gpu[g_gpuCur].open) { g_ctx->End(g_gpu[g_gpuCur].disjoint); g_gpu[g_gpuCur].open = false; g_gpuDropped++; }
+        for (auto& s : g_gpu) GpuCollect(s);
+        g_gpuCur = (g_gpuCur + 1) % kRing;
+        auto& s = g_gpu[g_gpuCur];
+        if (s.pending) { s.pending = false; g_gpuDropped++; }  // never came back: reuse it
+        for (auto& u : s.used) u = false;
+        g_ctx->Begin(s.disjoint);
+        g_ctx->End(s.ts[0]);
+        s.used[0] = true;
+        s.open = true;
+        return;
+    }
+    if (g_gpuCur < 0 || !g_gpu[g_gpuCur].open) return;
+    auto& s = g_gpu[g_gpuCur];
+    g_ctx->End(s.ts[k]);
+    s.used[k] = true;
+    if (k == kMarks - 1) { g_ctx->End(s.disjoint); s.open = false; s.pending = true; }
+}
+
+// Average ms between each mark and the previous one that arrived (seg[0] unused), and from mark 0 to mark 7.
+API void SVR_GpuStats(float* seg, float* total, int* frames, int* dropped) {
+    for (int k = 0; k < kMarks; k++) seg[k] = g_gpuN > 0 ? (float)(g_gpuSeg[k] / g_gpuN) : 0.f;
+    *total = g_gpuN > 0 ? (float)(g_gpuTotal / g_gpuN) : 0.f;
+    *frames = (int)g_gpuN;
+    *dropped = (int)g_gpuDropped;
+    for (auto& v : g_gpuSeg) v = 0;
+    g_gpuTotal = 0;
+    g_gpuN = g_gpuDropped = 0;
+}
+
 static void __stdcall RenderEvent(int id) {
+    if (id >= kMarkBase && id < kMarkBase + kMarks) { if (g_state == StateReady) GpuMark(id - kMarkBase); return; }
     if (id == kCurveOff || (id >= kCurveOnBase && id < kCurveOnBase + kCurveSlots)) { CurveEvent(id); return; }
     if (id == EventInit && g_state == StateStarting) DoInit();
     else if (id == EventSubmit && g_state == StateReady) DoSubmit();

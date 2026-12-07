@@ -83,6 +83,11 @@ namespace SilksongVR
         public static CurveSetOrthoFn CurveSetOrtho;  // relieve del HUD y el inventario (opcional)
         public static CurveSetFn CurveSet;
         public static TextFn CurveStats;
+        // Tiempos de GPU (opcional): marcas por el frame, de EventMark + 0 (inicio, antes de las cámaras del juego) a + 7 (envío).
+        public const int EventMark = 0x5400;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void GpuStatsFn([Out] float[] seg, out float total, out int frames, out int dropped);
+        public static GpuStatsFn GpuStats;
+        public static void Mark(int k) { if (GpuStats != null) UnityEngine.GL.IssuePluginEvent(RenderEvent, EventMark + k); }
 
         public static bool Loaded { get; private set; }
         public static string LoadProblem { get; private set; }
@@ -164,6 +169,8 @@ namespace SilksongVR
             }
             var po = GetProcAddress(module, "SVR_CurveSetOrtho");
             if (po != IntPtr.Zero) CurveSetOrtho = (CurveSetOrthoFn)Marshal.GetDelegateForFunctionPointer(po, typeof(CurveSetOrthoFn));
+            var pg = GetProcAddress(module, "SVR_GpuStats");
+            if (pg != IntPtr.Zero) GpuStats = (GpuStatsFn)Marshal.GetDelegateForFunctionPointer(pg, typeof(GpuStatsFn));
             RenderEvent = GetRenderEvent();
             Loaded = true;
             LoadProblem = null;

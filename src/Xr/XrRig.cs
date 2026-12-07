@@ -378,6 +378,8 @@ namespace SilksongVR
 
         void Update()
         {
+            // Marca de GPU del inicio del frame: lo que haya hasta la siguiente es el juego dibujándose (monitor).
+            if (Active && NativeBridge.State() == NativeBridge.StateReady) NativeBridge.Mark(0);
             NativeBridge.DrainLog();
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
             if (InputBridge.KeyDown(KeyCode.F9)) RequestBurst();
@@ -558,6 +560,30 @@ namespace SilksongVR
 
         void OnApplicationQuit() { End(); }
 
+        // Rendimiento: en el hilo principal, el juego (de un envío al siguiente, sin la espera), la espera al casco
+        // (xrWaitFrame) y los ojos; en la GPU, entre las marcas del frame (ver NativeBridge.Mark).
+        double loopEnd;
+        float gameMsSum, waitMsSum;
+        int timedFrames;
+        readonly float[] gpuSeg = new float[8];
+
+        string TimingReport(int eyeFrames)
+        {
+            int n = Mathf.Max(1, timedFrames);
+            string s = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Tiempos por frame: CPU del juego {0:F2} ms, espera al casco {1:F2} ms, CPU de los ojos {2:F2} ms",
+                gameMsSum / n, waitMsSum / n, EyeRenderMs);
+            gameMsSum = waitMsSum = 0f;
+            timedFrames = 0;
+            if (NativeBridge.GpuStats == null) return s + "; GPU sin medir (DLL nativo antiguo)";
+            NativeBridge.GpuStats(gpuSeg, out float total, out int frames, out int dropped);
+            if (frames == 0) return s + "; GPU sin datos (" + dropped + " frames descartados)";
+            return s + string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "; GPU {0:F2} ms (juego en el monitor {1:F2}, mundo de los ojos {2:F2} + {3:F2}, HUD {4:F2} + {5:F2}, resto {6:F2}, "
+                + "menú, copia y envío {7:F2}; {8} frames medidos, {9} descartados)",
+                total, gpuSeg[1], gpuSeg[2], gpuSeg[4], gpuSeg[3], gpuSeg[5], gpuSeg[6], gpuSeg[7], frames, dropped);
+        }
+
         IEnumerator Loop()
         {
             var wait = new WaitForEndOfFrame();
@@ -598,8 +624,17 @@ namespace SilksongVR
                     if (!eyeOut[e].IsCreated()) eyeOut[e].Create();
                 }
 
-                if (NativeBridge.BeginFrame(out var info, eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr()) == 0)
+                double resumed = Time.realtimeSinceStartupAsDouble;
+                if (loopEnd > 0) gameMsSum += (float)((resumed - loopEnd) * 1000.0);
+                sw.Reset();
+                sw.Start();
+                int begun = NativeBridge.BeginFrame(out var info, eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr());
+                sw.Stop();
+                waitMsSum += (float)sw.Elapsed.TotalMilliseconds;
+                timedFrames++;
+                if (begun == 0)
                 {
+                    loopEnd = 0;
                     StopPacing();
                     continue;  // sesión todavía sin arrancar o en pausa: el juego sigue en plano
                 }
@@ -626,6 +661,7 @@ namespace SilksongVR
                     bool sameTest = equalityNext;
                     if (sameTest) { equalityNext = false; EyeRenderer.SameEyes = true; }
                     bool drewGame;
+                    NativeBridge.Mark(1);
                     try { drewGame = !TestPattern.Value && RenderGame(info); }
                     finally { EyeRenderer.SameEyes = false; }
                     if (sameTest) CompareEyes(drewGame);
@@ -634,6 +670,7 @@ namespace SilksongVR
                         if (TestPattern.Value) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
                         else FallbackUi.Render(eyeRender[0], eyeRender[1]);
                     }
+                    NativeBridge.Mark(6);
                     DrawMenu();
                     if (captureNext) { captureNext = false; SaveEyeCapture(); }
                     if (burstLeft > 0) BurstStep();
@@ -644,9 +681,11 @@ namespace SilksongVR
                     if (drewGame) renderedPairs++;
                 }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
+                NativeBridge.Mark(7);
                 submittedPairs++;
                 MotionProbe.Sample();
                 OverlayCanvases.Tick();
+                loopEnd = Time.realtimeSinceStartupAsDouble;
                 // Tiempo real (con el ritmo del casco, unscaledDeltaTime es el paso que le damos al juego, no lo que tardó).
                 double nowReal = Time.realtimeSinceStartupAsDouble;
                 float dt = lastReal > 0 ? (float)(nowReal - lastReal) : 0f;
@@ -674,6 +713,7 @@ namespace SilksongVR
                         + "frames largos {6}, peor {7:F1} ms, escena {8}",
                         (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
+                    Plugin.Log.LogInfo(TimingReport(renderMsCount));
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
                     if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
