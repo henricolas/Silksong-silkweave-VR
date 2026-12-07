@@ -12,6 +12,7 @@ namespace SilksongVR
     {
         public const string DllName = "SilksongVRNative";
         public const int EventInit = 1, EventSubmit = 2, EventShutdown = 3, EventResize = 4;
+        public const int EventCurveOff = 0x5300, EventCurveOn = 0x5310;  // + hueco 0..15 (ver DepthCurve)
         public const int StateOff = 0, StateStarting = 1, StateReady = 2, StateFailed = 3;
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -74,6 +75,12 @@ namespace SilksongVR
         public static TextFn FailedLayers, RefreshRates;
         public static RuntimeInfoFn RuntimeInfo;
         public static DumpNextFn DumpNext;
+        // Ideas 6: curva de profundidad en la GPU (opcionales: un DLL sin ellas sigue valiendo para la VR).
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int CurveInstallFn(IntPtr texture);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetFn(int slot, float ax, float ay, float wc, float w0, float ramp, float extra);
+        public static CurveInstallFn CurveInstall;
+        public static CurveSetFn CurveSet;
+        public static TextFn CurveStats;
 
         public static bool Loaded { get; private set; }
         public static string LoadProblem { get; private set; }
@@ -143,6 +150,15 @@ namespace SilksongVR
                 LoadProblem = "Al DLL nativo le falta la función " + e.Message + " (¿versión antigua?)";
                 Plugin.Log.LogError(LoadProblem);
                 return false;
+            }
+            var pi = GetProcAddress(module, "SVR_CurveInstall");
+            var ps = GetProcAddress(module, "SVR_CurveSet");
+            var pt = GetProcAddress(module, "SVR_CurveStats");
+            if (pi != IntPtr.Zero && ps != IntPtr.Zero && pt != IntPtr.Zero)
+            {
+                CurveInstall = (CurveInstallFn)Marshal.GetDelegateForFunctionPointer(pi, typeof(CurveInstallFn));
+                CurveSet = (CurveSetFn)Marshal.GetDelegateForFunctionPointer(ps, typeof(CurveSetFn));
+                CurveStats = (TextFn)Marshal.GetDelegateForFunctionPointer(pt, typeof(TextFn));
             }
             RenderEvent = GetRenderEvent();
             Loaded = true;

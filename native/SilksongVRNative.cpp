@@ -24,6 +24,8 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <unordered_map>
+#include <d3d11shader.h>
 #define XR_NO_PROTOTYPES
 #define XR_USE_PLATFORM_WIN32
 #define XR_USE_GRAPHICS_API_D3D11
@@ -1789,7 +1791,349 @@ static void DoShutdown() {
     g_frames.clear();
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Ideas 6: depth curve on the GPU. While the world cameras draw an eye, a small geometry shader shifts every vertex that
+// is nearer than the gameplay plane a little further apart between the eyes (more separation the nearer it is). Nothing
+// in the game moves and the draw order is the game's own, so colours and layering stay as they are.
+// How: the device's CreateVertexShader is hooked to read each vertex shader's output signature; per signature a
+// pass-through geometry shader with exactly that signature is compiled (checked against the original before it is used).
+// The draw calls of Unity's context are hooked; while the curve is on (render events from the managed side around each
+// world camera) the matching geometry shader is bound for that draw only, with our constant buffer in slot 0.
+// Vertex shaders created before the hook have no signature on record: their draws stay as they are (counted).
+static const GUID kCurveTag = {0x5b1c2f7e, 0x3a41, 0x4d6b, {0x9e, 0x12, 0x7c, 0x55, 0x0a, 0xd3, 0x41, 0x8f}};
+static const int kCurveOff = 0x5300, kCurveOnBase = 0x5310, kCurveSlots = 16;
+struct CurveParams { float c0[4]; float c1[4]; };  // (eye x per unit, eye y per unit, convergence w, plane w), (ramp, gain-1)
+static CurveParams g_curveSlots[kCurveSlots];
+static volatile LONG g_curveHooked = 0;
+static bool g_curveOn;                      // render thread
+static ID3D11Device* g_hookDev;
+static ID3D11DeviceContext* g_hookCtx;
+static ID3D11Buffer* g_curveCb;
+typedef HRESULT(WINAPI* PFN_Reflect)(LPCVOID, SIZE_T, REFIID, void**);
+static PFN_Reflect g_reflect;
+static pD3DCompile g_curveCompile;
+struct SigElem { std::string name; UINT index, reg, sysval, type, mask; };
+struct CurveSig { std::vector<SigElem> elems; std::string hlsl; int state; ID3D11GeometryShader* gs; };  // state 0 pending, 1 ok, -1 no
+static std::mutex g_curveLock;
+static std::vector<CurveSig*> g_curveSigs;
+static std::unordered_map<std::string, int> g_curveByKey;
+static volatile LONG g_cTagged, g_cUnsupported;
+static volatile LONG g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs;  // draws while the curve is on (reset by the stats)
+static int g_curveLogged;
+
+static bool CurveElemDecl(const SigElem& e, int n, std::string& out) {
+    int lo = 0;
+    while (lo < 4 && !(e.mask & (1 << lo))) lo++;
+    int hi = 3;
+    while (hi >= 0 && !(e.mask & (1 << hi))) hi--;
+    if (lo > hi) return false;
+    int count = hi - lo + 1;
+    const char* base = e.type == D3D_REGISTER_COMPONENT_UINT32 ? "uint" : e.type == D3D_REGISTER_COMPONENT_SINT32 ? "int" : "float";
+    char sem[96];
+    if (e.sysval == D3D_NAME_POSITION) strcpy_s(sem, "SV_Position");
+    else if (e.sysval == D3D_NAME_CLIP_DISTANCE) sprintf_s(sem, "SV_ClipDistance%u", e.index);
+    else if (e.sysval == D3D_NAME_CULL_DISTANCE) sprintf_s(sem, "SV_CullDistance%u", e.index);
+    else if (e.sysval == D3D_NAME_UNDEFINED) sprintf_s(sem, "%s%u", e.name.c_str(), e.index);
+    else return false;
+    char line[160];
+    if (count == 1) sprintf_s(line, "  %s m%d : %s;\n", base, n, sem);
+    else sprintf_s(line, "  %s%d m%d : %s;\n", base, count, n, sem);
+    out += line;
+    return true;
+}
+
+// The pass-through geometry shader for one output signature, or false if it has something we do not reproduce.
+static bool CurveHlsl(const std::vector<SigElem>& elems, std::string& out) {
+    std::string decl;
+    int pos = -1;
+    for (size_t i = 0; i < elems.size(); i++) {
+        if (!CurveElemDecl(elems[i], (int)i, decl)) return false;
+        if (elems[i].sysval == D3D_NAME_POSITION && elems[i].mask == 0xF) pos = (int)i;
+    }
+    if (pos < 0) return false;
+    char body[1024];
+    sprintf_s(body,
+        "cbuffer SVRCurve : register(b0) { float4 c0; float4 c1; };\n"
+        "[maxvertexcount(3)]\n"
+        "void main(triangle V i[3], inout TriangleStream<V> s) {\n"
+        "  [unroll] for (int k = 0; k < 3; k++) {\n"
+        "    V v = i[k];\n"
+        "    float w = v.m%d.w;\n"
+        "    if (w > 1.001 && w < c0.w) {\n"
+        "      float a = c1.y * smoothstep(0, 1, (c0.w - w) / c1.x);\n"
+        "      v.m%d.x += a * c0.x * (w - c0.z);\n"
+        "      v.m%d.y += a * c0.y * (w - c0.z);\n"
+        "    }\n"
+        "    s.Append(v);\n"
+        "  }\n"
+        "}\n", pos, pos, pos);
+    out = "struct V {\n" + decl + "};\n" + body;
+    return true;
+}
+
+static void CurveReadSig(ID3D11ShaderReflection* r, bool output, std::vector<SigElem>& out) {
+    D3D11_SHADER_DESC sd;
+    if (FAILED(r->GetDesc(&sd))) return;
+    UINT n = output ? sd.OutputParameters : sd.InputParameters;
+    for (UINT i = 0; i < n; i++) {
+        D3D11_SIGNATURE_PARAMETER_DESC p;
+        if (FAILED(output ? r->GetOutputParameterDesc(i, &p) : r->GetInputParameterDesc(i, &p))) continue;
+        if (output && p.Stream != 0) continue;
+        out.push_back({p.SemanticName ? p.SemanticName : "", p.SemanticIndex, p.Register, (UINT)p.SystemValueType, (UINT)p.ComponentType, (UINT)p.Mask});
+    }
+}
+
+static bool CurveSameSig(const std::vector<SigElem>& a, const std::vector<SigElem>& b) {
+    if (a.size() != b.size()) return false;
+    for (auto& x : a) {
+        bool found = false;
+        for (auto& y : b)
+            if (_stricmp(x.name.c_str(), y.name.c_str()) == 0 && x.index == y.index) {
+                found = x.reg == y.reg && x.mask == y.mask && x.type == y.type && x.sysval == y.sysval;
+                break;
+            }
+        if (!found) return false;
+    }
+    return true;
+}
+
+// Called with the lock held: compiles the geometry shader of a signature and checks that it links with the original.
+static void CurveCompile(CurveSig* s, int index) {
+    s->state = -1;
+    if (!g_curveCompile || !g_hookDev) return;
+    ID3DBlob* code = nullptr;
+    ID3DBlob* err = nullptr;
+    HRESULT hr = g_curveCompile(s->hlsl.c_str(), s->hlsl.size(), "svr_curve_gs", nullptr, nullptr, "main", "gs_5_0",
+                                D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &err);
+    if (FAILED(hr) || !code) {
+        if (g_curveLogged++ < 20) Log("curve: signature %d does not compile: %s", index, err ? (const char*)err->GetBufferPointer() : "?");
+        if (err) err->Release();
+        return;
+    }
+    if (err) err->Release();
+    std::vector<SigElem> in, out;
+    ID3D11ShaderReflection* r = nullptr;
+    if (SUCCEEDED(g_reflect(code->GetBufferPointer(), code->GetBufferSize(), __uuidof(ID3D11ShaderReflection), (void**)&r)) && r) {
+        CurveReadSig(r, false, in);
+        CurveReadSig(r, true, out);
+        r->Release();
+    }
+    if (!CurveSameSig(s->elems, in) || !CurveSameSig(s->elems, out)) {
+        if (g_curveLogged++ < 20) {
+            std::string a, b;
+            for (auto& e : s->elems) { char t[96]; sprintf_s(t, "%s%u r%u m%x; ", e.name.c_str(), e.index, e.reg, e.mask); a += t; }
+            for (auto& e : in) { char t[96]; sprintf_s(t, "%s%u r%u m%x; ", e.name.c_str(), e.index, e.reg, e.mask); b += t; }
+            Log("curve: signature %d packs differently, skipped. VS out: %s GS in: %s", index, a.c_str(), b.c_str());
+        }
+        code->Release();
+        return;
+    }
+    hr = g_hookDev->CreateGeometryShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &s->gs);
+    code->Release();
+    if (FAILED(hr) || !s->gs) { if (g_curveLogged++ < 20) Log("curve: CreateGeometryShader failed %08lx", (unsigned long)hr); return; }
+    s->state = 1;
+}
+
+static void CurveTag(ID3D11VertexShader* vs, const void* code, SIZE_T len) {
+    int index = -1;
+    ID3D11ShaderReflection* r = nullptr;
+    if (g_reflect && SUCCEEDED(g_reflect(code, len, __uuidof(ID3D11ShaderReflection), (void**)&r)) && r) {
+        std::vector<SigElem> elems;
+        CurveReadSig(r, true, elems);
+        r->Release();
+        std::string key;
+        for (auto& e : elems) {
+            char t[128];
+            sprintf_s(t, "%s|%u|%u|%u|%u|%u;", e.name.c_str(), e.index, e.reg, e.sysval, e.type, e.mask);
+            key += t;
+        }
+        std::lock_guard<std::mutex> l(g_curveLock);
+        auto it = g_curveByKey.find(key);
+        if (it != g_curveByKey.end()) index = it->second;
+        else {
+            auto s = new CurveSig{elems, std::string(), 0, nullptr};
+            if (!CurveHlsl(elems, s->hlsl)) s->state = -1;
+            index = (int)g_curveSigs.size();
+            g_curveSigs.push_back(s);
+            g_curveByKey[key] = index;
+        }
+        if (g_curveSigs[index]->state < 0) InterlockedIncrement(&g_cUnsupported);
+    }
+    vs->SetPrivateData(kCurveTag, sizeof(index), &index);
+    InterlockedIncrement(&g_cTagged);
+}
+
+typedef HRESULT(STDMETHODCALLTYPE* PFN_CreateVS)(ID3D11Device*, const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11VertexShader**);
+static PFN_CreateVS o_CreateVS;
+static HRESULT STDMETHODCALLTYPE H_CreateVS(ID3D11Device* dev, const void* code, SIZE_T len, ID3D11ClassLinkage* link, ID3D11VertexShader** out) {
+    HRESULT hr = o_CreateVS(dev, code, len, link, out);
+    if (SUCCEEDED(hr) && code && out && *out) CurveTag(*out, code, len);
+    return hr;
+}
+
+// The geometry shader for the draw about to happen, or null to draw it as it is.
+static ID3D11GeometryShader* CurvePick(ID3D11DeviceContext* c) {
+    D3D11_PRIMITIVE_TOPOLOGY t = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+    c->IAGetPrimitiveTopology(&t);
+    if (t != D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST && t != D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP) { g_cTopo++; return nullptr; }
+    ID3D11GeometryShader* appGs = nullptr;
+    c->GSGetShader(&appGs, nullptr, nullptr);
+    if (appGs) { appGs->Release(); g_cAppGs++; return nullptr; }
+    ID3D11VertexShader* vs = nullptr;
+    c->VSGetShader(&vs, nullptr, nullptr);
+    if (!vs) return nullptr;
+    int index = -2;
+    UINT size = sizeof(index);
+    if (FAILED(vs->GetPrivateData(kCurveTag, &size, &index)) || size != sizeof(index)) index = -2;
+    vs->Release();
+    if (index == -2) { g_cUnknown++; return nullptr; }
+    if (index < 0) { g_cNoGs++; return nullptr; }
+    std::lock_guard<std::mutex> l(g_curveLock);
+    if (index >= (int)g_curveSigs.size()) { g_cNoGs++; return nullptr; }
+    CurveSig* s = g_curveSigs[index];
+    if (s->state == 0) CurveCompile(s, index);
+    if (s->state != 1) { g_cNoGs++; return nullptr; }
+    g_cApplied++;
+    return s->gs;
+}
+
+template <class F> static void CurveDraw(ID3D11DeviceContext* c, F&& draw) {
+    ID3D11GeometryShader* gs = (g_curveOn && c == g_hookCtx) ? CurvePick(c) : nullptr;
+    if (!gs) { draw(); return; }
+    ID3D11Buffer* oldCb = nullptr;
+    c->GSGetConstantBuffers(0, 1, &oldCb);
+    c->GSSetShader(gs, nullptr, 0);
+    c->GSSetConstantBuffers(0, 1, &g_curveCb);
+    draw();
+    c->GSSetShader(nullptr, nullptr, 0);
+    c->GSSetConstantBuffers(0, 1, &oldCb);
+    if (oldCb) oldCb->Release();
+}
+
+typedef void(STDMETHODCALLTYPE* PFN_DrawIndexed)(ID3D11DeviceContext*, UINT, UINT, INT);
+typedef void(STDMETHODCALLTYPE* PFN_Draw)(ID3D11DeviceContext*, UINT, UINT);
+typedef void(STDMETHODCALLTYPE* PFN_DrawIndexedInstanced)(ID3D11DeviceContext*, UINT, UINT, UINT, INT, UINT);
+typedef void(STDMETHODCALLTYPE* PFN_DrawInstanced)(ID3D11DeviceContext*, UINT, UINT, UINT, UINT);
+typedef void(STDMETHODCALLTYPE* PFN_DrawIndirect)(ID3D11DeviceContext*, ID3D11Buffer*, UINT);
+static PFN_DrawIndexed o_DrawIndexed;
+static PFN_Draw o_Draw;
+static PFN_DrawIndexedInstanced o_DrawIndexedInstanced;
+static PFN_DrawInstanced o_DrawInstanced;
+static PFN_DrawIndirect o_DrawIndexedInstancedIndirect, o_DrawInstancedIndirect;
+static void STDMETHODCALLTYPE H_DrawIndexed(ID3D11DeviceContext* c, UINT a, UINT b, INT d) {
+    if (!g_curveOn) { o_DrawIndexed(c, a, b, d); return; }
+    CurveDraw(c, [&] { o_DrawIndexed(c, a, b, d); });
+}
+static void STDMETHODCALLTYPE H_Draw(ID3D11DeviceContext* c, UINT a, UINT b) {
+    if (!g_curveOn) { o_Draw(c, a, b); return; }
+    CurveDraw(c, [&] { o_Draw(c, a, b); });
+}
+static void STDMETHODCALLTYPE H_DrawIndexedInstanced(ID3D11DeviceContext* c, UINT a, UINT b, UINT d, INT e, UINT f) {
+    if (!g_curveOn) { o_DrawIndexedInstanced(c, a, b, d, e, f); return; }
+    CurveDraw(c, [&] { o_DrawIndexedInstanced(c, a, b, d, e, f); });
+}
+static void STDMETHODCALLTYPE H_DrawInstanced(ID3D11DeviceContext* c, UINT a, UINT b, UINT d, UINT e) {
+    if (!g_curveOn) { o_DrawInstanced(c, a, b, d, e); return; }
+    CurveDraw(c, [&] { o_DrawInstanced(c, a, b, d, e); });
+}
+static void STDMETHODCALLTYPE H_DrawIndexedInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
+    if (!g_curveOn) { o_DrawIndexedInstancedIndirect(c, b, o); return; }
+    CurveDraw(c, [&] { o_DrawIndexedInstancedIndirect(c, b, o); });
+}
+static void STDMETHODCALLTYPE H_DrawInstancedIndirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
+    if (!g_curveOn) { o_DrawInstancedIndirect(c, b, o); return; }
+    CurveDraw(c, [&] { o_DrawInstancedIndirect(c, b, o); });
+}
+
+// Replaces one entry of a COM vtable; the previous function is kept in *orig.
+template <class T> static bool CurvePatch(void* obj, int slot, T hook, T* orig) {
+    void** vt = *(void***)obj;
+    if (vt[slot] == (void*)hook) return true;
+    DWORD old;
+    if (!VirtualProtect(&vt[slot], sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
+    *orig = (T)vt[slot];
+    InterlockedExchangePointer(&vt[slot], (void*)hook);
+    VirtualProtect(&vt[slot], sizeof(void*), old, &old);
+    return true;
+}
+
+// Called on the render thread by the managed side's events around each world camera.
+static void CurveEvent(int id) {
+    if (id == kCurveOff) { g_curveOn = false; return; }
+    int slot = id - kCurveOnBase;
+    if (!g_curveHooked || slot < 0 || slot >= kCurveSlots || !g_hookDev) return;
+    if (!g_curveCb) {
+        D3D11_BUFFER_DESC bd{};
+        bd.ByteWidth = sizeof(CurveParams);
+        bd.Usage = D3D11_USAGE_DEFAULT;
+        bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        if (FAILED(g_hookDev->CreateBuffer(&bd, nullptr, &g_curveCb))) { Log("curve: no constant buffer"); return; }
+    }
+    CurveParams p = g_curveSlots[slot];
+    g_hookCtx->UpdateSubresource(g_curveCb, 0, nullptr, &p, 0, 0);
+    g_curveOn = true;
+}
+
+// Installs the hooks on the device and context of a texture of Unity's (call as early as possible: vertex shaders created
+// before this have no signature on record).
+API int SVR_CurveInstall(void* texture) {
+    if (g_curveHooked) return 1;
+    auto tex = (ID3D11Texture2D*)texture;
+    if (!tex) return 0;
+    ID3D11Device* dev = nullptr;
+    tex->GetDevice(&dev);
+    if (!dev) return 0;
+    ID3D11DeviceContext* ctx = nullptr;
+    dev->GetImmediateContext(&ctx);
+    HMODULE comp = LoadLibraryA("d3dcompiler_47.dll");
+    if (comp) {
+        g_reflect = (PFN_Reflect)GetProcAddress(comp, "D3DReflect");
+        g_curveCompile = (pD3DCompile)GetProcAddress(comp, "D3DCompile");
+    }
+    if (!ctx || !g_reflect || !g_curveCompile) {
+        Log("curve: not installed (%s)", !ctx ? "no context" : "no d3dcompiler_47.dll");
+        if (ctx) ctx->Release();
+        dev->Release();
+        return 0;
+    }
+    g_hookDev = dev;   // the references are kept: the hooks live as long as the game
+    g_hookCtx = ctx;
+    bool ok = CurvePatch(dev, 12, (PFN_CreateVS)H_CreateVS, &o_CreateVS)
+        && CurvePatch(ctx, 12, (PFN_DrawIndexed)H_DrawIndexed, &o_DrawIndexed)
+        && CurvePatch(ctx, 13, (PFN_Draw)H_Draw, &o_Draw)
+        && CurvePatch(ctx, 20, (PFN_DrawIndexedInstanced)H_DrawIndexedInstanced, &o_DrawIndexedInstanced)
+        && CurvePatch(ctx, 21, (PFN_DrawInstanced)H_DrawInstanced, &o_DrawInstanced)
+        && CurvePatch(ctx, 39, (PFN_DrawIndirect)H_DrawIndexedInstancedIndirect, &o_DrawIndexedInstancedIndirect)
+        && CurvePatch(ctx, 40, (PFN_DrawIndirect)H_DrawInstancedIndirect, &o_DrawInstancedIndirect);
+    if (!ok) { Log("curve: vtable patch failed"); return 0; }
+    g_curveHooked = 1;
+    Log("curve: hooks installed");
+    return 1;
+}
+
+API void SVR_CurveSet(int slot, float ax, float ay, float wc, float w0, float ramp, float gainMinus1) {
+    if (slot < 0 || slot >= kCurveSlots) return;
+    CurveParams& p = g_curveSlots[slot];
+    p.c0[0] = ax; p.c0[1] = ay; p.c0[2] = wc; p.c0[3] = w0;
+    p.c1[0] = ramp > 0.01f ? ramp : 0.01f; p.c1[1] = gainMinus1; p.c1[2] = 0; p.c1[3] = 0;
+}
+
+// For the log: what the hooks saw since the last call.
+API void SVR_CurveStats(char* out, int size) {
+    int sigs, ok = 0, bad = 0;
+    {
+        std::lock_guard<std::mutex> l(g_curveLock);
+        sigs = (int)g_curveSigs.size();
+        for (auto s : g_curveSigs) { if (s->state == 1) ok++; else if (s->state < 0) bad++; }
+    }
+    sprintf_s(out, size, "hooks %s, vertex shaders seen %ld (%ld without a usable signature), signatures %d (ready %d, not usable %d); "
+              "draws with the curve %ld, unknown shader %ld, no geometry shader %ld, other topology %ld, game geometry shader %ld",
+              g_curveHooked ? "on" : "off", g_cTagged, g_cUnsupported, sigs, ok, bad, g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs);
+    g_cApplied = g_cUnknown = g_cNoGs = g_cTopo = g_cAppGs = 0;
+}
+
 static void __stdcall RenderEvent(int id) {
+    if (id == kCurveOff || (id >= kCurveOnBase && id < kCurveOnBase + kCurveSlots)) { CurveEvent(id); return; }
     if (id == EventInit && g_state == StateStarting) DoInit();
     else if (id == EventSubmit && g_state == StateReady) DoSubmit();
     else if (id == EventResize && g_state == StateReady) DoResize();

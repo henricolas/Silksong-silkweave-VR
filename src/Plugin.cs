@@ -452,6 +452,19 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             persp.Changed += () => EyeRenderer.Perspective = persp.Value;
             EyeRenderer.Perspective = persp.Value;
+            var nearBoost = Settings.AddFloat(Depth, "NearBoost", "Profundidad de lo cercano", 0f, 0f, 2f, 0.05f,
+                "Experimental. Da más separación entre ojos a lo que está delante del plano de juego (plantas y rocas del primer "
+                + "plano), más cuanto más cerca, sin cambiar nada del juego ni el orden de dibujo: lo hace la tarjeta gráfica al "
+                + "dibujar cada ojo. 0 % apagada; 100 % dobla la separación de lo más cercano. La primera vez que se activa hay "
+                + "que reiniciar el juego para que llegue a todo.", phase: 9, format: "0%");
+            nearBoost.Changed += () =>
+            {
+                EyeRenderer.NearBoost = nearBoost.Value;
+                if (nearBoost.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), true);
+            };
+            EyeRenderer.NearBoost = nearBoost.Value;
+            // El enganche tiene que ir antes de que el juego cree sus shaders: aquí, al cargar el plugin.
+            if (nearBoost.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), false);
             var floating = Settings.AddFloat(Depth, "FloatingWindow", "Ventana flotante", 0f, 0f, 1.5f, 0.1f,
                 "Experimental. Como en el cine 3D: tapa una franja del borde izquierdo en el ojo izquierdo y del derecho en el derecho, "
                 + "del ancho de la separación del primer plano más cercano. Así lo que sale de la pantalla y queda cortado por el borde "
@@ -553,7 +566,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",

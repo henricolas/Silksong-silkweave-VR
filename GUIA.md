@@ -271,7 +271,10 @@ Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que s
 | Intensidad general | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
 | Profundidad 3D | Fuerza del 3D del mundo. |
 | Profundidad automática por sala | *Experimental.* Mide el fondo de cada sala al entrar y ajusta el 3D al 90 % del límite cómodo, con paso suave entre salas. Mientras está activa no se usa «Profundidad 3D». |
+| Convergencia automática / Lo más cercano a | *Experimental.* Con la profundidad automática, coloca también la pantalla en cada sala para que lo más cercano se vea a la distancia elegida (1 m por defecto) y el fondo más lejano al 90 % del límite: cada sala usa todo el margen cómodo. Mientras está activa no se usa «Salir de la pantalla». |
 | Salir de la pantalla | Acerca el plano de juego hacia ti. |
+| Perspectiva | Acerca los ojos al plano de juego y abre el campo de visión sin cambiar el encuadre: lo cercano sale más y el fondo se aleja. Con «Alejar la cámara» a 130 %, 130 % aquí es la perspectiva del propio juego. |
+| Profundidad de lo cercano | *Experimental.* Más separación para lo que está delante del plano de juego, más cuanto más cerca, hecha en la tarjeta gráfica (curva de profundidad): no cambia el orden de dibujo ni el color. Se engancha a D3D11 al arrancar; activarla con el juego en marcha solo llega a los shaders que se creen después. |
 | Ventana flotante | *Experimental.* Tapa una franja de cada borde, como en el cine 3D, para que lo que sale de la pantalla no choque con el marco. Con los bordes suaves se consigue casi lo mismo. |
 | Profundidad del fondo | Aleja o acerca el fondo lejano (difuminado) respecto al plano de juego. |
 | Limitar el fondo lejano | Recorta el 3D para que el fondo no obligue a los ojos a mirar hacia fuera. |
@@ -383,6 +386,7 @@ Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersi
 | Profundidad (ideas 3) | Indicador de comodidad, paralaje al girar, profundidad automática por sala, ventana flotante, sala con paredes. | Correcto. La profundidad automática se siente bien; la ventana flotante es redundante con los bordes suaves. Las paredes daban sensación de caja: ahora se apagan donde no hay luz y tienen separación ajustable. |
 | Partículas (tandas A–D) | Motas flotando (cantidad, tamaño, velocidad, alcance hasta 400 motas), desenfoque cercano, destellos, reacción a la cabeza, motas según la zona, neblina, chispas de los golpes, ráfagas al curarse / recoger / descansar. | Correcto, tras dos arreglos: la pantalla se saturaba de blanco (el filtro de nitidez heredaba la mezcla aditiva) y las chispas eran demasiado pequeñas. |
 | Legibilidad | Profundidad de los textos relativa al plano jugable, tamaño y bajada de los diálogos, arranque automático de la VR. | Correcto. |
+| Más 3D (ideas 6) | Profundidad del fondo baja para dar margen a la zona de juego (el limitador ya cuenta con ella), profundidad automática al 90 % exacto, perspectiva, convergencia automática por sala y curva de profundidad en la GPU para lo cercano. | Pendiente de probar. |
 
 **Descartado:**
 - **Relieve de personajes y Profundidad del primer plano.** Movían transforms del juego durante el render y, al devolverlos, rompían la interpolación de Rigidbody2D: Hornet iba lenta y a tirones. Se quitaron. Regla desde entonces: **no mover transforms del mundo durante el render**; solo los de HudCamera, que no tienen física (ver `docs/game-notes.md`).
