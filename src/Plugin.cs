@@ -462,12 +462,6 @@ namespace SilksongVR
                 + "neblina o la luz ambiental. Solo con el modo de imagen Steady. 0 % la deja quieta.", phase: 9, format: "0%");
             mood.Changed += () => Mood.Amount = mood.Value;
             Mood.Amount = mood.Value;
-            var fgDepth = Settings.AddFloat(Depth, "Foreground", "Profundidad del primer plano", 1f, 1f, 3f, 0.1f,
-                "Experimental. La decoración que hay delante de Hornet (plantas, rocas, columnas) sale más hacia ti: se dibuja con los "
-                + "ojos más separados que el resto, más cuanto más cerca está, en el mismo orden y con los mismos filtros que el juego. "
-                + "100 % como el resto de la escena. No mueve nada del juego.", phase: 9, format: "0%");
-            fgDepth.Changed += () => EyeRenderer.Foreground = fgDepth.Value;
-            EyeRenderer.Foreground = fgDepth.Value;
             Settings.AddAction(Head, "ComfortTest", "Probar empujón y viñeta", "Probar", EyeRenderer.TestComfort,
                 "Con la VR activa: oscurece los bordes 2,5 s, da dos empujones y guarda una captura de los ojos en SilksongVR_Debug/ "
                 + "para comprobar que se dibujan.", phase: 9);
@@ -539,7 +533,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.Foreground", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",

@@ -543,11 +543,11 @@ namespace SilksongVR
                 Width.Value, Distance.Value, WantSteady ? "Steady" : "Panel", Depth.Value, Intensity.Value, EyeRenderer.DepthReport(Distance.Value, Width.Value)));
         }
 
-        static void SavePng(RenderTexture rt, string path, bool alpha = false)
+        static void SavePng(RenderTexture rt, string path)
         {
             var old = RenderTexture.active;
             RenderTexture.active = rt;
-            var tex = new Texture2D(rt.width, rt.height, alpha ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
             tex.Apply(false);
             RenderTexture.active = old;
