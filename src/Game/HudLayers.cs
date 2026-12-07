@@ -39,7 +39,27 @@ namespace SilksongVR
 
         enum Kind { Hud, Ui, Menu, Text }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public TMProOld.TMP_Text[] texts; }
+
+        // Profundidad media (distancia a HudCamera) de los textos visibles de un grupo; false si no hay ninguno.
+        static bool TextDepth(Entry e, Vector3 camPos, Vector3 fwd, out float d)
+        {
+            d = 0f;
+            int n = 0;
+            if (e.texts != null)
+                foreach (var t in e.texts)
+                    if (t != null && t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text))
+                    {
+                        d += Vector3.Dot(t.transform.position - camPos, fwd);
+                        n++;
+                    }
+            if (n == 0) return false;
+            d /= n;
+            return true;
+        }
+
+        static string flatInfo = "";
+        static readonly StringBuilder flatSb = new StringBuilder();
 
         static bool IsText(string n) => n.Contains("dialogue") || n.Contains("prompts") || n.Contains("area title");
 
@@ -175,7 +195,8 @@ namespace SilksongVR
                         Plugin.Log.LogInfo(string.Format("HUD de esquina {0}: esquina ({1}, {2}), posición respecto a la cámara ({3:F2}, {4:F2}), media vista {5:F2} x {6:F2}",
                             c.name, sign.x, sign.y, rel.x, rel.y, hud.orthographicSize * hud.aspect, hud.orthographicSize));
                     }
-                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager") });
+                    entries.Add(new Entry { t = c, kind = kind, corner = corner, cornerSign = corner ? sign : Vector2.zero, dialog = n.Contains("dialoguemanager"),
+                        texts = kind == Kind.Text ? c.GetComponentsInChildren<TMProOld.TMP_Text>(true) : null });
                     if (n.Contains("dialoguemanager"))
                     {
                         var box = c.Find("DialogueBox");
@@ -188,7 +209,8 @@ namespace SilksongVR
             }
             // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
             foreach (var pm in Object.FindObjectsOfType<PromptMarker>())
-                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame))) entries.Add(new Entry { t = pm.transform, kind = Kind.Text });
+                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame)))
+                    entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true) });
             AddCanvas("UICanvas", Kind.Menu);
             AddCanvas("GenericMessageCanvas", Kind.Ui);
             if (!logged)
@@ -203,7 +225,8 @@ namespace SilksongVR
             var go = GameObject.Find("_UIManager/" + name);
             if (go == null) return;
             foreach (Transform c in go.transform)
-                if (!IsFullScreen(c.name)) entries.Add(new Entry { t = c, kind = kind });
+                if (!IsFullScreen(c.name))
+                    entries.Add(new Entry { t = c, kind = kind, texts = kind == Kind.Ui ? c.GetComponentsInChildren<TMProOld.TMP_Text>(true) : null });
         }
 
         // Línea del HUD F10: profundidad de los textos y cuánto se movieron en el último ojo (para comprobar que se aplica).
@@ -212,7 +235,8 @@ namespace SilksongVR
             "Textos: {8}v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds; "
             + "lo más cercano {5:+0.00;-0.00;0}, suelo de los textos sueltos {6}, {7} subidos en el último ojo",
             Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift, NearPlane,
-            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount, TextFlat ? "SIN PROFUNDIDAD (en la pantalla), si no " : "");
+            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount, TextFlat ? "SIN PROFUNDIDAD (en la pantalla), si no " : "")
+            + (TextFlat && ReliefOn ? "; textos a la referencia del relieve: " + (flatInfo.Length > 0 ? flatInfo : "ninguno visible") : "");
 
         public static string Describe()
         {
@@ -229,7 +253,7 @@ namespace SilksongVR
             savedScale.Clear();
             if (hud == null || !hud.orthographic) return;
             if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
-            if (Relief > 0.01f) UpdateFocus(hud);
+            if (Relief > 0.01f && eye == 0) UpdateFocus(hud);  // igual en los dos ojos del mismo frame
             float worldWidth = 2f * hud.orthographicSize * hud.aspect;
             var right = hud.transform.right;
             var up = hud.transform.up;
@@ -243,12 +267,13 @@ namespace SilksongVR
             lastFloor = floor;
             bool boxShown = TextFloor && DialogBoxShown();
             int raised = 0;
+            flatSb.Length = 0;
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
-                if (TextFlat && (e.kind == Kind.Text || e.kind == Kind.Ui))
-                    v = -ReliefV(Vector3.Dot(e.t.position - camPos, fwd));
+                bool flat = TextFlat && (e.kind == Kind.Text || e.kind == Kind.Ui);
+                if (flat) v = 0f;
                 else if (TextFloor && (e.kind == Kind.Text || e.kind == Kind.Ui) && !(e.dialog && boxShown))
                 {
                     // Lo que vaya a sumar o restar el relieve en la GPU cuenta: el suelo es para la profundidad final.
@@ -279,7 +304,20 @@ namespace SilksongVR
                 if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
+                if (flat && ReliefOn)
+                {
+                    // Sin profundidad: los textos se llevan a la profundidad de referencia del relieve, donde la GPU no los
+                    // mueve nada (en vista ortográfica no cambia dónde se ven). Con la profundidad de los textos, no la
+                    // de la raíz del grupo, que puede estar a otra.
+                    float d;
+                    bool own = TextDepth(e, camPos, fwd, out d);
+                    if (!own) d = Vector3.Dot(e.t.position - camPos, fwd);
+                    float delta = FocusDepth - d;
+                    if (Mathf.Abs(delta) < 8f) e.t.position += fwd * delta;
+                    if (eye == 0 && own) flatSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1}→{2:F1}; ", e.t.name, d, FocusDepth);
+                }
             }
+            if (eye == 0) { flatInfo = flatSb.ToString(); flatSb.Length = 0; }
             lastTextCount = textCount;
             raisedCount = raised;
         }
