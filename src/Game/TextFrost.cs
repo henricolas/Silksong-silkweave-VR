@@ -21,7 +21,7 @@ namespace SilksongVR
 
         static Material texMat, solidMat;
         static bool failed;
-        public static int LastPanels;
+        public static int LastPanels, Candidates;
         public static float LastAlpha;
 
         static bool Ensure()
@@ -106,6 +106,6 @@ namespace SilksongVR
         }
 
         public static string Status() => Amount <= 0.01f ? "esmerilado apagado"
-            : string.Format(System.Globalization.CultureInfo.InvariantCulture, "esmerilado: {0} paneles, alfa máx {1:F2}", LastPanels, LastAlpha);
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, "esmerilado: {0} paneles de {2} textos, alfa máx {1:F2}", LastPanels, LastAlpha, Candidates);
     }
 }

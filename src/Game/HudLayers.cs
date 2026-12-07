@@ -36,14 +36,14 @@ namespace SilksongVR
 
         enum Kind { Hud, Ui, Menu, Text }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public List<TMPro.TMP_Text> texts; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public List<TMProOld.TMP_Text> texts; }
 
         // Textos de un grupo suelto (para el esmerilado): los TMP de debajo, sin los del recuadro de diálogo.
-        static List<TMPro.TMP_Text> LooseTexts(Transform t)
+        static List<TMProOld.TMP_Text> LooseTexts(Transform t)
         {
-            var list = new List<TMPro.TMP_Text>();
+            var list = new List<TMProOld.TMP_Text>();
             var box = t.Find("DialogueBox");
-            foreach (var x in t.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            foreach (var x in t.GetComponentsInChildren<TMProOld.TMP_Text>(true))
                 if (box == null || !x.transform.IsChildOf(box)) list.Add(x);
             return list;
         }
@@ -51,14 +51,15 @@ namespace SilksongVR
         static readonly Vector3[] corners = new Vector3[4];
 
         // Rectángulo en la vista (0..1) y alfa de los textos visibles de un grupo, o alfa 0 si no hay ninguno.
-        static TextFrost.Panel PanelOf(Camera hud, List<TMPro.TMP_Text> texts, float dxView)
+        static TextFrost.Panel PanelOf(Camera hud, List<TMProOld.TMP_Text> texts, float dxView)
         {
             float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue, alpha = 0f, lineH = 0f;
             foreach (var t in texts)
             {
                 if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) continue;
                 float a = t.color.a;
-                if (t is TMPro.TextMeshProUGUI && t.canvasRenderer != null) a *= t.canvasRenderer.GetInheritedAlpha();
+                if (t is TMProOld.TextMeshProUGUI) { if (t.canvasRenderer != null) a *= t.canvasRenderer.GetInheritedAlpha(); }
+                else { var r = t.GetComponent<Renderer>(); if (r != null && !r.enabled) continue; }
                 if (a <= 0.02f) continue;
                 var b = t.textBounds;
                 if (b.size.x <= 0f || b.size.y <= 0f) continue;
@@ -287,6 +288,7 @@ namespace SilksongVR
             bool boxShown = DialogBoxShown();
             int raised = 0;
             TextFrost.Panels.Clear();
+            TextFrost.Candidates = 0;
             bool frost = TextFrost.Amount > 0.01f;
             foreach (var e in entries)
             {
@@ -322,6 +324,7 @@ namespace SilksongVR
                 e.t.position += right * (e.pinned ? -shift : shift);
                 if (frost && loose && e.texts != null && e.texts.Count > 0)
                 {
+                    TextFrost.Candidates += e.texts.Count;
                     // El panel va donde acaba el texto en este ojo, también con lo que lo mueva el relieve en la GPU.
                     float dxView = sign * ipd * rv / Mathf.Max(0.1f, stageWidth) * 0.5f;
                     var p = PanelOf(hud, e.texts, dxView);
