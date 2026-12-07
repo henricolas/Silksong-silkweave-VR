@@ -10,6 +10,7 @@ namespace SilksongVR
     internal static class DepthCurve
     {
         public static bool Ready { get; private set; }
+        public static bool OrthoReady => Ready && NativeBridge.CurveSetOrtho != null;
         static bool tried;
         static int slot;
 
@@ -44,8 +45,18 @@ namespace SilksongVR
         // que la separación extra crece de 0 al máximo, y separación extra (1 = el doble).
         public static void Begin(float ax, float ay, float wc, float w0, float ramp, float extra)
         {
-            slot = (slot + 1) & 15;
+            slot = (slot + 1) & 31;
             NativeBridge.CurveSet(slot, ax, ay, wc, w0, ramp, extra);
+            GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventCurveOn + slot);
+        }
+
+        // Antes de dibujar HudCamera (ortográfica) en un ojo: relieve dentro del HUD y del inventario. Cada vértice se mueve
+        // k (x de recorte por unidad de profundidad) por lo que está delante de dRef, hasta range y desvaneciéndose a 2·range;
+        // profundidad = z de recorte · zA + zB; los triángulos más anchos que span (fondos, fundidos) no se mueven.
+        public static void BeginOrtho(float k, float dRef, float range, float zA, float zB, float span)
+        {
+            slot = (slot + 1) & 31;
+            NativeBridge.CurveSetOrtho(slot, k, dRef, range, zA, zB, span);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventCurveOn + slot);
         }
 

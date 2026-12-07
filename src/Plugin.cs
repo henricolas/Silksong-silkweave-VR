@@ -504,6 +504,19 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             lean.Changed += () => EyeRenderer.Lean = lean.Value;
             EyeRenderer.Lean = lean.Value;
+            var relief = Settings.AddFloat(Depth, "HudRelief", "Relieve del HUD y el inventario", 0f, 0f, 3f, 0.1f,
+                "Experimental. Da volumen dentro del HUD y sobre todo del inventario: cada pieza sale hacia ti según lo "
+                + "delante que la pone el propio juego (fondos detrás; iconos, cursor y textos delante). Lo hace la tarjeta gráfica "
+                + "al dibujar cada ojo, como la profundidad de lo cercano, sin mover nada del juego. Los grupos que no están a la "
+                + "vista y los fondos de pantalla completa no cambian. La primera vez que se activa hay que reiniciar el juego.",
+                phase: 9, format: "0%");
+            relief.Changed += () =>
+            {
+                HudLayers.Relief = relief.Value;
+                if (relief.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), true);
+            };
+            HudLayers.Relief = relief.Value;
+            if (relief.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), false);
             // Partículas: pestaña propia
             const string Parts = "Partículas";
             void Part(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
@@ -567,7 +580,7 @@ namespace SilksongVR
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
             Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
-            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
+            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");

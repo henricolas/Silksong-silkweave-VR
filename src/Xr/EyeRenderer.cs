@@ -392,8 +392,19 @@ namespace SilksongVR
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
+                        // Relieve dentro del HUD y el inventario (curva de profundidad en modo ortográfico). La misma escala
+                        // que HudLayers: separación = IPD · v; cada unidad de profundidad delante de la referencia suma
+                        // 0,05 · Relief a v (hasta 4 unidades; a más de 8 de la referencia, nada: los demás grupos no cambian).
+                        bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
+                        if (relief)
+                        {
+                            var gpu = GL.GetGPUProjectionMatrix(hud.projectionMatrix, true);
+                            float m22 = Mathf.Abs(gpu.m22) > 1e-9f ? gpu.m22 : 1e-9f;
+                            float k = (i == 0 ? 1f : -1f) * hudIpd / stageWidth * 0.05f * HudLayers.Relief;
+                            DepthCurve.BeginOrtho(k, HudLayers.FocusDepth, 4f, -1f / m22, gpu.m23 / m22, 1.6f);
+                        }
                         try { hud.Render(); }
-                        finally { HudLayers.Restore(); }
+                        finally { HudLayers.Restore(); if (relief) DepthCurve.End(); }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
                         Graphics.Blit(big, rt);

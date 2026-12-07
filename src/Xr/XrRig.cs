@@ -676,7 +676,8 @@ namespace SilksongVR
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
-                    if (EyeRenderer.NearBoost > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
+                    if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
+                    if (HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(HudLayers.ReliefStatus());
                     float fps = (submittedPairs - pairsAtStat) / 5f;
                     PerfText = string.Format("{0:F0}/{1:F0} fps · {5} {2} · {6} {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
                         AvailableRates.Length > 0 ? " · " + Loc.T("casco") + ": " + AvailableRates : "", Loc.T("perdidos"), Loc.T("ojos"));

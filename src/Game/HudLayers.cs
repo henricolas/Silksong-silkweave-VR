@@ -57,6 +57,58 @@ namespace SilksongVR
             return true;
         }
 
+        // Relieve en la GPU (curva de profundidad en modo ortográfico): profundidad de referencia del grupo a la vista, el
+        // inventario si está abierto y si no el HUD de la esquina (mediana de la distancia a HudCamera de sus renderers).
+        public static float Relief;
+        public static float FocusDepth = 36f;
+        static string focusName = "-";
+        static float focusLo, focusHi, nextFocus, nextRendererScan;
+        static int focusCount;
+        static readonly List<Renderer> invRenderers = new List<Renderer>(), hudRenderers = new List<Renderer>();
+        static readonly List<float> depths = new List<float>();
+
+        static bool Measure(List<Renderer> rs, Vector3 camPos, Vector3 fwd, int minCount)
+        {
+            depths.Clear();
+            foreach (var r in rs)
+                if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy) depths.Add(Vector3.Dot(r.bounds.center - camPos, fwd));
+            if (depths.Count < minCount) return false;
+            depths.Sort();
+            FocusDepth = Mathf.Lerp(FocusDepth, depths[depths.Count / 2], focusCount == depths.Count ? 0.5f : 1f);
+            focusLo = depths[0];
+            focusHi = depths[depths.Count - 1];
+            focusCount = depths.Count;
+            return true;
+        }
+
+        // Cada cuarto de segundo: qué grupo está a la vista y su profundidad.
+        static void UpdateFocus(Camera hud)
+        {
+            if (Time.unscaledTime < nextFocus) return;
+            nextFocus = Time.unscaledTime + 0.25f;
+            if (Time.unscaledTime >= nextRendererScan)
+            {
+                nextRendererScan = Time.unscaledTime + 5f;
+                invRenderers.Clear();
+                hudRenderers.Clear();
+                foreach (var e in entries)
+                {
+                    if (e.t == null || e.pinned) continue;
+                    if (e.corner) hudRenderers.AddRange(e.t.GetComponentsInChildren<Renderer>(true));
+                    else if (e.kind == Kind.Menu && e.t.name.ToLowerInvariant().Contains("inventory")) invRenderers.AddRange(e.t.GetComponentsInChildren<Renderer>(true));
+                }
+            }
+            var camPos = hud.transform.position;
+            var fwd = hud.transform.forward;
+            if (Measure(invRenderers, camPos, fwd, 6)) focusName = "inventario";
+            else if (Measure(hudRenderers, camPos, fwd, 1)) focusName = "HUD";
+            else focusName = "-";
+        }
+
+        public static string ReliefStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "Relieve del HUD: {0:0%}, grupo a la vista {1} ({2} renderers, profundidad {3:F1} a {4:F1}, referencia {5:F1})",
+            Relief, focusName, focusCount, focusLo, focusHi, FocusDepth);
+
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
         static float nextScan;
@@ -136,6 +188,7 @@ namespace SilksongVR
             savedScale.Clear();
             if (hud == null || !hud.orthographic) return;
             if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
+            if (Relief > 0.01f) UpdateFocus(hud);
             float worldWidth = 2f * hud.orthographicSize * hud.aspect;
             var right = hud.transform.right;
             var up = hud.transform.up;
@@ -190,6 +243,6 @@ namespace SilksongVR
             savedScale.Clear();
         }
 
-        public static void Forget() { entries.Clear(); scannedFor = null; logged = false; }
+        public static void Forget() { entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; }
     }
 }

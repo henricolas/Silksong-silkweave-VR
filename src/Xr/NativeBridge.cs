@@ -79,6 +79,8 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int CurveInstallFn(IntPtr texture);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetFn(int slot, float ax, float ay, float wc, float w0, float ramp, float extra);
         public static CurveInstallFn CurveInstall;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetOrthoFn(int slot, float k, float dRef, float range, float zA, float zB, float span);
+        public static CurveSetOrthoFn CurveSetOrtho;  // relieve del HUD y el inventario (opcional)
         public static CurveSetFn CurveSet;
         public static TextFn CurveStats;
 
@@ -160,6 +162,8 @@ namespace SilksongVR
                 CurveSet = (CurveSetFn)Marshal.GetDelegateForFunctionPointer(ps, typeof(CurveSetFn));
                 CurveStats = (TextFn)Marshal.GetDelegateForFunctionPointer(pt, typeof(TextFn));
             }
+            var po = GetProcAddress(module, "SVR_CurveSetOrtho");
+            if (po != IntPtr.Zero) CurveSetOrtho = (CurveSetOrthoFn)Marshal.GetDelegateForFunctionPointer(po, typeof(CurveSetOrthoFn));
             RenderEvent = GetRenderEvent();
             Loaded = true;
             LoadProblem = null;

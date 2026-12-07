@@ -1801,7 +1801,7 @@ static void DoShutdown() {
 // world camera) the matching geometry shader is bound for that draw only, with our constant buffer in slot 0.
 // Vertex shaders created before the hook have no signature on record: their draws stay as they are (counted).
 static const GUID kCurveTag = {0x5b1c2f7e, 0x3a41, 0x4d6b, {0x9e, 0x12, 0x7c, 0x55, 0x0a, 0xd3, 0x41, 0x8f}};
-static const int kCurveOff = 0x5300, kCurveOnBase = 0x5310, kCurveSlots = 16;
+static const int kCurveOff = 0x5300, kCurveOnBase = 0x5310, kCurveSlots = 32;
 struct CurveParams { float c0[4]; float c1[4]; };  // (eye x per unit, eye y per unit, convergence w, plane w), (ramp, gain-1)
 static CurveParams g_curveSlots[kCurveSlots];
 static volatile LONG g_curveHooked = 0;
@@ -1857,7 +1857,7 @@ static bool CurveHlsl(const std::vector<SigElem>& elems, std::string& out) {
     // redraws the picture shifted and leaves a seam at its edge. Any float4 output that holds one of those, vertex by vertex,
     // is moved along.
     std::string fix;
-    char line[512];
+    char line[2048];
     for (size_t i = 0; i < elems.size(); i++) {
         auto& e = elems[i];
         if ((int)i == pos || e.sysval != D3D_NAME_UNDEFINED || e.mask != 0xF || e.type != D3D_REGISTER_COMPONENT_FLOAT32) continue;
@@ -1868,20 +1868,40 @@ static bool CurveHlsl(const std::vector<SigElem>& elems, std::string& out) {
             "      }\n", i, i, i, i, i);
         fix += line;
     }
+    // Two modes (c1.z). Perspective (world cameras): more separation for what is in front of the play plane, by w.
+    // Orthographic (HUD camera, w = 1): relief inside the HUD and the inventory, by the depth of each element in the
+    // camera, around the depth of the group in view (c0.z) and fading to nothing beyond twice the range (c0.w), so the
+    // other groups keep the depth chosen for them. Triangles nearly as wide as the screen (backgrounds, fades, the frozen
+    // picture) are left alone, or moving them would uncover a strip at the edge.
     std::string body = "cbuffer SVRCurve : register(b0) { float4 c0; float4 c1; };\n"
         "[maxvertexcount(3)]\n"
-        "void main(triangle V i[3], inout TriangleStream<V> s) {\n"
-        "  [unroll] for (int k = 0; k < 3; k++) {\n"
+        "void main(triangle V i[3], inout TriangleStream<V> s) {\n";
+    sprintf_s(line,
+        "  float lo = min(min(i[0].m%d.x, i[1].m%d.x), i[2].m%d.x), hi = max(max(i[0].m%d.x, i[1].m%d.x), i[2].m%d.x);\n"
+        "  bool ortho = c1.z > 0.5;\n"
+        "  bool wide = hi - lo > c1.w;\n", pos, pos, pos, pos, pos, pos);
+    body += line;
+    body += "  [unroll] for (int k = 0; k < 3; k++) {\n"
         "    V v = i[k];\n";
     sprintf_s(line,
         "    float w = v.m%d.w;\n"
-        "    if (w > 1.001 && w < c0.w) {\n"
+        "    float x0 = v.m%d.x;\n"
+        "    float dx = 0;\n"
+        "    if (ortho) {\n"
+        "      if (!wide && abs(w - 1) < 1e-3) {\n"
+        "        float r = c0.z - (v.m%d.z * c1.x + c1.y);\n"
+        "        float ar = abs(r);\n"
+        "        float f = ar <= c0.w ? r : sign(r) * max(0, 2 * c0.w - ar);\n"
+        "        dx = c0.x * f;\n"
+        "      }\n"
+        "    } else if (w > 1.001 && w < c0.w) {\n"
         "      float a = c1.y * smoothstep(0, 1, (c0.w - w) / c1.x);\n"
-        "      float x0 = v.m%d.x;\n"
-        "      float dx = a * c0.x * (w - c0.z);\n"
-        "      float tol = 1e-3 * w;\n"
-        "      v.m%d.x += dx;\n"
-        "      v.m%d.y += a * c0.y * (w - c0.z);\n", pos, pos, pos, pos);
+        "      dx = a * c0.x * (w - c0.z);\n"
+        "      v.m%d.y += a * c0.y * (w - c0.z);\n"
+        "    }\n"
+        "    if (dx != 0) {\n"
+        "      float tol = 1e-3 * abs(w);\n"
+        "      v.m%d.x += dx;\n", pos, pos, pos, pos, pos);
     body += line;
     body += fix;
     body += "    }\n"
@@ -2199,7 +2219,16 @@ API void SVR_CurveSet(int slot, float ax, float ay, float wc, float w0, float ra
     if (slot < 0 || slot >= kCurveSlots) return;
     CurveParams& p = g_curveSlots[slot];
     p.c0[0] = ax; p.c0[1] = ay; p.c0[2] = wc; p.c0[3] = w0;
-    p.c1[0] = ramp > 0.01f ? ramp : 0.01f; p.c1[1] = gainMinus1; p.c1[2] = 0; p.c1[3] = 0;
+    p.c1[0] = ramp > 0.01f ? ramp : 0.01f; p.c1[1] = gainMinus1; p.c1[2] = 0; p.c1[3] = 100;
+}
+
+// Orthographic mode (HUD camera): clip x moves by k per unit of depth in front of dRef, up to range and fading out by
+// twice the range; depth = clip z * zA + zB; triangles wider than span (in clip x) stay where they are.
+API void SVR_CurveSetOrtho(int slot, float k, float dRef, float range, float zA, float zB, float span) {
+    if (slot < 0 || slot >= kCurveSlots) return;
+    CurveParams& p = g_curveSlots[slot];
+    p.c0[0] = k; p.c0[1] = 0; p.c0[2] = dRef; p.c0[3] = range > 0.01f ? range : 0.01f;
+    p.c1[0] = zA; p.c1[1] = zB; p.c1[2] = 1; p.c1[3] = span;
 }
 
 // For the log: what the hooks saw since the last call.
