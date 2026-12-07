@@ -81,6 +81,8 @@ namespace SilksongVR
         public static CurveInstallFn CurveInstall;
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetOrthoFn(int slot, float k, float dRef, float range, float zA, float zB, float span);
         public static CurveSetOrthoFn CurveSetOrtho;  // relieve del HUD y el inventario (opcional)
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetShadowFn(int slot, float strength, float dx, float dy, float gap, float casterW, float span, float blur);
+        public static CurveSetShadowFn CurveSetShadow;  // sombra de profundidad (opcional)
         public static CurveSetFn CurveSet;
         public static TextFn CurveStats;
         // Tiempos de GPU (opcional): marcas por el frame, de EventMark + 0 (inicio, antes de las cámaras del juego) a + 7 (envío).
@@ -171,6 +173,8 @@ namespace SilksongVR
             }
             var po = GetProcAddress(module, "SVR_CurveSetOrtho");
             if (po != IntPtr.Zero) CurveSetOrtho = (CurveSetOrthoFn)Marshal.GetDelegateForFunctionPointer(po, typeof(CurveSetOrthoFn));
+            var psh = GetProcAddress(module, "SVR_CurveSetShadow");
+            if (psh != IntPtr.Zero) CurveSetShadow = (CurveSetShadowFn)Marshal.GetDelegateForFunctionPointer(psh, typeof(CurveSetShadowFn));
             var pg = GetProcAddress(module, "SVR_GpuStats");
             if (pg != IntPtr.Zero) GpuStats = (GpuStatsFn)Marshal.GetDelegateForFunctionPointer(pg, typeof(GpuStatsFn));
             var pc = GetProcAddress(module, "SVR_SubmitCpu");

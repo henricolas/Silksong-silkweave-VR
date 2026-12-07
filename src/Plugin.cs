@@ -470,6 +470,29 @@ namespace SilksongVR
             EyeRenderer.NearBoost = nearBoost.Value;
             // El enganche tiene que ir antes de que el juego cree sus shaders: aquí, al cargar el plugin.
             if (nearBoost.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), false);
+            var shadow = Settings.AddFloat(Depth, "Shadow", "Sombra de profundidad", 0.35f, 0f, 1f, 0.05f,
+                "Experimental. Hornet, los enemigos, el suelo del plano de juego y el primer plano dejan una sombra oscura y algo "
+                + "suave sobre lo que tienen detrás, un poco hacia abajo y a la derecha y más honda que ellos, para que se note "
+                + "mejor qué está delante. La dibuja la tarjeta gráfica justo antes de cada objeto, sin mover nada del juego ni "
+                + "cambiar el orden de dibujo. Solo la proyectan los objetos con transparencia normal (no los brillos ni los "
+                + "efectos de luz). 0 % apagada. La primera vez que se activa hay que reiniciar el juego.", phase: 9, format: "0%");
+            shadow.Changed += () =>
+            {
+                EyeRenderer.Shadow = shadow.Value;
+                if (shadow.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), true);
+            };
+            EyeRenderer.Shadow = shadow.Value;
+            if (shadow.Value > 0.01f) DepthCurve.Install(System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location), false);
+            var shadowOffset = Settings.AddFloat(Depth, "ShadowOffset", "Sombra: desplazamiento", 0.15f, 0f, 0.6f, 0.05f,
+                "Cuánto se separa la sombra de lo que la proyecta, hacia abajo (y algo menos a la derecha), en unidades del juego "
+                + "(Hornet mide unas 2). Más, se ve más la sombra y el objeto parece más despegado del fondo.", phase: 9);
+            shadowOffset.Changed += () => EyeRenderer.ShadowOffset = shadowOffset.Value;
+            EyeRenderer.ShadowOffset = shadowOffset.Value;
+            var shadowGap = Settings.AddFloat(Depth, "ShadowGap", "Sombra: distancia detrás", 2f, 0f, 10f, 0.5f,
+                "A qué profundidad detrás de lo que la proyecta se ve la sombra, en unidades del juego. 0 la deja pegada al "
+                + "objeto; más, la lleva hacia el fondo.", phase: 9, format: "0.0");
+            shadowGap.Changed += () => EyeRenderer.ShadowGap = shadowGap.Value;
+            EyeRenderer.ShadowGap = shadowGap.Value;
             var floating = Settings.AddFloat(Depth, "FloatingWindow", "Ventana flotante", 0f, 0f, 1.5f, 0.1f,
                 "Experimental. Como en el cine 3D: tapa una franja del borde izquierdo en el ojo izquierdo y del derecho en el derecho, "
                 + "del ancho de la separación del primer plano más cercano. Así lo que sale de la pantalla y queda cortado por el borde "
@@ -598,7 +621,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.TextFloor", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",

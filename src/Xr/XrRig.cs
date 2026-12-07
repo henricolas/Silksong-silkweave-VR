@@ -765,7 +765,7 @@ namespace SilksongVR
                     Plugin.Log.LogInfo(TimingReport(renderMsCount));
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
-                    if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
+                    if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f || EyeRenderer.Shadow > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
                     if (HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(HudLayers.ReliefStatus());
                     Plugin.Log.LogInfo(HudLayers.TextStatus());
                     float fps = (submittedPairs - pairsAtStat) / 5f;

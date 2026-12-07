@@ -11,6 +11,7 @@ namespace SilksongVR
     {
         public static bool Ready { get; private set; }
         public static bool OrthoReady => Ready && NativeBridge.CurveSetOrtho != null;
+        public static bool ShadowReady => Ready && NativeBridge.CurveSetShadow != null;
         static bool tried;
         static int slot;
 
@@ -43,10 +44,16 @@ namespace SilksongVR
         // Antes de dibujar una cámara del mundo en un ojo: desplazamiento por unidad en x e y (ojo respecto a la cabeza entre la
         // media ventana en el plano de la pantalla), distancias del ojo al plano de la pantalla y al plano jugable, tramo en el
         // que la separación extra crece de 0 al máximo, y separación extra (1 = el doble).
-        public static void Begin(float ax, float ay, float wc, float w0, float ramp, float extra)
+        // Con shadow > 0 (solo la cámara principal) además la sombra de profundidad: desplazamiento en unidades de recorte,
+        // cuánto más hondo que lo que la proyecta queda (unidades del mundo), la w más honda que proyecta sombra y el
+        // suavizado del borde en píxeles.
+        public static void Begin(float ax, float ay, float wc, float w0, float ramp, float extra,
+                                 float shadow = 0f, float sdx = 0f, float sdy = 0f, float gap = 0f, float casterW = 0f, float blur = 0f)
         {
             slot = (slot + 1) & 31;
             NativeBridge.CurveSet(slot, ax, ay, wc, w0, ramp, extra);
+            if (shadow > 0f && NativeBridge.CurveSetShadow != null)
+                NativeBridge.CurveSetShadow(slot, shadow, sdx, sdy, gap, casterW, 1.2f, blur);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventCurveOn + slot);
         }
 

@@ -80,6 +80,9 @@ namespace SilksongVR
         // Profundidad de lo cercano (curva en la GPU, ver DepthCurve): separación extra para lo que está delante del plano
         // jugable; 0 apagada, 1 dobla la de lo más cercano. Crece de 0 en el plano jugable al máximo a ¼ de la distancia.
         public static float NearBoost;
+        // Sombra de profundidad (ver ShadowDraw en el nativo): fuerza (0 apagada), desplazamiento hacia abajo y al lado en
+        // unidades del juego y a qué distancia detrás de lo que la proyecta parece estar.
+        public static float Shadow, ShadowOffset = 0.15f, ShadowGap = 2f;
 
         // Ideas 5, tanda A.
         // Empujón: en golpes y daño la escena sale un instante hacia ti (un pulso de «Salir de la pantalla») y vuelve.
@@ -319,6 +322,7 @@ namespace SilksongVR
                     RenderTexture.active = old;
 
                     bool curve = NearBoost > 0.01f && DepthCurve.Ready && !lastFlat && !frozen && sep > 0.001f;
+                    bool shadow = Shadow > 0.01f && DepthCurve.ShadowReady && !lastFlat && !frozen;
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
@@ -338,19 +342,32 @@ namespace SilksongVR
                         cam.worldToCameraMatrix = eyeView;
                         cam.projectionMatrix = eyeProj;
                         cam.cullingMatrix = eyeProj * eyeView;
-                        if (curve)
+                        bool camShadow = shadow && cam == main;
+                        bool camCurve = curve || camShadow;
+                        if (camCurve)
                         {
-                            // Lo cercano se desplaza hacia los lados: se descarta con una vista un 11 % más ancha para que no
-                            // desaparezca nada en los bordes.
-                            var wide = eyeProj;
-                            wide.m00 *= 0.9f;
-                            wide.m02 *= 0.9f;
-                            cam.cullingMatrix = wide * eyeView;
+                            if (curve)
+                            {
+                                // Lo cercano se desplaza hacia los lados: se descarta con una vista un 11 % más ancha para que no
+                                // desaparezca nada en los bordes.
+                                var wide = eyeProj;
+                                wide.m00 *= 0.9f;
+                                wide.m02 *= 0.9f;
+                                cam.cullingMatrix = wide * eyeView;
+                            }
                             var e = (eye - headLocal) * (sep * (bg ? BackgroundDepth : 1f) * unitsPerMetre);
                             float hc = halfH * (dist + planeZ) / dist;  // media altura de la ventana en el plano de la pantalla
                             // Solo en horizontal: al dibujar en una RT Unity invierte la y de la proyección en D3D11, y un signo
                             // equivocado daría separación vertical (muy incómoda); con la cabeza recta la vertical es 0 de todos modos.
-                            DepthCurve.Begin(e.x / (hc * aspect), 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, NearBoost);
+                            float ax = e.x / (hc * aspect);
+                            if (camShadow)
+                            {
+                                // Hacia abajo y a la derecha en el mundo; la matriz de la GPU ya lleva la y invertida de la RT.
+                                var gp = GL.GetGPUProjectionMatrix(eyeProj, true);
+                                DepthCurve.Begin(ax, 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, curve ? NearBoost : 0f,
+                                    Shadow, ShadowOffset * 0.6f * gp.m00, -ShadowOffset * gp.m11, ShadowGap, eyeDist + 0.3f, 1.5f);
+                            }
+                            else DepthCurve.Begin(ax, 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, NearBoost);
                         }
                         try
                         {
@@ -366,7 +383,7 @@ namespace SilksongVR
                                 cam.Render();  // a su propia RT, que la principal pega a continuación
                             }
                         }
-                        finally { if (curve) DepthCurve.End(); }
+                        finally { if (camCurve) DepthCurve.End(); }
                         cam.ResetCullingMatrix();
                         cam.ResetWorldToCameraMatrix();
                         cam.ResetProjectionMatrix();

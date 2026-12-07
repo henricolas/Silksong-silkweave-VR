@@ -1851,7 +1851,8 @@ static void DoShutdown() {
 // Vertex shaders created before the hook have no signature on record: their draws stay as they are (counted).
 static const GUID kCurveTag = {0x5b1c2f7e, 0x3a41, 0x4d6b, {0x9e, 0x12, 0x7c, 0x55, 0x0a, 0xd3, 0x41, 0x8f}};
 static const int kCurveOff = 0x5300, kCurveOnBase = 0x5310, kCurveSlots = 32;
-struct CurveParams { float c0[4]; float c1[4]; };  // (eye x per unit, eye y per unit, convergence w, plane w), (ramp, gain-1)
+struct CurveParams { float c0[4]; float c1[4]; float c2[4]; float c3[4]; };  // (eye x per unit, eye y per unit, convergence w, plane w), (ramp, gain-1),
+                                                                              // shadow (strength, clip dx, clip dy, gap), (caster max w, span, blur px, -)
 static CurveParams g_curveSlots[kCurveSlots];
 static volatile LONG g_curveHooked = 0;
 static bool g_curveOn;                      // render thread
@@ -1862,12 +1863,18 @@ typedef HRESULT(WINAPI* PFN_Reflect)(LPCVOID, SIZE_T, REFIID, void**);
 static PFN_Reflect g_reflect;
 static pD3DCompile g_curveCompile;
 struct SigElem { std::string name; UINT index, reg, sysval, type, mask; };
-struct CurveSig { std::vector<SigElem> elems; std::string hlsl; int state; ID3D11GeometryShader* gs; };  // state 0 pending, 1 ok, -1 no
+struct CurveSig {  // state 0 pending, 1 ok, -1 no
+    std::vector<SigElem> elems; std::string hlsl; int state; ID3D11GeometryShader* gs;
+    std::string shGs, shPs; int sstate; ID3D11GeometryShader* sgs; ID3D11PixelShader* sps;  // depth shadow
+};
 static std::mutex g_curveLock;
 static std::vector<CurveSig*> g_curveSigs;
 static std::unordered_map<std::string, int> g_curveByKey;
 static volatile LONG g_cTagged, g_cUnsupported;
 static volatile LONG g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs;  // draws while the curve is on (reset by the stats)
+static volatile LONG g_cShadow, g_cShadowBlend, g_cShadowNoTex, g_cShadowNoSig;  // shadow draws and why others had none
+static bool g_curveMain, g_shadowOn;        // render thread: this camera moves vertices / casts shadows
+static ID3D11BlendState* g_shadowBlend;
 static int g_curveLogged;
 
 static bool CurveElemDecl(const SigElem& e, int n, std::string& out) {
@@ -2024,6 +2031,128 @@ static void CurveCompile(CurveSig* s, int index) {
     s->state = 1;
 }
 
+// Depth shadow: before a sprite of the gameplay plane or the foreground is drawn in the main world camera, a dark copy of
+// its silhouette is drawn under it, moved a little down and to the side and placed deeper (its separation between the
+// eyes is that of a point `gap` behind it), so it falls on what was drawn behind it. Nothing of the game moves and the
+// draw order stays the same: what comes after covers it. The copy is made by a geometry shader (only triangles at or in
+// front of the plane, not the wide ones) and a pixel shader that takes the alpha of the texture in slot 0 and of the
+// vertex colour; both are made per output signature, like the curve.
+static bool ShadowHlsl(const std::vector<SigElem>& elems, std::string& gs, std::string& ps) {
+    std::string decl;
+    int pos = -1, uv = -1, col = -1;
+    for (size_t i = 0; i < elems.size(); i++) {
+        auto& e = elems[i];
+        if (!CurveElemDecl(e, (int)i, decl)) return false;
+        if (e.sysval == D3D_NAME_POSITION && e.mask == 0xF) pos = (int)i;
+        if (e.sysval != D3D_NAME_UNDEFINED || e.type != D3D_REGISTER_COMPONENT_FLOAT32 || e.index != 0) continue;
+        if (uv < 0 && _stricmp(e.name.c_str(), "TEXCOORD") == 0 && (e.mask & 3) == 3) uv = (int)i;
+        if (col < 0 && _stricmp(e.name.c_str(), "COLOR") == 0 && (e.mask & 8)) col = (int)i;
+    }
+    if (pos < 0 || uv < 0) return false;
+    // A component that does not start at x is declared from its first one (see CurveElemDecl): uv must start at x, and
+    // the alpha of the colour is the last component declared.
+    if (!(elems[uv].mask & 1)) return false;
+    const char* cb = "cbuffer SVRCurve : register(b0) { float4 c0; float4 c1; float4 c2; float4 c3; };\n";
+    char line[2048];
+    sprintf_s(line,
+        "[maxvertexcount(3)]\n"
+        "void main(triangle V i[3], inout TriangleStream<V> s) {\n"
+        "  float w0 = i[0].m%d.w, w1 = i[1].m%d.w, w2 = i[2].m%d.w;\n"
+        "  if (max(max(w0, w1), w2) > c3.x || min(min(w0, w1), w2) < 1.001) return;\n"
+        "  float n0 = i[0].m%d.x / w0, n1 = i[1].m%d.x / w1, n2 = i[2].m%d.x / w2;\n"
+        "  if (max(max(n0, n1), n2) - min(min(n0, n1), n2) > c3.y) return;\n"
+        "  [unroll] for (int k = 0; k < 3; k++) {\n"
+        "    V v = i[k];\n"
+        "    float w = v.m%d.w;\n"
+        "    float dx = 0, dy = 0;\n"
+        "    if (w < c0.w) {\n"
+        "      float a = c1.y * smoothstep(0, 1, (c0.w - w) / c1.x);\n"
+        "      dx = a * c0.x * (w - c0.z);\n"
+        "      dy = a * c0.y * (w - c0.z);\n"
+        "    }\n"
+        "    float g = c0.z * c2.w / (w + c2.w);\n"
+        "    v.m%d.x += dx + c0.x * g + c2.y;\n"
+        "    v.m%d.y += dy + c0.y * g + c2.z;\n"
+        "    s.Append(v);\n"
+        "  }\n"
+        "}\n", pos, pos, pos, pos, pos, pos, pos, pos, pos);
+    std::string head = "struct V {\n" + decl + "};\n" + cb;
+    gs = head + line;
+    std::string alpha = "1";
+    if (col >= 0) {
+        int hi = 3;
+        while (hi >= 0 && !(elems[col].mask & (1 << hi))) hi--;
+        int lo = 0;
+        while (lo < 4 && !(elems[col].mask & (1 << lo))) lo++;
+        char t[64];
+        if (hi == lo) sprintf_s(t, "v.m%d", col);
+        else sprintf_s(t, "v.m%d.%c", col, "xyzw"[hi - lo]);
+        alpha = t;
+    }
+    sprintf_s(line,
+        "Texture2D svrTex : register(t0);\n"
+        "SamplerState svrSamp : register(s0);\n"
+        "float4 main(V v) : SV_Target {\n"
+        "  float2 uv = v.m%d.xy;\n"
+        "  float2 ex = ddx(uv) * c3.z, ey = ddy(uv) * c3.z;\n"
+        "  float a = 0.4 * svrTex.Sample(svrSamp, uv).a\n"
+        "    + 0.15 * (svrTex.Sample(svrSamp, uv + ex).a + svrTex.Sample(svrSamp, uv - ex).a\n"
+        "            + svrTex.Sample(svrSamp, uv + ey).a + svrTex.Sample(svrSamp, uv - ey).a);\n"
+        "  return float4(0, 0, 0, saturate(a * saturate(%s) * c2.x));\n"
+        "}\n", uv, alpha.c_str());
+    ps = head + line;
+    return true;
+}
+
+// Compiles one shader of a signature and checks that its input (and for a geometry shader its output) packs like the
+// vertex shader's output. Returns the code, or null (logged).
+static ID3DBlob* ShadowBuild(const std::string& src, const char* target, const std::vector<SigElem>& elems, bool gs, int index) {
+    ID3DBlob* code = nullptr;
+    ID3DBlob* err = nullptr;
+    HRESULT hr = g_curveCompile(src.c_str(), src.size(), "svr_shadow", nullptr, nullptr, "main", target,
+                                D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &err);
+    if (FAILED(hr) || !code) {
+        if (g_curveLogged++ < 20) Log("shadow: signature %d, %s does not compile: %s", index, target, err ? (const char*)err->GetBufferPointer() : "?");
+        if (err) err->Release();
+        if (code) code->Release();
+        return nullptr;
+    }
+    if (err) err->Release();
+    std::vector<SigElem> in, out;
+    ID3D11ShaderReflection* r = nullptr;
+    if (SUCCEEDED(g_reflect(code->GetBufferPointer(), code->GetBufferSize(), __uuidof(ID3D11ShaderReflection), (void**)&r)) && r) {
+        CurveReadSig(r, false, in);
+        if (gs) CurveReadSig(r, true, out);
+        r->Release();
+    }
+    if (!CurveSameSig(elems, in) || (gs && !CurveSameSig(elems, out))) {
+        if (g_curveLogged++ < 20) Log("shadow: signature %d, %s packs differently, skipped", index, target);
+        code->Release();
+        return nullptr;
+    }
+    return code;
+}
+
+// Called with the lock held.
+static void ShadowCompile(CurveSig* s, int index) {
+    s->sstate = -1;
+    if (!g_curveCompile || !g_hookDev) return;
+    if (!ShadowHlsl(s->elems, s->shGs, s->shPs)) return;
+    ID3DBlob* g = ShadowBuild(s->shGs, "gs_5_0", s->elems, true, index);
+    if (!g) return;
+    ID3DBlob* p = ShadowBuild(s->shPs, "ps_5_0", s->elems, false, index);
+    if (!p) { g->Release(); return; }
+    HRESULT h1 = g_hookDev->CreateGeometryShader(g->GetBufferPointer(), g->GetBufferSize(), nullptr, &s->sgs);
+    HRESULT h2 = g_hookDev->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &s->sps);
+    g->Release();
+    p->Release();
+    if (FAILED(h1) || FAILED(h2) || !s->sgs || !s->sps) {
+        if (g_curveLogged++ < 20) Log("shadow: shader creation failed %08lx %08lx", (unsigned long)h1, (unsigned long)h2);
+        return;
+    }
+    s->sstate = 1;
+}
+
 static void CurveTag(ID3D11VertexShader* vs, const void* code, SIZE_T len) {
     int index = -1;
     ID3D11ShaderReflection* r = nullptr;
@@ -2061,8 +2190,9 @@ static HRESULT STDMETHODCALLTYPE H_CreateVS(ID3D11Device* dev, const void* code,
     return hr;
 }
 
-// The geometry shader for the draw about to happen, or null to draw it as it is.
-static ID3D11GeometryShader* CurvePick(ID3D11DeviceContext* c) {
+// The signature (with its geometry shader ready) of the draw about to happen, or null to draw it as it is. With the
+// shadow on, its shaders are made here too (state in sstate).
+static CurveSig* CurvePick(ID3D11DeviceContext* c) {
     D3D11_PRIMITIVE_TOPOLOGY t = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
     c->IAGetPrimitiveTopology(&t);
     if (t != D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST && t != D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP) { g_cTopo++; return nullptr; }
@@ -2083,8 +2213,9 @@ static ID3D11GeometryShader* CurvePick(ID3D11DeviceContext* c) {
     CurveSig* s = g_curveSigs[index];
     if (s->state == 0) CurveCompile(s, index);
     if (s->state != 1) { g_cNoGs++; return nullptr; }
+    if (g_shadowOn && s->sstate == 0) ShadowCompile(s, index);
     g_cApplied++;
-    return s->gs;
+    return s;
 }
 
 // Replaces one entry of a COM vtable; the previous function is kept in *orig.
@@ -2115,15 +2246,79 @@ static bool g_inDraw;  // render thread only
 
 static inline void* CurveRt(int slot) { return g_rtTable[slot]; }
 
+// The shadow of one draw (see ShadowHlsl), only for sprites blended by their alpha that have a texture: additive and
+// multiplying effects, opaque things and untextured ones cast none. The game's pixel shader, its constant buffer 0 and
+// the blend state are put back afterwards; the caller restores the geometry shader.
+template <class F> static void ShadowDraw(ID3D11DeviceContext* c, CurveSig* s, int slot, F& draw) {
+    if (s->sstate != 1) { g_cShadowNoSig++; return; }
+    ID3D11BlendState* bs = nullptr;
+    FLOAT factor[4];
+    UINT mask = 0;
+    c->OMGetBlendState(&bs, factor, &mask);
+    bool alpha = false;
+    if (bs) {
+        D3D11_BLEND_DESC d;
+        bs->GetDesc(&d);
+        auto& t = d.RenderTarget[0];
+        alpha = t.BlendEnable && t.BlendOp == D3D11_BLEND_OP_ADD && t.DestBlend == D3D11_BLEND_INV_SRC_ALPHA
+             && (t.SrcBlend == D3D11_BLEND_SRC_ALPHA || t.SrcBlend == D3D11_BLEND_ONE) && (t.RenderTargetWriteMask & 7) == 7;
+    }
+    if (!alpha) { g_cShadowBlend++; if (bs) bs->Release(); return; }
+    ID3D11ShaderResourceView* srv = nullptr;
+    c->PSGetShaderResources(0, 1, &srv);
+    if (!srv) { g_cShadowNoTex++; bs->Release(); return; }
+    srv->Release();
+    if (!g_shadowBlend) {
+        D3D11_BLEND_DESC d{};
+        d.IndependentBlendEnable = TRUE;  // the other targets, if any, are left untouched
+        auto& t = d.RenderTarget[0];
+        t.BlendEnable = TRUE;
+        t.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        t.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        t.BlendOp = D3D11_BLEND_OP_ADD;
+        t.SrcBlendAlpha = D3D11_BLEND_ZERO;
+        t.DestBlendAlpha = D3D11_BLEND_ONE;
+        t.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        t.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
+        if (FAILED(g_hookDev->CreateBlendState(&d, &g_shadowBlend))) { g_shadowBlend = nullptr; bs->Release(); return; }
+    }
+    ID3D11PixelShader* ps = nullptr;
+    c->PSGetShader(&ps, nullptr, nullptr);
+    ID3D11Buffer* pcb = nullptr;
+    c->PSGetConstantBuffers(0, 1, &pcb);
+    c->GSSetShader(s->sgs, nullptr, 0);
+    c->GSSetConstantBuffers(0, 1, &g_curveCb);
+    c->PSSetShader(s->sps, nullptr, 0);
+    c->PSSetConstantBuffers(0, 1, &g_curveCb);
+    c->OMSetBlendState(g_shadowBlend, factor, 0xffffffff);
+    draw(CurveRt(slot));
+    g_cShadow++;
+    c->PSSetShader(ps, nullptr, 0);
+    c->PSSetConstantBuffers(0, 1, &pcb);
+    c->OMSetBlendState(bs, factor, mask);
+    if (ps) ps->Release();
+    if (pcb) pcb->Release();
+    bs->Release();
+}
+
 template <class F> static void CurveDraw(ID3D11DeviceContext* c, int slot, F&& draw) {
     g_cHookCalls++;
     if (g_inDraw) { g_cNested++; draw(CurveRt(slot)); return; }  // the runtime calling back through the table
-    ID3D11GeometryShader* gs = c == g_hookCtx ? CurvePick(c) : nullptr;
-    if (!gs) { draw(CurveRt(slot)); return; }
+    CurveSig* s = c == g_hookCtx ? CurvePick(c) : nullptr;
+    if (!s) { draw(CurveRt(slot)); return; }
     g_inDraw = true;
     ID3D11Buffer* oldCb = nullptr;
     c->GSGetConstantBuffers(0, 1, &oldCb);
-    c->GSSetShader(gs, nullptr, 0);
+    if (g_shadowOn) ShadowDraw(c, s, slot, draw);
+    if (!g_curveMain) {  // only the shadow for this camera: the draw itself as it is
+        draw(CurveRt(slot));
+        c->GSSetShader(nullptr, nullptr, 0);
+        c->GSSetConstantBuffers(0, 1, &oldCb);
+        if (oldCb) oldCb->Release();
+        g_inDraw = false;
+        return;
+    }
+    c->GSSetShader(s->gs, nullptr, 0);
     c->GSSetConstantBuffers(0, 1, &g_curveCb);
     draw(CurveRt(slot));  // read after the GS is set: the runtime has just switched to its validating Draw
     c->GSSetShader(nullptr, nullptr, 0);
@@ -2219,7 +2414,10 @@ static void CurveEvent(int id) {
     }
     CurveParams p = g_curveSlots[slot];
     g_hookCtx->UpdateSubresource(g_curveCb, 0, nullptr, &p, 0, 0);
-    g_curveOn = true;
+    bool ortho = p.c1[2] > 0.5f;
+    g_shadowOn = !ortho && p.c2[0] > 0.001f;
+    g_curveMain = ortho || fabsf(p.c1[1]) > 1e-4f;  // with no extra separation the curve only carries the shadow
+    g_curveOn = g_shadowOn || g_curveMain;
 }
 
 // Installs the hooks on the device and context of a texture of Unity's (call as early as possible: vertex shaders created
@@ -2269,6 +2467,17 @@ API void SVR_CurveSet(int slot, float ax, float ay, float wc, float w0, float ra
     CurveParams& p = g_curveSlots[slot];
     p.c0[0] = ax; p.c0[1] = ay; p.c0[2] = wc; p.c0[3] = w0;
     p.c1[0] = ramp > 0.01f ? ramp : 0.01f; p.c1[1] = gainMinus1; p.c1[2] = 0; p.c1[3] = 100;
+    for (int k = 0; k < 4; k++) p.c2[k] = p.c3[k] = 0;
+}
+
+// Depth shadow for the camera of a slot set with SVR_CurveSet (call after it): strength (0 none), offset in clip units,
+// how far behind the caster it lies (world units, as w), the deepest w that casts one, the widest triangle that casts
+// one (in x/w) and the softening of its edge in pixels.
+API void SVR_CurveSetShadow(int slot, float strength, float dx, float dy, float gap, float casterW, float span, float blur) {
+    if (slot < 0 || slot >= kCurveSlots) return;
+    CurveParams& p = g_curveSlots[slot];
+    p.c2[0] = strength; p.c2[1] = dx; p.c2[2] = dy; p.c2[3] = gap > 0 ? gap : 0;
+    p.c3[0] = casterW; p.c3[1] = span; p.c3[2] = blur; p.c3[3] = 0;
 }
 
 // Orthographic mode (HUD camera): clip x moves by k per unit of depth in front of dRef, up to range and fading out by
@@ -2278,24 +2487,30 @@ API void SVR_CurveSetOrtho(int slot, float k, float dRef, float range, float zA,
     CurveParams& p = g_curveSlots[slot];
     p.c0[0] = k; p.c0[1] = 0; p.c0[2] = dRef; p.c0[3] = range > 0.01f ? range : 0.01f;
     p.c1[0] = zA; p.c1[1] = zB; p.c1[2] = 1; p.c1[3] = span;
+    for (int k = 0; k < 4; k++) p.c2[k] = p.c3[k] = 0;
 }
 
 // For the log: what the hooks saw since the last call.
 API void SVR_CurveStats(char* out, int size) {
-    int sigs, ok = 0, bad = 0;
+    int sigs, ok = 0, bad = 0, shOk = 0, shBad = 0;
     {
         std::lock_guard<std::mutex> l(g_curveLock);
         sigs = (int)g_curveSigs.size();
-        for (auto s : g_curveSigs) { if (s->state == 1) ok++; else if (s->state < 0) bad++; }
+        for (auto s : g_curveSigs) {
+            if (s->state == 1) ok++; else if (s->state < 0) bad++;
+            if (s->sstate == 1) shOk++; else if (s->sstate < 0) shBad++;
+        }
     }
     bool ours = g_hookCtx && *(void***)g_hookCtx == g_ourTable;
     sprintf_s(out, size, "hooks %s (our table %s, retaken %ld, entries overwritten %ld, nested draws %ld), vertex shaders seen %ld (%ld without a usable signature), "
               "signatures %d (ready %d, not usable %d); curve events %ld, draws %ld, while on %ld: "
-              "with the curve %ld, unknown shader %ld, no geometry shader %ld, other topology %ld, game geometry shader %ld",
+              "with the curve %ld, unknown shader %ld, no geometry shader %ld, other topology %ld, game geometry shader %ld; "
+              "shadows %ld (none: not alpha-blended %ld, no texture %ld, signature without shadow %ld; shadow shaders ready %d, not usable %d)",
               g_curveHooked ? "on" : "off", ours ? "in place" : "NOT in place", g_cReinstall, g_cOverwritten, g_cNested,
               g_cTagged, g_cUnsupported, sigs, ok, bad, g_cEvents, g_cAllCalls, g_cHookCalls,
-              g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs);
+              g_cApplied, g_cUnknown, g_cNoGs, g_cTopo, g_cAppGs, g_cShadow, g_cShadowBlend, g_cShadowNoTex, g_cShadowNoSig, shOk, shBad);
     g_cApplied = g_cUnknown = g_cNoGs = g_cTopo = g_cAppGs = g_cEvents = g_cHookCalls = g_cAllCalls = 0;
+    g_cShadow = g_cShadowBlend = g_cShadowNoTex = g_cShadowNoSig = 0;
 }
 
 // GPU timing: timestamp queries at marks the plugin issues through the frame (0 = frame start, before the game's own
