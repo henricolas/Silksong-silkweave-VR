@@ -404,7 +404,7 @@ namespace SilksongVR
                         hud.targetTexture = big;
                         // Relieve dentro del HUD y el inventario (curva de profundidad en modo ortográfico). La misma escala
                         // que HudLayers: separación = IPD · v; cada unidad de profundidad delante de la referencia suma
-                        // 0,05 · Relief a v (hasta 4 unidades; a más de 8 de la referencia, nada: los demás grupos no cambian).
+                        // 0,05 · Relief · FocusGain a v (hasta FocusRange unidades; a más del doble, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
                         HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
@@ -412,8 +412,8 @@ namespace SilksongVR
                         {
                             var gpu = GL.GetGPUProjectionMatrix(hud.projectionMatrix, true);
                             float m22 = Mathf.Abs(gpu.m22) > 1e-9f ? gpu.m22 : 1e-9f;
-                            float k = (i == 0 ? 1f : -1f) * hudIpd / stageWidth * 0.05f * HudLayers.Relief;
-                            DepthCurve.BeginOrtho(k, HudLayers.FocusDepth, 4f, -1f / m22, gpu.m23 / m22, 1.6f);
+                            float k = (i == 0 ? 1f : -1f) * hudIpd / stageWidth * 0.05f * HudLayers.Relief * HudLayers.FocusGain;
+                            DepthCurve.BeginOrtho(k, HudLayers.FocusDepth, HudLayers.FocusRange, -1f / m22, gpu.m23 / m22, 1.6f);
                         }
                         try { hud.Render(); }
                         finally { HudLayers.Restore(); if (relief) DepthCurve.End(); }

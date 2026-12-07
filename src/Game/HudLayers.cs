@@ -85,14 +85,14 @@ namespace SilksongVR
         public static float Relief;
         public static bool ReliefOn;  // este ojo se dibuja con relieve (lo pone EyeRenderer antes de Shift)
 
-        // v que el relieve suma a algo a la profundidad d de HudCamera: lo mismo que hace el shader (0,05 · Relief por unidad
-        // delante de la referencia, hasta 4 unidades y a 0 a las 8).
+        // v que el relieve suma a algo a la profundidad d de HudCamera: lo mismo que hace el shader (0,05 · Relief · FocusGain
+        // por unidad delante de la referencia, hasta FocusRange unidades y a 0 al doble).
         static float ReliefV(float d)
         {
             if (!ReliefOn) return 0f;
             float r = FocusDepth - d, ar = Mathf.Abs(r);
-            float f = ar <= 4f ? r : Mathf.Sign(r) * Mathf.Max(0f, 8f - ar);
-            return 0.05f * Relief * f;
+            float f = ar <= FocusRange ? r : Mathf.Sign(r) * Mathf.Max(0f, 2f * FocusRange - ar);
+            return 0.05f * Relief * FocusGain * f;
         }
 
         // Textos sueltos (nombres de zona, carteles del mundo, mensajes de recuerdos y de la aguja, avisos): se dibujan encima
@@ -113,25 +113,68 @@ namespace SilksongVR
                 if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy) return true;
             return false;
         }
-        public static float FocusDepth = 36f;
+        // Referencia del relieve, ventana (medio ancho, en unidades de profundidad) y fuerza relativa. El HUD de la esquina:
+        // mediana, ±4, fuerza 1. El inventario tiene piezas a varias profundidades muy separadas (fondo hacia 38, iconos y
+        // textos hacia 7-12, según la pestaña): con la mediana y ±4 la referencia saltaba de un grupo a otro y el otro se
+        // quedaba plano. Ahí la ventana cubre del percentil 10 al 90 (sin el mapa del fondo, a 141) con la referencia en el
+        // centro, y la fuerza baja si la ventana pasa de ±6 para que el relieve total no supere 1,5 veces el del HUD.
+        public static float FocusDepth = 36f, FocusRange = 4f, FocusGain = 1f;
+        const float InvMaxDepth = 80f, HudRange = 4f, MaxSpread = 6f, MaxRange = 20f;
+        static string depthHistogram = "";
         static string focusName = "-";
         static float focusLo, focusHi, nextFocus, nextRendererScan;
         static int focusCount;
         static readonly List<Renderer> invRenderers = new List<Renderer>(), hudRenderers = new List<Renderer>();
         static readonly List<float> depths = new List<float>();
 
-        static bool Measure(List<Renderer> rs, Vector3 camPos, Vector3 fwd, int minCount)
+        static bool Measure(List<Renderer> rs, Vector3 camPos, Vector3 fwd, int minCount, bool spread, string name)
         {
             depths.Clear();
             foreach (var r in rs)
-                if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy) depths.Add(Vector3.Dot(r.bounds.center - camPos, fwd));
+                if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy)
+                {
+                    float d = Vector3.Dot(r.bounds.center - camPos, fwd);
+                    if (!spread || d < InvMaxDepth) depths.Add(d);
+                }
             if (depths.Count < minCount) return false;
             depths.Sort();
-            FocusDepth = Mathf.Lerp(FocusDepth, depths[depths.Count / 2], focusCount == depths.Count ? 0.5f : 1f);
+            float center, range;
+            if (spread)
+            {
+                float p10 = depths[depths.Count / 10], p90 = depths[(depths.Count * 9) / 10];
+                center = 0.5f * (p10 + p90);
+                range = Mathf.Clamp(0.5f * (p90 - p10) + 0.5f, HudRange, MaxRange);
+            }
+            else
+            {
+                center = depths[depths.Count / 2];
+                range = HudRange;
+            }
+            float gain = Mathf.Min(1f, MaxSpread / range);
+            // Al cambiar de grupo, directamente; dentro del mismo, poco a poco (sin saltos al cambiar de pestaña).
+            float t = name == focusName ? 0.35f : 1f;
+            FocusDepth = Mathf.Lerp(FocusDepth, center, t);
+            FocusRange = Mathf.Lerp(FocusRange, range, t);
+            FocusGain = Mathf.Lerp(FocusGain, gain, t);
             focusLo = depths[0];
             focusHi = depths[depths.Count - 1];
             focusCount = depths.Count;
+            if (spread && name != focusName) depthHistogram = Histogram();
             return true;
+        }
+
+        // Profundidades redondeadas y cuántas piezas hay en cada una (para el log, al abrir el inventario).
+        static string Histogram()
+        {
+            var sb = new StringBuilder();
+            int i = 0;
+            while (i < depths.Count)
+            {
+                int d = Mathf.RoundToInt(depths[i]), n = 0;
+                while (i < depths.Count && Mathf.RoundToInt(depths[i]) == d) { i++; n++; }
+                sb.Append(d).Append('×').Append(n).Append(' ');
+            }
+            return sb.ToString();
         }
 
         // Cada cuarto de segundo: qué grupo está a la vista y su profundidad.
@@ -153,14 +196,15 @@ namespace SilksongVR
             }
             var camPos = hud.transform.position;
             var fwd = hud.transform.forward;
-            if (Measure(invRenderers, camPos, fwd, 6)) focusName = "inventario";
-            else if (Measure(hudRenderers, camPos, fwd, 1)) focusName = "HUD";
+            if (Measure(invRenderers, camPos, fwd, 6, true, "inventario")) focusName = "inventario";
+            else if (Measure(hudRenderers, camPos, fwd, 1, false, "HUD")) focusName = "HUD";
             else focusName = "-";
         }
 
         public static string ReliefStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-            "Relieve del HUD: {0:0%}, grupo a la vista {1} ({2} renderers, profundidad {3:F1} a {4:F1}, referencia {5:F1})",
-            Relief, focusName, focusCount, focusLo, focusHi, FocusDepth);
+            "Relieve del HUD: {0:0%}, grupo a la vista {1} ({2} renderers, profundidad {3:F1} a {4:F1}, referencia {5:F1} ±{6:F1}, fuerza {7:0%})",
+            Relief, focusName, focusCount, focusLo, focusHi, FocusDepth, FocusRange, FocusGain)
+            + (focusName == "inventario" && depthHistogram.Length > 0 ? "; profundidades al abrirlo: " + depthHistogram : "");
 
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
@@ -313,7 +357,7 @@ namespace SilksongVR
                     bool own = TextDepth(e, camPos, fwd, out d);
                     if (!own) d = Vector3.Dot(e.t.position - camPos, fwd);
                     float delta = FocusDepth - d;
-                    if (Mathf.Abs(delta) < 8f) e.t.position += fwd * delta;
+                    if (Mathf.Abs(delta) < 2f * FocusRange) e.t.position += fwd * delta;
                     if (eye == 0 && own) flatSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1}→{2:F1}; ", e.t.name, d, FocusDepth);
                 }
             }
