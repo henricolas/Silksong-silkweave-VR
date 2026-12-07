@@ -51,7 +51,7 @@ namespace SilksongVR
 
         public static void End() => GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventCurveOff);
 
-        static readonly System.Text.StringBuilder stats = new System.Text.StringBuilder(512);
+        static readonly System.Text.StringBuilder stats = new System.Text.StringBuilder(1024);
         public static string Stats()
         {
             if (!Ready || NativeBridge.CurveStats == null) return "Curva de profundidad: sin enganchar";
