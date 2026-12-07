@@ -76,7 +76,7 @@ namespace SilksongVR
     {
         static IEnumerable<MethodBase> TargetMethods()
         {
-            foreach (var t in new[] { typeof(UIManager), typeof(InControl.InputManager), typeof(InControl.InControlManager) })
+            foreach (var t in new[] { typeof(InControl.InputManager), typeof(InControl.InControlManager) })
             {
                 var m = AccessTools.Method(t, "OnApplicationFocus");
                 if (m != null && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(bool)) yield return m;
@@ -86,6 +86,71 @@ namespace SilksongVR
         static void Prefix(ref bool __0)
         {
             if (!__0 && Plugin.Rig != null && Plugin.Rig.Active) __0 = true;
+        }
+    }
+
+    // UIManager, al perder el foco, guarda el botón seleccionado del menú y lo quita; al recuperarlo, lo vuelve a poner.
+    // Antes se le decía «recupera el foco» también cuando lo perdía: restauraba una selección que nunca había guardado
+    // (vacía) y el menú se quedaba sin botón marcado, así que el mando no movía nada hasta elegir uno con el ratón (pasaba
+    // en la pantalla de título, porque SteamVR quita el foco a la ventana al arrancar). Con la VR activa no se le pasa
+    // ningún cambio de foco: la selección del menú no cambia.
+    [HarmonyPatch]
+    internal static class UiFocusPatch
+    {
+        static bool logged;
+
+        static MethodBase TargetMethod()
+        {
+            var m = AccessTools.Method(typeof(UIManager), "OnApplicationFocus");
+            return m != null && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(bool) ? m : null;
+        }
+
+        static bool Prepare() => TargetMethod() != null;
+
+        static bool Prefix(bool __0)
+        {
+            if (Plugin.Rig == null || !Plugin.Rig.Active) return true;
+            if (!logged)
+            {
+                logged = true;
+                Plugin.Log.LogInfo("La ventana " + (__0 ? "recupera" : "pierde") + " el foco con la VR activa: el menú del juego conserva su selección");
+            }
+            return false;
+        }
+    }
+
+    // Red de seguridad: si un menú del juego se queda sin botón seleccionado (por ejemplo, porque la ventana perdió el
+    // foco antes de arrancar la VR), al pulsar el mando se marca el botón por defecto del menú que está a la vista.
+    internal static class MenuSelectionGuard
+    {
+        static bool wasDirection;
+        static float nextLog;
+
+        public static void Tick(bool modMenuOpen)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return;
+            var sel = es.currentSelectedGameObject;
+            var pad = InputBridge.Pad;
+            bool dir = pad != null && pad.Direction.Vector.sqrMagnitude > 0.25f;
+            bool pressed = pad != null && ((dir && !wasDirection) || pad.Action1.WasPressed);
+            wasDirection = dir;
+            if (!pressed || (sel != null && sel.activeInHierarchy)) return;
+            if (modMenuOpen) return;  // el menú del mod tiene el mando
+            foreach (var ms in UnityEngine.Object.FindObjectsOfType<MenuScreen>())
+            {
+                if (ms == null || !ms.isActiveAndEnabled) continue;
+                var cg = ms.GetComponent<CanvasGroup>();
+                if (cg != null && (cg.alpha < 0.5f || !cg.interactable)) continue;
+                ms.HighlightDefault();
+                if (es.currentSelectedGameObject == null) continue;
+                if (Time.unscaledTime >= nextLog)
+                {
+                    nextLog = Time.unscaledTime + 10f;
+                    Plugin.Log.LogInfo("Menú del juego sin botón seleccionado: se marca el de por defecto de " + ms.name);
+                }
+                return;
+            }
         }
     }
 }

@@ -385,6 +385,7 @@ namespace SilksongVR
             // Marca de GPU del inicio del frame: lo que haya hasta la siguiente es el juego dibujándose (monitor).
             if (Active && NativeBridge.State() == NativeBridge.StateReady) NativeBridge.Mark(0);
             NativeBridge.DrainLog();
+            if (Active) MenuSelectionGuard.Tick(Menu != null && Menu.IsOpen);
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
             if (InputBridge.KeyDown(KeyCode.F9)) RequestBurst();
             if (Active && InputBridge.RecenterPressed()) { Recenter(); Plugin.Log.LogInfo("Recentrado pedido con atajo"); }
