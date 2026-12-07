@@ -464,8 +464,8 @@ namespace SilksongVR
             Mood.Amount = mood.Value;
             var fgDepth = Settings.AddFloat(Depth, "Foreground", "Profundidad del primer plano", 1f, 1f, 3f, 0.1f,
                 "Experimental. La decoración que hay delante de Hornet (plantas, rocas, columnas) sale más hacia ti: se dibuja con los "
-                + "ojos más separados que el resto. 100 % como el resto de la escena. No mueve nada del juego, pero dibuja la escena "
-                + "una vez más por ojo (cuesta rendimiento).", phase: 9, format: "0%");
+                + "ojos más separados que el resto, más cuanto más cerca está, en el mismo orden y con los mismos filtros que el juego. "
+                + "100 % como el resto de la escena. No mueve nada del juego.", phase: 9, format: "0%");
             fgDepth.Changed += () => EyeRenderer.Foreground = fgDepth.Value;
             EyeRenderer.Foreground = fgDepth.Value;
             Settings.AddAction(Head, "ComfortTest", "Probar empujón y viñeta", "Probar", EyeRenderer.TestComfort,

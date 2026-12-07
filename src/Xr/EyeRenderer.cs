@@ -105,71 +105,194 @@ namespace SilksongVR
         static float vignetteShown, camSpeed;
         static Vector3 lastCamPos;
         static bool haveCamPos;
-        // Ideas 5, tanda C: primer plano con más separación entre ojos (1 = como el resto). Sin mover nada del juego: la
-        // cámara principal no dibuja lo que está delante de z = ForegroundSplit (se le sube el near), y un CommandBuffer en
-        // la propia cámara, justo antes de sus efectos de imagen, dibuja esos objetos con sus materiales desde unos ojos más
-        // separados. Así el primer plano pasa por la corrección de color, el bloom y el resto como siempre.
+        // Ideas 5, tanda C: primer plano con más separación entre ojos (1 = como el resto), sin mover nada del juego.
+        // Unity pinta los objetos transparentes por sorting layer, orden en la capa, cola del material y, al final, de lejos
+        // a cerca. Aquí se calcula ese mismo orden y, desde el primer objeto del primer plano, el resto de la lista (la cola: el
+        // primer plano y lo que el juego pinta encima, como la viñeta oscura de Hornet o su luz) no entra en la pasada normal
+        // de la cámara (forceRenderingOff solo mientras Unity decide qué ve) y un CommandBuffer, justo después de los
+        // transparentes, la pinta en el mismo orden: el primer plano desde unos ojos más separados y lo demás desde los de
+        // siempre. Después vienen los efectos de imagen del juego como siempre, así que el color no cambia.
         // Intentos anteriores, descartados: (1) la imagen entera otra vez con más separación pegada donde había primer plano
         // (las capas translúcidas que cubren la pantalla hacían que todo saliera doble); (2) el primer plano con una cámara
-        // propia pegado al final (sin los filtros del juego: se perdía color y los velos oscuros quedaban encima).
+        // propia pegado al final (sin los filtros del juego: se perdía color); (3) el primer plano pintado lo último, encima de
+        // la viñeta de Hornet y de su luz (cambiaba de color y desentonaba).
         public static float Foreground = 1f;
         public const float ForegroundSplit = -1.5f;  // Hornet y el terreno están en z ≈ 0; la decoración de delante, de -1 a -24
-        static readonly List<Renderer> fgAll = new List<Renderer>(), fgDraw = new List<Renderer>();
-        static float fgNextScan;
-        static int fgScene = -1;
+        const float ForegroundRamp = 4f;             // la separación extra crece sin saltos entre z = -1,5 y z = -5,5
+        const int ForegroundMaxTail = 400;
+        struct FgItem { public Renderer r; public int layer, order, queue; public float d2, w; public bool cand, draw; }
+        static readonly List<Renderer> fgRenderers = new List<Renderer>();
+        static readonly List<FgItem> fgSorted = new List<FgItem>(), fgTail = new List<FgItem>();
+        static readonly List<Material> fgMats = new List<Material>();
+        static readonly System.Comparison<FgItem> fgCompare = (a, b) =>
+        {
+            if (a.layer != b.layer) return a.layer.CompareTo(b.layer);
+            if (a.order != b.order) return a.order.CompareTo(b.order);
+            if (a.queue != b.queue) return a.queue.CompareTo(b.queue);
+            return b.d2.CompareTo(a.d2);  // de lejos a cerca
+        };
+        static float fgNextScan, fgSceneStart;
+        static int fgSceneHandle = -1, fgFrame = -1, fgLoggedScene = -1, fgOverlay = int.MinValue, fgCount, fgLoose, fgPlayValue = int.MinValue;
+        static string fgPlayLayer = "-";
         static UnityEngine.Rendering.CommandBuffer fgCmd;
-        static bool loggedFg;
+        static Camera fgHideCam;
+        static bool fgHiding, fgHooked;
 
-        // Los renderers del primer plano de la escena (se buscan al cambiar de escena y cada 2 s).
+        // Los renderers de la escena (se buscan al cambiar de escena y cada 2 s).
         static void ScanForeground()
         {
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene == fgScene && Time.unscaledTime < fgNextScan) return;
-            fgScene = scene;
+            if (scene == fgSceneHandle && Time.unscaledTime < fgNextScan) return;
+            if (scene != fgSceneHandle) fgSceneStart = Time.unscaledTime;
+            fgSceneHandle = scene;
             fgNextScan = Time.unscaledTime + 2f;
-            fgAll.Clear();
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                if (r != null && r.bounds.center.z < ForegroundSplit)
-                    fgAll.Add(r);
+            fgRenderers.Clear();
+            fgRenderers.AddRange(Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
         }
 
-        static int SortKey(Renderer r, out int layer)
+        static int LayerValue(string name)
         {
-            layer = SortingLayer.GetLayerValueFromID(r.sortingLayerID);
-            var m = r.sharedMaterial;
-            return m != null ? m.renderQueue : 3000;
+            foreach (var l in SortingLayer.layers) if (l.name == name) return l.value;
+            return int.MaxValue;
         }
 
-        // Prepara el CommandBuffer del primer plano para un ojo: vista y proyección de los ojos separados y los objetos
-        // ordenados como los ordena Unity (cola del material, sorting layer, orden, y de lejos a cerca).
-        static UnityEngine.Rendering.CommandBuffer BuildForeground(Camera main, Matrix4x4 view, Matrix4x4 proj, Matrix4x4 backView, Matrix4x4 backProj)
+        // Una vez por fotograma: el orden de pintado de lo visible y la cola desde el primer objeto del primer plano.
+        // Primer plano: delante de z = ForegroundSplit, en una sorting layer no inferior a la del plano jugable (si no, el juego
+        // lo pinta detrás de Hornet y separarlo más haría que se contradijeran), por debajo de las capas de efectos (Vignette y
+        // siguientes), no pegado a la cámara y no tan grande como para tapar la pantalla (velos y nieblas se quedan como están).
+        static void PrepareForeground(Camera main)
         {
+            if (fgFrame == Time.frameCount) return;
+            fgFrame = Time.frameCount;
             ScanForeground();
+            if (fgOverlay == int.MinValue) fgOverlay = LayerValue("Vignette");
+            fgSorted.Clear();
+            fgTail.Clear();
+            int mask = main.cullingMask;
+            var camPos = main.transform.position;
+            float tanW = Mathf.Tan(main.fieldOfView * 0.5f * Mathf.Deg2Rad) * main.aspect;
+            int play = int.MinValue;
+            foreach (var r in fgRenderers)
+            {
+                if (r == null || !r.enabled || r.forceRenderingOff || !r.isVisible || !r.gameObject.activeInHierarchy) continue;
+                if ((mask & (1 << r.gameObject.layer)) == 0) continue;
+                // Partículas, estelas y demás no se pasan al CommandBuffer: se quedan en la pasada normal (se cuentan, por si alguna
+                // cae dentro de la cola y queda fuera de orden).
+                bool draw = r is SpriteRenderer || r is MeshRenderer || r is SkinnedMeshRenderer;
+                var m = r.sharedMaterial;
+                if (m == null || m.renderQueue <= 2500) continue;  // solo transparentes
+                var b = r.bounds;
+                int layer = SortingLayer.GetLayerValueFromID(r.sortingLayerID);
+                if (layer < fgOverlay && Mathf.Abs(b.center.z) < 1f && layer > play) play = layer;
+                bool cand = false;
+                float w = 0f;
+                if (draw && b.max.z < ForegroundSplit && layer < fgOverlay && !r.transform.IsChildOf(main.transform))
+                {
+                    float depth = b.center.z - camPos.z;
+                    cand = depth > 0.1f && b.size.x < 1.6f * depth * tanW;
+                    w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((ForegroundSplit - b.center.z) / ForegroundRamp));
+                }
+                fgSorted.Add(new FgItem { r = r, layer = layer, order = r.sortingOrder, queue = m.renderQueue, d2 = (b.center - camPos).sqrMagnitude, w = w, cand = cand, draw = draw });
+            }
+            fgSorted.Sort(fgCompare);
+            int first = -1;
+            fgCount = 0;
+            for (int i = 0; i < fgSorted.Count; i++)
+            {
+                var it = fgSorted[i];
+                it.cand = it.cand && it.layer >= play;
+                if (!it.cand) it.w = 0f;
+                fgSorted[i] = it;
+                if (it.cand) { fgCount++; if (first < 0) first = i; }
+            }
+            fgLoose = 0;
+            if (first >= 0 && fgSorted.Count - first <= ForegroundMaxTail)
+                for (int i = first; i < fgSorted.Count; i++)
+                {
+                    if (fgSorted[i].draw) fgTail.Add(fgSorted[i]);
+                    else fgLoose++;
+                }
+            if (play != fgPlayValue) { fgPlayValue = play; fgPlayLayer = play == int.MinValue ? "-" : LayerName(play); }
+            // Una vez por escena, cuando ya hay primer plano (o a los 5 s si no lo hay): al cargar aún no se ha visto nada.
+            if (fgLoggedScene != fgSceneHandle && (fgCount > 0 || Time.unscaledTime > fgSceneStart + 5f))
+            {
+                fgLoggedScene = fgSceneHandle;
+                var sb = new System.Text.StringBuilder();
+                sb.Append("Primer plano: ").Append(fgCount).Append(" objetos, cola de ").Append(fgTail.Count).Append(" (de ")
+                  .Append(fgSorted.Count).Append(" transparentes visibles); capa del plano jugable = ").Append(fgPlayLayer)
+                  .Append("; partículas u otros dentro de la cola, sin reordenar: ").Append(fgLoose);
+                int shown = 0;
+                foreach (var it in fgTail)
+                {
+                    if (shown++ >= 14) { sb.Append("\n  …"); break; }
+                    sb.Append("\n  ").Append(it.cand ? "[1er plano] " : "[encima]    ").Append(it.r.name).Append(" | ")
+                      .Append(LayerName(it.layer)).Append('/').Append(it.order).Append(" cola=").Append(it.queue)
+                      .Append(" z=").Append(it.r.bounds.center.z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                Plugin.Log.LogInfo(sb.ToString());
+            }
+        }
+
+        static string LayerName(int value)
+        {
+            foreach (var l in SortingLayer.layers) if (l.value == value) return l.name;
+            return value.ToString();
+        }
+
+        // Saca la cola de la pasada normal: solo hasta que Unity ha decidido qué dibuja (onPreRender va después del
+        // culling), y entonces se devuelve todo a su estado para que el CommandBuffer pueda pintarlo.
+        static void HideTail(Camera cam)
+        {
+            if (!fgHooked) { fgHooked = true; Camera.onPreRender += c => { if (fgHiding && c == fgHideCam) ShowTail(); }; }
+            fgHideCam = cam;
+            foreach (var it in fgTail) if (it.r != null) it.r.forceRenderingOff = true;
+            fgHiding = true;
+        }
+
+        static void ShowTail()
+        {
+            if (!fgHiding) return;
+            fgHiding = false;
+            foreach (var it in fgTail) if (it.r != null) it.r.forceRenderingOff = false;
+        }
+
+        // El CommandBuffer de un ojo: la cola en orden, el primer plano con la separación multiplicada (sube de 1 a Foreground
+        // con la distancia al plano jugable) y lo demás con la vista normal.
+        static UnityEngine.Rendering.CommandBuffer BuildForeground(Vector3 eyeOff, float sepUpm, Vector3 headUnits, Matrix4x4 view, float dz,
+            float n, float f, float halfH, float aspect, float dist, float eyeDist, float planeZ, Matrix4x4 eyeView, Matrix4x4 eyeProj)
+        {
             if (fgCmd == null) fgCmd = new UnityEngine.Rendering.CommandBuffer { name = "SilksongVR foreground" };
             fgCmd.Clear();
-            fgDraw.Clear();
-            int mask = main.cullingMask;
-            foreach (var r in fgAll)
-                if (r != null && r.enabled && r.gameObject.activeInHierarchy && (mask & (1 << r.gameObject.layer)) != 0 && r.sharedMaterial != null)
-                    fgDraw.Add(r);
-            fgDraw.Sort((a, b) =>
+            float lastK = -1f;
+            foreach (var it in fgTail)
             {
-                int qa = SortKey(a, out int la), qb = SortKey(b, out int lb);
-                if (qa != qb) return qa.CompareTo(qb);
-                if (la != lb) return la.CompareTo(lb);
-                if (a.sortingOrder != b.sortingOrder) return a.sortingOrder.CompareTo(b.sortingOrder);
-                return b.bounds.center.z.CompareTo(a.bounds.center.z);  // más lejos (z mayor) primero
-            });
-            fgCmd.SetViewProjectionMatrices(view, proj);
-            foreach (var r in fgDraw)
-            {
-                var mats = r.sharedMaterials;
-                for (int k = 0; k < mats.Length; k++)
-                    if (mats[k] != null) fgCmd.DrawRenderer(r, mats[k], k);
+                if (it.r == null) continue;
+                float k = 1f + (Foreground - 1f) * it.w;
+                if (Mathf.Abs(k - lastK) > 0.005f)
+                {
+                    lastK = k;
+                    if (it.w <= 0f) fgCmd.SetViewProjectionMatrices(eyeView, eyeProj);
+                    else
+                    {
+                        var l = eyeOff * (sepUpm * k) + headUnits;
+                        fgCmd.SetViewProjectionMatrices(Matrix4x4.TRS(new Vector3(-l.x, -l.y, -dz), Quaternion.identity, Vector3.one) * view,
+                            EyeProjection(n, f, halfH, aspect, dist, l.x, l.y, eyeDist, planeZ));
+                    }
+                }
+                it.r.GetSharedMaterials(fgMats);
+                for (int s = 0; s < fgMats.Count; s++)
+                    if (fgMats[s] != null) fgCmd.DrawRenderer(it.r, fgMats[s], s);
             }
-            fgCmd.SetViewProjectionMatrices(backView, backProj);
+            fgCmd.SetViewProjectionMatrices(eyeView, eyeProj);
             return fgCmd;
         }
+
+        static bool loggedFgError;
+        static void LogFgError(System.Exception ex) { if (!loggedFgError) { loggedFgError = true; Plugin.Log.LogWarning("Primer plano: " + ex); } }
+
+        public static string ForegroundStatus() => Foreground > 1.01f
+            ? "Primer plano ×" + Foreground.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ": " + fgCount + " objetos, cola " + fgTail.Count + " (+" + fgLoose + " sin reordenar), capa jugable " + fgPlayLayer
+            : "Primer plano: desactivado";
 
         // Asomarse: el head tracking crece cuanto más te inclinas hacia la pantalla (hasta 1 + 2·Lean veces).
         public static float Lean;
@@ -345,7 +468,8 @@ namespace SilksongVR
                     GL.Clear(true, true, Color.black);
                     RenderTexture.active = old;
 
-                    bool fg = Foreground > 1.01f && !lastFlat && !frozen && main.isActiveAndEnabled && eyeDist + ForegroundSplit > 0.5f;
+                    bool fg = Foreground > 1.01f && !lastFlat && !frozen && main.isActiveAndEnabled;
+                    if (fg) { try { PrepareForeground(main); } catch (System.Exception ex) { fgTail.Clear(); LogFgError(ex); } fg = fgTail.Count > 0; }
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
@@ -356,8 +480,6 @@ namespace SilksongVR
                         // También las propiedades near/far, no solo la matriz: Unity las usa para descartar objetos, y si se
                         // quedan sin mover hay una franja que ninguna cámara dibuja (comprobado con F11: un objeto junto al
                         // corte desaparecía, salía borroso o nítido según la distancia de la cabeza).
-                        // Con el primer plano aparte, la principal no dibuja lo que está delante del corte.
-                        if (fg && cam == main) n = Mathf.Max(n, eyeDist + ForegroundSplit);
                         cam.nearClipPlane = n;
                         cam.farClipPlane = f;
                         bool bg = cam.name.IndexOf("Blur", System.StringComparison.OrdinalIgnoreCase) >= 0;
@@ -376,19 +498,18 @@ namespace SilksongVR
                             {
                                 try
                                 {
-                                    // Los ojos del primer plano: más separados, misma cabeza y misma distancia.
-                                    var fl = (eye - headLocal) * (sep * Foreground * unitsPerMetre) + headUnits;
-                                    float fn = Mathf.Max(savedNear + dz, 0.05f);
-                                    var fView = Matrix4x4.TRS(new Vector3(-fl.x, -fl.y, -dz), Quaternion.identity, Vector3.one) * view;
-                                    var fProj = EyeProjection(fn, f, halfH, aspect, dist, fl.x, fl.y, eyeDist, planeZ);
-                                    fgBuf = BuildForeground(cam, fView, fProj, eyeView, eyeProj);
-                                    cam.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, fgBuf);
-                                    if (!loggedFg) { loggedFg = true; Plugin.Log.LogInfo("Primer plano: " + fgDraw.Count + " objetos delante de z = " + ForegroundSplit + " (de " + fgAll.Count + " en la escena)"); }
+                                    fgBuf = BuildForeground(eye - headLocal, sep * unitsPerMetre, headUnits, view, dz, n, f, halfH, aspect, dist, eyeDist, planeZ, eyeView, eyeProj);
+                                    cam.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterForwardAlpha, fgBuf);
+                                    HideTail(cam);
                                 }
-                                catch (System.Exception ex) { fgBuf = null; if (!loggedFg) { loggedFg = true; Plugin.Log.LogWarning("Primer plano: " + ex); } }
+                                catch (System.Exception ex) { ShowTail(); if (fgBuf != null) cam.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterForwardAlpha, fgBuf); fgBuf = null; LogFgError(ex); }
                             }
                             try { cam.Render(); }
-                            finally { if (fgBuf != null) cam.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, fgBuf); }
+                            finally
+                            {
+                                ShowTail();
+                                if (fgBuf != null) cam.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterForwardAlpha, fgBuf);
+                            }
                             cam.targetTexture = savedTarget;
                         }
                         else
