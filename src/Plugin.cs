@@ -443,6 +443,23 @@ namespace SilksongVR
                 + "profundidad en el espacio. 0 % apagadas. Solo con el modo de imagen Steady.", phase: 9, format: "0%");
             dust.Changed += () => { XrRig.Particles = dust.Value; Rig?.ApplyStage(); };
             XrRig.Particles = dust.Value;
+            // Ideas 5, tanda A
+            var punch = Settings.AddFloat(Depth, "Punch", "Empujón en los golpes", 0.5f, 0f, 1f, 0.1f,
+                "Al golpear a un enemigo (suave) y al recibir daño (fuerte), la escena sale un instante hacia ti y vuelve, como un "
+                + "impacto. No cambia el encuadre ni nada del juego. 0 % lo quita.", phase: 9, format: "0%");
+            punch.Changed += () => EyeRenderer.Punch = punch.Value;
+            EyeRenderer.Punch = punch.Value;
+            var vignette = Settings.AddFloat(Head, "Vignette", "Viñeta de confort", 0f, 0f, 1f, 0.1f,
+                "Cuando la cámara del juego se mueve muy deprisa (caídas largas, desplazamientos rápidos), oscurece los bordes de "
+                + "la imagen y los aclara al pararse. Ayuda si te mareas. 0 % la quita.", phase: 9, format: "0%");
+            vignette.Changed += () => EyeRenderer.Vignette = vignette.Value;
+            EyeRenderer.Vignette = vignette.Value;
+            var lean = Settings.AddFloat(Head, "Lean", "Asomarse al acercarte", 0f, 0f, 1f, 0.1f,
+                "Con movimientos pequeños el head tracking va igual; cuanto más te inclinas hacia la pantalla, más mueve la escena "
+                + "(hasta el triple al 100 %), para asomarte por las esquinas sin que el resto del tiempo se mueva de más.",
+                phase: 9, format: "0%");
+            lean.Changed += () => EyeRenderer.Lean = lean.Value;
+            EyeRenderer.Lean = lean.Value;
             // Partículas: pestaña propia
             const string Parts = "Partículas";
             void Part(Setting st, Action apply) { st.Changed += () => { apply(); Rig?.ApplyStage(); }; apply(); }
@@ -505,11 +522,12 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Stage.PopOut", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.Text", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
-                "Head tracking.Scale", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
+                "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
+            Settings.Layout("Confort", "Head tracking.Vignette");
             Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
             Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze");

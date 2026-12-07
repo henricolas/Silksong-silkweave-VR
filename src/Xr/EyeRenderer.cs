@@ -66,6 +66,19 @@ namespace SilksongVR
         public static float Zoom = 1f;
         public static float BackgroundDepth = 1f;
 
+        // Ideas 5, tanda A.
+        // Empujón: en golpes y daño la escena sale un instante hacia ti (un pulso de «Salir de la pantalla») y vuelve.
+        public static float Punch;
+        static float punchTarget, punchShown;
+        public static void Kick(float strength) { if (Punch > 0f) punchTarget = Mathf.Max(punchTarget, Mathf.Clamp01(strength)); }
+        // Viñeta de confort: oscurece los bordes cuando la cámara del juego va muy deprisa.
+        public static float Vignette;
+        static float vignetteShown;
+        static Vector3 lastCamPos;
+        static bool haveCamPos;
+        // Asomarse: el head tracking crece cuanto más te inclinas hacia la pantalla (hasta 1 + 2·Lean veces).
+        public static float Lean;
+
         // true mientras se renderizan los ojos (para parches y diagnóstico).
         public static bool InEyeRender;
 
@@ -168,6 +181,13 @@ namespace SilksongVR
             float unitsPerMetre = 2f * halfH * aspect / Mathf.Max(0.1f, stageWidth);
             float planeZ = PopOut * dist;
             float gFar = 1f - (dist + planeZ) / (dist + Far);
+            // Empujón: sube rápido (30 ms) y baja en ~150 ms. Solo cambia el plano que cae en la pantalla: la cámara del juego
+            // y el encuadre de Hornet no cambian. El 3D automático se calcula con el plano sin empujón.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            punchTarget *= Mathf.Exp(-dt / 0.15f);
+            punchShown = Mathf.Lerp(punchShown, punchTarget, 1f - Mathf.Exp(-dt / 0.03f));
+            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) planeZ += punchShown * Punch * 0.12f * dist;
+            UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
             float sep = Separation;
             // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
             // fondo aplicada), entre 0,3 y 2,5, y con un paso suave de una sala a otra.
@@ -191,6 +211,8 @@ namespace SilksongVR
             // Movimiento de la cabeza en unidades del juego, igual para los dos ojos. Con ClampToRoom no deja que el centro de
             // la vista salga de los límites de la sala que usa la propia cámara del juego (CameraController).
             var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
+            // Asomarse: a partir de 5 cm hacia la pantalla la ganancia crece, y llega al máximo a 35 cm.
+            if (Lean > 0f) headUnits *= 1f + 2f * Lean * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((headLocal.z - 0.05f) / 0.3f));
             if (ClampToRoom) headUnits = ClampHead(gc, main.transform.position, headUnits);
             // Cinemáticas en 2D: el vídeo está en el plano jugable; sin separación ni movimiento de cabeza queda plano y quieto.
             if ((MonoCinematics && gc.IsInCinematic) || Flat) { sep = 0f; headUnits = Vector3.zero; }
@@ -262,6 +284,7 @@ namespace SilksongVR
                     }
 
                     if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
+                    if (vignetteShown > 0.005f) DrawVignette(rt, vignetteShown);
                     WorldMs += Lap();
 
                     if (hud != null && hud.isActiveAndEnabled)
@@ -331,6 +354,60 @@ namespace SilksongVR
             GL.End();
             GL.PopMatrix();
             RenderTexture.active = old;
+        }
+
+        // Velocidad de la cámara del juego en anchos de su encuadre por segundo. Correr es ~0,3; de 0,6 a 1,6 la viñeta va
+        // de nada a toda. Sube en ~0,15 s y baja en ~0,5 s. Los saltos de cámara (cambio de sala) no cuentan.
+        static void UpdateVignette(Vector3 camPos, float viewWidth, float dt)
+        {
+            float target = 0f;
+            if (haveCamPos && dt > 0.0001f && Vignette > 0f)
+            {
+                float moved = new Vector2(camPos.x - lastCamPos.x, camPos.y - lastCamPos.y).magnitude;
+                if (moved < viewWidth * 0.3f)
+                {
+                    float speed = moved / dt / Mathf.Max(1f, viewWidth);
+                    target = Mathf.Clamp01((speed - 0.6f) / 1.0f) * Vignette;
+                }
+            }
+            lastCamPos = camPos;
+            haveCamPos = true;
+            vignetteShown = Mathf.Lerp(vignetteShown, target, 1f - Mathf.Exp(-dt / (target > vignetteShown ? 0.15f : 0.5f)));
+        }
+
+        // Viñeta: degradados negros desde los cuatro bordes hacia dentro (hasta un 30 % del lado), igual en los dos ojos.
+        static void DrawVignette(RenderTexture rt, float amount)
+        {
+            EnsureMaskMat();
+            var old = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0, rt.width, 0, rt.height);
+            maskMat.SetPass(0);
+            float w = rt.width, h = rt.height, a = Mathf.Clamp01(amount) * 0.9f;
+            float bx = w * 0.3f * Mathf.Clamp01(amount * 1.3f), by = h * 0.3f * Mathf.Clamp01(amount * 1.3f);
+            var dark = new Color(0, 0, 0, a);
+            var clear = new Color(0, 0, 0, 0);
+            GL.Begin(GL.QUADS);
+            // izquierda, derecha, abajo, arriba
+            GL.Color(dark); GL.Vertex3(0, 0, 0); GL.Color(clear); GL.Vertex3(bx, 0, 0); GL.Vertex3(bx, h, 0); GL.Color(dark); GL.Vertex3(0, h, 0);
+            GL.Color(clear); GL.Vertex3(w - bx, 0, 0); GL.Color(dark); GL.Vertex3(w, 0, 0); GL.Vertex3(w, h, 0); GL.Color(clear); GL.Vertex3(w - bx, h, 0);
+            GL.Color(dark); GL.Vertex3(0, 0, 0); GL.Vertex3(w, 0, 0); GL.Color(clear); GL.Vertex3(w, by, 0); GL.Vertex3(0, by, 0);
+            GL.Color(clear); GL.Vertex3(0, h - by, 0); GL.Vertex3(w, h - by, 0); GL.Color(dark); GL.Vertex3(w, h, 0); GL.Vertex3(0, h, 0);
+            GL.End();
+            GL.PopMatrix();
+            RenderTexture.active = old;
+        }
+
+        static void EnsureMaskMat()
+        {
+            if (maskMat != null) return;
+            maskMat = new Material(Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
+            maskMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            maskMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            maskMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+            maskMat.SetInt("_ZWrite", 0);
+            maskMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
         }
 
         // Frustum descentrado para un ojo desplazado (eyeX, eyeY) y a eyeDist del plano z = 0, que hace caer el rectángulo

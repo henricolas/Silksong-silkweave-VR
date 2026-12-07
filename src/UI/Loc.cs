@@ -12,7 +12,7 @@ namespace SilksongVR
         {
             { "Stage", "Stage" }, { "Profundidad", "Depth" }, { "Head tracking", "Head tracking" }, { "Imagen", "Picture" },
             { "Sala", "Room" }, { "Desarrollo", "Developer" }, { "Menú", "Menu" },
-            { "Pantalla", "Screen" }, { "Vista", "View" }, { "3D", "3D" }, { "HUD", "HUD" }, { "Luz", "Light" },
+            { "Pantalla", "Screen" }, { "Vista", "View" }, { "3D", "3D" }, { "HUD", "HUD" }, { "Luz", "Light" }, { "Confort", "Comfort" },
             { "Rendimiento", "Performance" }, { "Atajos", "Shortcuts" }, { "VR", "VR" }, { "Diagnóstico", "Diagnostics" }, { "Partículas", "Particles" },
         };
 
@@ -88,6 +88,9 @@ namespace SilksongVR
             { "Sala.EyeHeight", new[] { "Eye height above the floor", "Where the virtual floor is: about 1.2 m seated, 1.6 m standing, less if you play reclined. Measured from the last recentre." } },
 
             { "Desarrollo.VrStatus", new[] { "VR status", "OpenXR status. If it fails, the reason shows here after pressing VR, and in BepInEx/LogOutput.log." } },
+            { "Profundidad.Punch", new[] { "Hit punch", "When you hit an enemy (lightly) or take damage (strongly), the scene jumps towards you for an instant and goes back, like an impact. It doesn't change the framing or anything in the game. 0 % turns it off." } },
+            { "Head tracking.Vignette", new[] { "Comfort vignette", "When the game camera moves very fast (long falls, fast travel), darkens the edges of the picture and clears them when it stops. Helps if you get motion sick. 0 % turns it off." } },
+            { "Head tracking.Lean", new[] { "Lean in to peek", "Small movements work as usual; the more you lean towards the screen, the more the scene moves (up to three times at 100 %), so you can peek around corners without the scene moving too much the rest of the time." } },
             { "Desarrollo.AutoStart", new[] { "Start VR with the game", "Starts VR on its own when the game opens, without pressing \"VR\". Needs SteamVR (or Virtual Desktop) running." } },
             { "Desarrollo.VrTest", new[] { "VR", "Starts or stops VR: the game in 3D inside the headset. Needs SteamVR (or Virtual Desktop) running and the headset on. The game keeps showing on the monitor too.", "Start / stop" } },
             { "Desarrollo.TestPattern", new[] { "Test pattern", "Sends the Phase 4 pattern to the headset (red to the left eye, blue to the right, white mark at the top left) instead of the game." } },
