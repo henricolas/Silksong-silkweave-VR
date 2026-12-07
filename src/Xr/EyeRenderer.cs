@@ -70,7 +70,18 @@ namespace SilksongVR
         // Empujón: en golpes y daño la escena sale un instante hacia ti (un pulso de «Salir de la pantalla») y vuelve.
         public static float Punch;
         static float punchTarget, punchShown;
-        public static void Kick(float strength) { if (Punch > 0f) punchTarget = Mathf.Max(punchTarget, Mathf.Clamp01(strength)); }
+        public static void Kick(float strength) { kicks++; if (Punch > 0f) punchTarget = Mathf.Max(punchTarget, Mathf.Clamp01(strength)); }
+        // Para el log cada 5 s: golpes recibidos y máximos de velocidad, viñeta y empujón.
+        static int kicks;
+        static float maxSpeed, maxVignette, maxPunch, maxPlaneShift;
+        public static string ComfortReport()
+        {
+            string r = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Confort (5 s): opciones empujón {0:0%} viñeta {1:0%}; golpes {2}, empujón máx {3:0%} (plano {4:F2} uds), velocidad máx {5:F2} anchos/s, viñeta máx {6:0%}",
+                Punch, Vignette, kicks, maxPunch, maxPlaneShift, maxSpeed, maxVignette);
+            kicks = 0; maxSpeed = maxVignette = maxPunch = maxPlaneShift = 0f;
+            return r;
+        }
         // Viñeta de confort: oscurece los bordes cuando la cámara del juego va muy deprisa.
         public static float Vignette;
         static float vignetteShown, camSpeed;
@@ -186,7 +197,8 @@ namespace SilksongVR
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             punchTarget *= Mathf.Exp(-dt / 0.22f);
             punchShown = Mathf.Lerp(punchShown, punchTarget, 1f - Mathf.Exp(-dt / 0.03f));
-            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) planeZ += punchShown * Punch * 0.35f * dist;
+            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) { planeZ += punchShown * Punch * 0.35f * dist; maxPlaneShift = Mathf.Max(maxPlaneShift, punchShown * Punch * 0.35f * dist); }
+            maxPunch = Mathf.Max(maxPunch, punchShown * Punch);
             UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
             float sep = Separation;
             // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
@@ -376,12 +388,14 @@ namespace SilksongVR
             }
             lastCamPos = camPos;
             haveCamPos = true;
+            maxSpeed = Mathf.Max(maxSpeed, camSpeed);
             vignetteShown = Mathf.Lerp(vignetteShown, target, 1f - Mathf.Exp(-dt / (target > vignetteShown ? 0.15f : 0.5f)));
         }
 
         // Viñeta: degradados negros desde los cuatro bordes hacia dentro (hasta un 30 % del lado), igual en los dos ojos.
         static void DrawVignette(RenderTexture rt, float amount)
         {
+            maxVignette = Mathf.Max(maxVignette, amount);
             EnsureMaskMat();
             var old = RenderTexture.active;
             RenderTexture.active = rt;
