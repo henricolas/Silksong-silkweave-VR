@@ -386,6 +386,7 @@ Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersi
 
 **Descartado:**
 - **Relieve de personajes y Profundidad del primer plano.** Movían transforms del juego durante el render y, al devolverlos, rompían la interpolación de Rigidbody2D: Hornet iba lenta y a tirones. Se quitaron. Regla desde entonces: **no mover transforms del mundo durante el render**; solo los de HudCamera, que no tienen física (ver `docs/game-notes.md`).
+- **Profundidad del primer plano sin mover objetos (ronda 5, cuatro versiones)**: (1) la imagen entera otra vez con más separación pegada donde había primer plano: salía doble; (2) el primer plano con una cámara propia pegado al final: perdía los filtros de color del juego; (3) el primer plano dibujado dentro de la cámara del juego antes de sus efectos: quedaba encima de la viñeta oscura y la luz de Hornet (otro color); (4) rehacer el orden de pintado de Unity para la cola del primer plano: parpadeo, porque la cola cambia en cada frame y el orden copiado no coincide del todo. Conclusión: **partir el render del mundo cambia el orden de las capas transparentes**; más profundidad para lo cercano solo puede venir de la cámara (perspectiva, reparto entre fondo y resto) o de deformar los vértices en la GPU.
 - **Ronda 4 de ideas**: ninguna convenció; se priorizó la legibilidad de los textos.
 - **Seguimiento ocular para la profundidad automática**: la profundidad automática se basa en la medida de cada sala, no en hacia dónde miras.
 
