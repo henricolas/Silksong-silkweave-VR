@@ -407,8 +407,6 @@ namespace SilksongVR
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
                         HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
-                        // Cristal esmerilado detrás de los textos sueltos, donde acaba cada uno en este ojo.
-                        TextFrost.Draw(big);
                         if (relief)
                         {
                             var gpu = GL.GetGPUProjectionMatrix(hud.projectionMatrix, true);
