@@ -168,6 +168,11 @@ namespace SilksongVR
         static int lastWidth;
         static float lastStageWidth;
         static bool lastFlat;
+        // Para SceneV y SceneViewport: distancia de los ojos y del encuadre al plano jugable, media altura de la ventana en el
+        // plano jugable, proporción, centro de la cámara del juego y si la curva de lo cercano se aplicó en el último ojo.
+        static float lastDist = 1f, lastFrameDist = 1f, lastHalfH = 1f, lastAspect = 1f;
+        static Vector2 lastCamXY;
+        static bool lastCurveOn;
 
         // Ideas 3: separación en el stage del fondo más lejano (que dibuja BlurCamera, con su propia profundidad) dividida
         // entre la distancia real de los ojos. 1 = los ojos tendrían que ir paralelos; más, mirar hacia fuera. -1 sin datos.
@@ -213,6 +218,30 @@ namespace SilksongVR
                 sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, " z={0:+0;-0;0}: {1:F1} px, se ve a {2};", z, dPx, seen);
             }
             return sb.ToString();
+        }
+
+        // Profundidad con la que se ve un punto del mundo a la altura z (z = 0 el plano jugable), en la escala de HudLayers:
+        // separación cruzada en la pantalla / IPD (0 sobre la pantalla, 1 a medio camino hacia ti). La misma cuenta que la
+        // GPU: proyección de cada ojo, fondo de BlurCamera con su separación y la curva de lo cercano (la separación de lo
+        // que está delante del plano jugable se multiplica por 1 + NearBoost · smoothstep(−z / ramp)).
+        public static bool SceneDepthReady => lastWidth != 0 && lastIpd > 0.001f && lastHalfW > 0f && lastStageWidth > 0.01f && !lastFlat;
+        public static float SceneV(float z)
+        {
+            if (!SceneDepthReady) return 0f;
+            z = Mathf.Max(z, -0.95f * lastDist);
+            float v = (PlaneX(0, z) - PlaneX(1, z)) / (2f * lastHalfW) * lastStageWidth / lastIpd;
+            if (z > lastCut) v *= BackgroundDepth;
+            if (lastCurveOn && z < 0f) v *= 1f + NearBoost * Mathf.SmoothStep(0f, 1f, -z / (0.25f * lastFrameDist));
+            return v;
+        }
+
+        // Dónde cae en la imagen (0..1, como un viewport) un punto del mundo visto desde el centro de los ojos: la ventana al
+        // mundo es la del juego en el plano jugable, pero con la perspectiva los ojos están más cerca y lo de delante se ve
+        // más grande y más apartado del centro que en la cámara del juego.
+        public static Vector2 SceneViewport(Vector3 p)
+        {
+            float k = lastDist / Mathf.Max(0.05f, lastDist + p.z);
+            return new Vector2(0.5f + (p.x - lastCamXY.x) * k / (2f * lastHalfH * lastAspect), 0.5f + (p.y - lastCamXY.y) * k / (2f * lastHalfH));
         }
 
         static float PlaneX(int i, float z)
@@ -312,6 +341,11 @@ namespace SilksongVR
             lastWidth = rt0.width;
             lastStageWidth = stageWidth;
             lastFlat = (MonoCinematics && gc.IsInCinematic) || Flat;
+            lastDist = dist;
+            lastFrameDist = frameDist;
+            lastHalfH = halfH;
+            lastAspect = aspect;
+            lastCamXY = main.transform.position;
             // Movimiento de la cabeza en unidades del juego, igual para los dos ojos. Con ClampToRoom no deja que el centro de
             // la vista salga de los límites de la sala que usa la propia cámara del juego (CameraController).
             var headUnits = headLocal * (HeadScale < 0f ? unitsPerMetre : HeadScale);
@@ -353,6 +387,7 @@ namespace SilksongVR
 
                     bool curve = NearBoost > 0.01f && DepthCurve.Ready && !lastFlat && !frozen && sep > 0.001f;
                     bool shadow = Shadow > 0.01f && DepthCurve.ShadowReady && !lastFlat && !frozen;
+                    lastCurveOn = curve;
                     if (i == 0) UpdateShadowDir();
                     foreach (var cam in worldCams)
                     {
@@ -433,16 +468,6 @@ namespace SilksongVR
                         // Profundidad del plano jugable (z = 0) en la escala de HudLayers: separación cruzada / IPD.
                         HudLayers.PlayPlane = hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0]
                             ? (PlaneX(0, 0f) - PlaneX(1, 0f)) / (2f * lastHalfW) * stageWidth / hudIpd : 0f;
-                        // Y la de lo más cercano de la sala (lo que no recorta la cámara), con la separación extra que le da la
-                        // curva de profundidad: los textos sueltos no deben quedar detrás de lo que tapan.
-                        if (hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0])
-                        {
-                            float zn = Mathf.Max(Mathf.Min(Near, -0.01f), -(camDist - main.nearClipPlane) + 0.5f);
-                            float boost = NearBoost > 0.01f && DepthCurve.Ready && sep > 0.001f
-                                ? NearBoost * Mathf.SmoothStep(0f, 1f, -zn / (0.25f * frameDist)) : 0f;
-                            HudLayers.NearPlane = (PlaneX(0, zn) - PlaneX(1, zn)) / (2f * lastHalfW) * stageWidth / hudIpd * (1f + boost);
-                        }
-                        else HudLayers.NearPlane = HudLayers.PlayPlane;
                         // El HUD y la UI se dibujan al tamaño de la pantalla, el mismo que usa el juego para el monitor.
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
@@ -455,7 +480,7 @@ namespace SilksongVR
                         // que HudLayers: separación = IPD · v; cada unidad de profundidad delante de la referencia suma
                         // 0,05 · Relief · FocusGain a v (hasta FocusRange unidades; a más del doble, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
-                        HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
+                        HudLayers.ReliefOn = relief;  // con él, HudLayers lleva los textos a la profundidad de referencia, donde no los mueve
                         MapRelief.Render(hud, i, lastFlat ? 0f : hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         if (relief)

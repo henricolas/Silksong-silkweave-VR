@@ -277,8 +277,9 @@ namespace SilksongVR
             Settings.AddFloat(Depth, "HudInset", "Acercar el HUD al centro", 0f, 0f, 0.6f, 0.02f,
                 "Mueve el HUD de la esquina hacia el centro de la pantalla para que quede dentro de la vista y se lea mejor.", phase: 9, format: "0%");
             Settings.AddFloat(Depth, "Text", "Profundidad de los textos", 0.05f, -0.5f, 0.5f, 0.05f,
-                "Diálogos, carteles del mundo («ASCEND») y nombres de zona y personaje. Siguen al plano jugable (donde está Hornet) "
-                + "en vez de quedarse en la pantalla: 0 a la misma distancia que Hornet, positivo un poco más cerca de ti, negativo más lejos.", phase: 9);
+                "Diálogos, carteles del mundo («ASCEND») y nombres de zona y personaje. Con «Textos según la escena»: cuánto más "
+                + "cerca de ti que lo que tienen debajo. Si no, siguen al plano jugable (donde está Hornet): 0 a la misma distancia "
+                + "que Hornet, positivo un poco más cerca de ti, negativo más lejos.", phase: 9);
             Settings.AddFloat(Depth, "DialogSize", "Tamaño de los diálogos", 1f, 0.4f, 1.2f, 0.05f,
                 "Agranda o encoge los cuadros de diálogo (también los de sí/no y los mensajes de recuerdos), desde el centro de arriba de la pantalla.", phase: 9, format: "0%");
             Settings.AddFloat(Depth, "DialogLower", "Bajar los diálogos", 0f, 0f, 0.6f, 0.02f,
@@ -538,17 +539,23 @@ namespace SilksongVR
                 phase: 9, format: "0%");
             lean.Changed += () => EyeRenderer.Lean = lean.Value;
             EyeRenderer.Lean = lean.Value;
-            var tFloor = Settings.AddBool(Depth, "TextFloor", "Textos sueltos delante del primer plano", true,
-                "Los nombres de zona, los carteles del mundo («ASCEND»), los mensajes de recuerdos y de la aguja y los avisos se "
-                + "dibujan encima de todo: si quedan detrás de lo que tapan (las plantas y rocas de delante, que con la profundidad "
-                + "de lo cercano salen mucho) no hay forma de enfocarlos. Con esto nunca quedan detrás de lo más cercano de la sala. "
-                + "Los diálogos con recuadro se quedan como estén.", phase: 9);
-            tFloor.Changed += () => HudLayers.TextFloor = tFloor.Value;
-            HudLayers.TextFloor = tFloor.Value;
+            var tScene = Settings.AddBool(Depth, "TextScene", "Textos según la escena", true,
+                "Cada texto (carteles del mundo como «SPEAK» o «ASCEND», nombres de zona, mensajes, avisos y diálogos) se ve un "
+                + "poco por delante de lo más cercano que tiene debajo, y los carteles de un personaje u objeto a su misma "
+                + "distancia. Los textos se dibujan encima de todo: si su profundidad los deja detrás de lo que tapan, la vista no "
+                + "consigue juntarlos y cuesta mucho enfocarlos. Tiene prioridad sobre «Textos sin profundidad».", phase: 9);
+            tScene.Changed += () => HudLayers.TextScene = tScene.Value;
+            HudLayers.TextScene = tScene.Value;
+            var tMin = Settings.AddFloat(Depth, "TextMinDistance", "Textos: distancia mínima", 1f, 0.5f, 3f, 0.1f,
+                "Con «Textos según la escena», lo más cerca de ti que puede verse un texto, en metros, aunque lo que tenga "
+                + "debajo salga más (por ejemplo las plantas del primer plano con mucha profundidad de lo cercano).",
+                phase: 9, format: "0.0", unit: " m");
+            tMin.Changed += () => HudLayers.TextMinDistance = tMin.Value;
+            HudLayers.TextMinDistance = tMin.Value;
             var tFlat = Settings.AddBool(Depth, "TextFlat", "Textos sin profundidad", false,
                 "Quita toda la profundidad a los textos: diálogos, carteles del mundo («ASCEND»), nombres de zona, mensajes de "
                 + "recuerdos y de la aguja y avisos se ven en el plano de la pantalla, igual en los dos ojos, sin el ajuste de "
-                + "profundidad de los textos, sin el relieve del HUD y sin ponerlos delante del primer plano (que deja de usarse).",
+                + "profundidad de los textos y sin el relieve del HUD. Solo con «Textos según la escena» apagada.",
                 phase: 9);
             tFlat.Changed += () => HudLayers.TextFlat = tFlat.Value;
             HudLayers.TextFlat = tFlat.Value;
@@ -635,7 +642,7 @@ namespace SilksongVR
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
             Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
-                "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.TextFloor", "Profundidad.DialogSize", "Profundidad.DialogLower");
+                "Profundidad.TextScene", "Profundidad.TextMinDistance", "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
                 "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
             Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");

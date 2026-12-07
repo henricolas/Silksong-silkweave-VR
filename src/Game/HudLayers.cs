@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using HarmonyLib;
 using UnityEngine;
 
 namespace SilksongVR
@@ -34,12 +35,19 @@ namespace SilksongVR
         // Tamaño de los cuadros de diálogo (alrededor del centro de arriba de la vista) y cuánto bajan (fracción del alto).
         public static float DialogSize = 1f, DialogLower = 0f;
         // Textos sin profundidad: todos los textos (diálogos, carteles, nombres de zona, mensajes y avisos) en el plano de la
-        // pantalla, igual en los dos ojos; se descuenta lo que les mueva el relieve en la GPU y no se usa el suelo de abajo.
+        // pantalla, igual en los dos ojos; se descuenta lo que les mueva el relieve en la GPU. Solo con TextScene apagada.
         public static bool TextFlat;
+        // Textos según la escena (ver UpdateSceneTexts): cada texto va un poco por delante de lo más cercano que tiene debajo,
+        // y los carteles de interacción además a la profundidad del punto del mundo que siguen. Medido en una captura: con
+        // la convergencia automática y la perspectiva toda la escena queda delante de la pantalla (fondo −40 px, Hornet −52,
+        // primer plano −100 a −170), así que un texto en la pantalla (+6 px) quedaba detrás de todo lo que tapa.
+        // TextMinDistance: nunca más cerca de los ojos que estos metros.
+        public static bool TextScene = true;
+        public static float TextMinDistance = 1f;
 
         enum Kind { Hud, Ui, Menu, Text }
 
-        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public TMProOld.TMP_Text[] texts; }
+        struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public TMProOld.TMP_Text[] texts; public PromptMarker prompt; }
 
         // Profundidad media (distancia a HudCamera) de los textos visibles de un grupo; false si no hay ninguno.
         static bool TextDepth(Entry e, Vector3 camPos, Vector3 fwd, out float d)
@@ -85,34 +93,8 @@ namespace SilksongVR
         public static float Relief;
         public static bool ReliefOn;  // este ojo se dibuja con relieve (lo pone EyeRenderer antes de Shift)
 
-        // v que el relieve suma a algo a la profundidad d de HudCamera: lo mismo que hace el shader (0,05 · Relief · FocusGain
-        // por unidad delante de la referencia, hasta FocusRange unidades y a 0 al doble).
-        static float ReliefV(float d)
-        {
-            if (!ReliefOn) return 0f;
-            float r = FocusDepth - d, ar = Mathf.Abs(r);
-            float f = ar <= FocusRange ? r : Mathf.Sign(r) * Mathf.Max(0f, 2f * FocusRange - ar);
-            return 0.05f * Relief * FocusGain * f;
-        }
-
-        // Textos sueltos (nombres de zona, carteles del mundo, mensajes de recuerdos y de la aguja, avisos): se dibujan encima
-        // de todo, así que si su profundidad los deja detrás de lo que tapan (el primer plano, que con la profundidad de lo
-        // cercano sale mucho) la vista no consigue fusionarlos. Con TextFloor no bajan de lo más cercano de la sala + un
-        // margen (NearPlane lo pone EyeRenderer cada frame, con la separación extra de la curva). Los diálogos con recuadro
-        // tapan lo que hay detrás y se quedan con su profundidad.
-        public static bool TextFloor = true;
-        public static float NearPlane;
-        const float FloorMargin = 0.05f, FloorMax = 1.5f;  // 1,5: a 1/2,5 de la distancia de la pantalla
-        static int raisedCount;
-        static float lastFloor;
         static readonly List<Renderer> dialogBox = new List<Renderer>();
 
-        static bool DialogBoxShown()
-        {
-            foreach (var r in dialogBox)
-                if (r != null && r.enabled && r.isVisible && r.gameObject.activeInHierarchy) return true;
-            return false;
-        }
         // Referencia del relieve, ventana (medio ancho, en unidades de profundidad) y fuerza relativa. El HUD de la esquina:
         // mediana, ±4, fuerza 1. El inventario tiene piezas a varias profundidades muy separadas (fondo hacia 38, iconos y
         // textos hacia 7-12, según la pestaña): con la mediana y ±4 la referencia saltaba de un grupo a otro y el otro se
@@ -254,7 +236,7 @@ namespace SilksongVR
             // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
             foreach (var pm in Object.FindObjectsOfType<PromptMarker>())
                 if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame)))
-                    entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true) });
+                    entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true), prompt = pm });
             AddCanvas("UICanvas", Kind.Menu);
             AddCanvas("GenericMessageCanvas", Kind.Ui);
             if (!logged)
@@ -273,14 +255,168 @@ namespace SilksongVR
                     entries.Add(new Entry { t = c, kind = kind, texts = kind == Kind.Ui ? c.GetComponentsInChildren<TMProOld.TMP_Text>(true) : null });
         }
 
-        // Línea del HUD F10: profundidad de los textos y cuánto se movieron en el último ojo (para comprobar que se aplica).
+        // Línea del HUD F10 y del log: cómo se colocan los textos.
         static float lastTextShift; static int lastTextCount;
-        public static string TextStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-            "Textos: {8}v {0:+0.00;-0.00;0} (plano jugable {1:+0.00;-0.00;0} + ajuste {2:+0.00;-0.00;0}), {3} grupos, desplazados {4:+0.000;-0.000;0} uds; "
-            + "lo más cercano {5:+0.00;-0.00;0}, suelo de los textos sueltos {6}, {7} subidos en el último ojo",
-            Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift, NearPlane,
-            TextFloor ? lastFloor.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "apagado", raisedCount, TextFlat ? "SIN PROFUNDIDAD (en la pantalla), si no " : "")
-            + (TextFlat && ReliefOn ? "; textos a la referencia del relieve: " + (flatInfo.Length > 0 ? flatInfo : "ninguno visible") : "");
+        public static string TextStatus()
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (TextScene)
+                return string.Format(ci, "Textos: según la escena (no más cerca de {0:F1} m = v {1:+0.00}, margen {2:+0.00;-0.00;0}, plano jugable {3:+0.00;-0.00;0}): {4}",
+                    TextMinDistance, SceneVMax(), SceneMargin(), PlayPlane, sceneInfo.Length > 0 ? sceneInfo : "ninguno visible");
+            return string.Format(ci, "Textos: {0}v {1:+0.00;-0.00;0} (plano jugable {2:+0.00;-0.00;0} + ajuste {3:+0.00;-0.00;0}), {4} grupos, desplazados {5:+0.000;-0.000;0} uds",
+                TextFlat ? "SIN PROFUNDIDAD (en la pantalla), si no " : "", Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift)
+                + (TextFlat && ReliefOn ? "; textos a la referencia del relieve: " + (flatInfo.Length > 0 ? flatInfo : "ninguno visible") : "");
+        }
+
+        // ---- Textos según la escena ----
+        class SceneText { public float v, target, under, anchor; public int count; public bool seen, wasSeen, hasAnchor; }
+        static readonly Dictionary<Transform, SceneText> sceneTexts = new Dictionary<Transform, SceneText>();
+        static readonly List<KeyValuePair<SceneText, Rect>> pending = new List<KeyValuePair<SceneText, Rect>>();
+        static readonly System.Reflection.FieldInfo followField = AccessTools.Field(typeof(PromptMarker), "followTransform"),
+            offsetField = AccessTools.Field(typeof(PromptMarker), "followOffset"), ownerField = AccessTools.Field(typeof(PromptMarker), "owner");
+        static float nextScene;
+        static string sceneInfo = "";
+        static readonly StringBuilder sceneSb = new StringBuilder();
+        const float SceneMarginBase = 0.03f;  // por delante de lo que tienen debajo, además del ajuste de los textos
+
+        static float SceneMargin() => SceneMarginBase + Text;
+        // Separación máxima: un punto a D metros con la pantalla a S se ve con v = S/D − 1.
+        static float SceneVMax() => Mathf.Max(0.05f, EyeRenderer.StageDistance / Mathf.Max(0.2f, TextMinDistance) - 1f);
+
+        // Rectángulo (viewport de HudCamera, 0..1) que ocupan los textos visibles de un grupo, y el recuadro del diálogo si se
+        // ve; con el tamaño y la bajada de los diálogos ya aplicados.
+        static bool TextRect(Entry e, Camera hud, out Rect rect)
+        {
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            bool any = false;
+            void Add(Vector3 w)
+            {
+                var p = hud.WorldToViewportPoint(w);
+                x0 = Mathf.Min(x0, p.x); y0 = Mathf.Min(y0, p.y); x1 = Mathf.Max(x1, p.x); y1 = Mathf.Max(y1, p.y);
+                any = true;
+            }
+            if (e.texts != null)
+                foreach (var t in e.texts)
+                {
+                    if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) continue;
+                    var r = t.GetComponent<Renderer>();
+                    if (r != null && r.enabled) { var b = r.bounds; Add(b.min); Add(b.max); }
+                    else if (t.transform is RectTransform rt)
+                    {
+                        rt.GetWorldCorners(corners);
+                        Add(corners[0]); Add(corners[2]);
+                    }
+                }
+            if (any && e.dialog)
+                foreach (var r in dialogBox)
+                    if (r != null && r.enabled && r.gameObject.activeInHierarchy) { var b = r.bounds; Add(b.min); Add(b.max); }
+            if (!any) { rect = default; return false; }
+            if (e.dialog && (Mathf.Abs(DialogSize - 1f) > 0.001f || DialogLower > 0.001f))
+            {
+                // Como en Shift: escala alrededor del centro de arriba y baja DialogLower del alto.
+                x0 = 0.5f + (x0 - 0.5f) * DialogSize; x1 = 0.5f + (x1 - 0.5f) * DialogSize;
+                y0 = 1f + (y0 - 1f) * DialogSize - DialogLower; y1 = 1f + (y1 - 1f) * DialogSize - DialogLower;
+            }
+            rect = Rect.MinMaxRect(x0, y0, x1, y1);
+            return true;
+        }
+        static readonly Vector3[] corners = new Vector3[4];
+
+        // Punto del mundo que sigue un cartel de interacción (el juego lo proyecta con la cámara principal a HudCamera).
+        static bool PromptAnchor(PromptMarker pm, out Vector3 p)
+        {
+            p = Vector3.zero;
+            try
+            {
+                Transform ft = followField?.GetValue(pm) as Transform;
+                if (ft == null)
+                {
+                    var o = ownerField?.GetValue(pm);
+                    ft = o is GameObject go ? go.transform : o is Component c ? c.transform : null;
+                }
+                if (ft == null) return false;
+                p = ft.position;
+                if (offsetField != null && offsetField.GetValue(pm) is Vector3 off) p += off;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        // Cada 0,2 s (en el primer ojo, antes de mover nada): qué hay debajo de cada texto visible y a qué profundidad debe ir.
+        // Lo de debajo: los renderers de la sala (RoomDepth.Scenery) que se están dibujando, proyectados como los ven los ojos,
+        // con la profundidad que les da la GPU (EyeRenderer.SceneV). Se ignoran las capas enormes (niebla, rayos de luz,
+        // cielos), casi transparentes y que harían saltar los textos hacia delante sin tapar nada.
+        static readonly System.Diagnostics.Stopwatch sceneWatch = new System.Diagnostics.Stopwatch();
+        static void UpdateSceneTexts(Camera hud)
+        {
+            sceneWatch.Restart();
+            pending.Clear();
+            foreach (var st in sceneTexts.Values) { st.wasSeen = st.seen; st.seen = false; }
+            foreach (var e in entries)
+            {
+                if (e.t == null || e.pinned || (e.kind != Kind.Text && e.kind != Kind.Ui)) continue;
+                if (!TextRect(e, hud, out var rect)) continue;
+                if (!sceneTexts.TryGetValue(e.t, out var st)) sceneTexts[e.t] = st = new SceneText();
+                st.seen = true;
+                st.under = float.MinValue;
+                st.count = 0;
+                Vector3 anchorPos = Vector3.zero;
+                st.hasAnchor = e.prompt != null && PromptAnchor(e.prompt, out anchorPos);
+                st.anchor = st.hasAnchor ? EyeRenderer.SceneV(anchorPos.z) : 0f;
+                rect.xMin -= 0.015f; rect.xMax += 0.015f; rect.yMin -= 0.015f; rect.yMax += 0.015f;
+                pending.Add(new KeyValuePair<SceneText, Rect>(st, rect));
+            }
+            sceneSb.Length = 0;
+            if (pending.Count > 0)
+            {
+                foreach (var r in RoomDepth.Scenery)
+                {
+                    if (r == null || !r.enabled || !r.isVisible) continue;
+                    var b = r.bounds;
+                    float z = b.center.z;
+                    var p0 = EyeRenderer.SceneViewport(new Vector3(b.min.x, b.min.y, z));
+                    var p1 = EyeRenderer.SceneViewport(new Vector3(b.max.x, b.max.y, z));
+                    float w = p1.x - p0.x, h = p1.y - p0.y;
+                    if (w <= 0f || h <= 0f || w > 0.7f || h > 0.9f) continue;
+                    if (p1.x < 0f || p0.x > 1f || p1.y < 0f || p0.y > 1f) continue;
+                    float v = float.NaN;
+                    foreach (var kv in pending)
+                    {
+                        var q = kv.Value;
+                        if (p1.x < q.xMin || p0.x > q.xMax || p1.y < q.yMin || p0.y > q.yMax) continue;
+                        if (float.IsNaN(v)) v = EyeRenderer.SceneV(z);
+                        if (v > kv.Key.under) kv.Key.under = v;
+                        kv.Key.count++;
+                    }
+                }
+                float max = SceneVMax(), margin = SceneMargin();
+                foreach (var kv in pending)
+                {
+                    var st = kv.Key;
+                    float baseV = st.count > 0 ? st.under : PlayPlane;
+                    if (st.hasAnchor) baseV = Mathf.Max(baseV, st.anchor);
+                    st.target = Mathf.Clamp(baseV + margin, -0.95f, max);
+                    if (!st.wasSeen) st.v = st.target;  // al aparecer, directamente
+                }
+            }
+            foreach (var e in entries)
+                if (e.t != null && sceneTexts.TryGetValue(e.t, out var st) && st.seen)
+                    sceneSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0}: debajo {1} ({2} piezas){3} → v {4:+0.00;-0.00;0} ({5:F1} m); ",
+                        e.t.name, st.count > 0 ? st.under.ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture) : "nada",
+                        st.count, st.hasAnchor ? string.Format(System.Globalization.CultureInfo.InvariantCulture, ", anclaje {0:+0.00;-0.00;0}", st.anchor) : "",
+                        st.target, EyeRenderer.StageDistance / Mathf.Max(0.05f, 1f + st.target));
+            if (pending.Count > 0)
+                sceneSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} piezas de la sala, cálculo {1:F2} ms", RoomDepth.Scenery.Count, sceneWatch.Elapsed.TotalMilliseconds);
+            sceneInfo = sceneSb.ToString();
+        }
+
+        // Cada frame (primer ojo): hacia delante deprisa (0,1 s), hacia atrás despacio (1,5 s), para que no se mueva al leer.
+        static void SmoothSceneTexts()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            foreach (var st in sceneTexts.Values)
+                if (st.seen) st.v = Mathf.Lerp(st.v, st.target, 1f - Mathf.Exp(-dt / (st.target > st.v ? 0.1f : 1.5f)));
+        }
 
         public static string Describe()
         {
@@ -307,23 +443,22 @@ namespace SilksongVR
             bool dialogResize = Mathf.Abs(DialogSize - 1f) > 0.001f || DialogLower > 0.001f;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
             int textCount = 0;
-            float floor = Mathf.Min(FloorMax, NearPlane + FloorMargin);
-            lastFloor = floor;
-            bool boxShown = TextFloor && DialogBoxShown();
-            int raised = 0;
+            bool sceneOn = TextScene && EyeRenderer.SceneDepthReady && ipd > 0.001f;
+            if (sceneOn && eye == 0)
+            {
+                if (Time.unscaledTime >= nextScene) { nextScene = Time.unscaledTime + 0.2f; UpdateSceneTexts(hud); }
+                SmoothSceneTexts();
+            }
             flatSb.Length = 0;
             foreach (var e in entries)
             {
                 if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
-                bool flat = TextFlat && (e.kind == Kind.Text || e.kind == Kind.Ui);
-                if (flat) v = 0f;
-                else if (TextFloor && (e.kind == Kind.Text || e.kind == Kind.Ui) && !(e.dialog && boxShown))
-                {
-                    // Lo que vaya a sumar o restar el relieve en la GPU cuenta: el suelo es para la profundidad final.
-                    float rv = ReliefV(Vector3.Dot(e.t.position - camPos, fwd));
-                    if (v + rv < floor) { v = floor - rv; raised++; }
-                }
+                bool textLike = e.kind == Kind.Text || e.kind == Kind.Ui;
+                bool scene = sceneOn && textLike && !e.pinned && sceneTexts.TryGetValue(e.t, out var stx) && stx.seen;
+                bool flat = !TextScene && TextFlat && textLike;
+                if (scene) v = sceneTexts[e.t].v;
+                else if (flat) v = 0f;
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
@@ -348,7 +483,7 @@ namespace SilksongVR
                 if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * (e.pinned ? -shift : shift);
-                if (flat && ReliefOn)
+                if ((flat || scene) && ReliefOn)
                 {
                     // Sin profundidad: los textos se llevan a la profundidad de referencia del relieve, donde la GPU no los
                     // mueve nada (en vista ortográfica no cambia dónde se ven). Con la profundidad de los textos, no la
@@ -358,12 +493,11 @@ namespace SilksongVR
                     if (!own) d = Vector3.Dot(e.t.position - camPos, fwd);
                     float delta = FocusDepth - d;
                     if (Mathf.Abs(delta) < 2f * FocusRange) e.t.position += fwd * delta;
-                    if (eye == 0 && own) flatSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1}→{2:F1}; ", e.t.name, d, FocusDepth);
+                    if (eye == 0 && own && flat) flatSb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1}→{2:F1}; ", e.t.name, d, FocusDepth);
                 }
             }
             if (eye == 0) { flatInfo = flatSb.ToString(); flatSb.Length = 0; }
             lastTextCount = textCount;
-            raisedCount = raised;
         }
 
         public static void Restore()
@@ -379,6 +513,6 @@ namespace SilksongVR
             savedScale.Clear();
         }
 
-        public static void Forget() { entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; }
+        public static void Forget() { entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; sceneTexts.Clear(); sceneInfo = ""; }
     }
 }

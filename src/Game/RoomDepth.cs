@@ -16,6 +16,9 @@ namespace SilksongVR
         static int measuresLeft;
         static bool hooked;
         static readonly List<float> far = new List<float>(), near = new List<float>();
+        // Los renderers del mundo que dibujan las cámaras del juego (sin partículas ni líneas), para saber qué hay debajo de
+        // cada texto (HudLayers). Se rellena en cada medida; lo que aparece después (enemigos, efectos) no está.
+        public static readonly List<Renderer> Scenery = new List<Renderer>();
 
         public static void Hook()
         {
@@ -46,12 +49,14 @@ namespace SilksongVR
             var main = gc.mainCamera;
             int mask = main.cullingMask;
             foreach (var c in main.GetComponentsInChildren<Camera>(true)) mask |= c.cullingMask;
-            far.Clear(); near.Clear();
+            far.Clear(); near.Clear(); Scenery.Clear();
             try
             {
                 foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 {
                     if (!r.enabled || (mask & (1 << r.gameObject.layer)) == 0) continue;
+                    string tn = r.GetType().Name;
+                    if (tn != "ParticleSystemRenderer" && tn != "TrailRenderer" && tn != "LineRenderer") Scenery.Add(r);
                     float z = r.bounds.center.z;
                     if (z > 0.5f && z < 1000f) far.Add(z);
                     else if (z < -0.5f && z > main.transform.position.z * 0.9f) near.Add(z);  // sin lo pegado a la cámara
