@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -174,6 +175,7 @@ namespace SilksongVR
             NativeBridge.Start(eyeOut[0].GetNativeTexturePtr(), eyeOut[1].GetNativeTexturePtr(), EyeWidth, EyeHeight);
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventInit);
             Active = true;
+            Application.onBeforeRender += HideGameCameras;
             if (Menu != null) Menu.WantVrTarget = true;
             Plugin.Log.LogInfo(string.Format("VR arrancando: ojo {0}x{1}, pantalla de {2:F1} m a {3:F1} m, profundidad {4:F2}, {5}",
                 EyeWidth, EyeHeight, Width.Value, Distance.Value, Depth.Value, TestPattern.Value ? "patrón de prueba" : "juego en estéreo"));
@@ -184,6 +186,8 @@ namespace SilksongVR
         {
             if (!Active) return;
             Active = false;
+            Application.onBeforeRender -= HideGameCameras;
+            ShowGameCameras();
             if (Menu != null) Menu.WantVrTarget = false;
             Application.targetFrameRate = savedTargetFps;
             QualitySettings.vSyncCount = savedVsync;
@@ -560,6 +564,34 @@ namespace SilksongVR
 
         void OnApplicationQuit() { End(); }
 
+        // Monitor como copia del casco: mientras la VR dibuja el juego, Unity no dibuja las cámaras del juego para el monitor
+        // (justo antes de que Unity dibuje se apagan, y al final del frame se vuelven a encender antes de dibujar los ojos,
+        // así el juego las ve siempre encendidas). Ahorra la CPU y la GPU de ese dibujo; el monitor enseña el ojo izquierdo.
+        public static bool MonitorMirror = true;
+        public static int HiddenCameras;  // en el último frame, para el log
+        readonly List<Camera> hiddenCams = new List<Camera>();
+        readonly List<Camera> camScratch = new List<Camera>();
+        bool hidCameras, eyesDrawn;
+
+        void HideGameCameras()
+        {
+            if (!Active || !MonitorMirror || !eyesDrawn) { HiddenCameras = 0; return; }
+            var gc = GameRefs.Cameras;
+            if (gc == null || gc.mainCamera == null) { HiddenCameras = 0; return; }
+            gc.mainCamera.GetComponentsInChildren(false, camScratch);  // tk2dCamera y sus hijas (Darkness, BlurCamera)
+            if (gc.hudCamera != null) camScratch.Add(gc.hudCamera);
+            foreach (var c in camScratch)
+                if (c != null && c.enabled) { c.enabled = false; hiddenCams.Add(c); }
+            HiddenCameras = hiddenCams.Count;
+            hidCameras = hiddenCams.Count > 0;
+        }
+
+        void ShowGameCameras()
+        {
+            foreach (var c in hiddenCams) if (c != null) c.enabled = true;
+            hiddenCams.Clear();
+        }
+
         // Rendimiento: en el hilo principal, el juego (de un envío al siguiente, sin la espera), la espera al casco
         // (xrWaitFrame) y los ojos; en la GPU, entre las marcas del frame (ver NativeBridge.Mark).
         double loopEnd;
@@ -571,8 +603,9 @@ namespace SilksongVR
         {
             int n = Mathf.Max(1, timedFrames);
             string s = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Tiempos por frame: CPU del juego {0:F2} ms, espera al casco {1:F2} ms, CPU de los ojos {2:F2} ms",
-                gameMsSum / n, waitMsSum / n, EyeRenderMs);
+                "Tiempos por frame: CPU del juego {0:F2} ms, espera al casco {1:F2} ms, CPU de los ojos {2:F2} ms, monitor {3}",
+                gameMsSum / n, waitMsSum / n, EyeRenderMs,
+                !MonitorMirror ? "con el juego" : HiddenCameras > 0 ? "copia del casco (" + HiddenCameras + " cámaras sin dibujar)" : "con el juego (copia pedida, sin aplicar)");
             gameMsSum = waitMsSum = 0f;
             timedFrames = 0;
             if (NativeBridge.GpuStats == null) return s + "; GPU sin medir (DLL nativo antiguo)";
@@ -606,6 +639,10 @@ namespace SilksongVR
             while (Active)
             {
                 yield return wait;
+                ShowGameCameras();
+                bool monitorMirror = hidCameras;
+                hidCameras = false;
+                eyesDrawn = false;
                 if (!Active) break;
 
                 int state = NativeBridge.State();
@@ -687,6 +724,9 @@ namespace SilksongVR
                     renderMsSum += (float)sw.Elapsed.TotalMilliseconds;
                     renderMsCount++;
                     if (drewGame) renderedPairs++;
+                    eyesDrawn = drewGame;
+                    // Las cámaras del juego no se dibujaron para el monitor: el monitor enseña el ojo izquierdo.
+                    if (monitorMirror) Graphics.Blit(eyeRender[0], (RenderTexture)null);
                 }
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 NativeBridge.Mark(31);

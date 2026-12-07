@@ -323,6 +323,11 @@ namespace SilksongVR
             Settings.AddBool(Img, "CatchUp", "Ritmo del casco", true,
                 "El tiempo del juego avanza exactamente lo que avanza la imagen del casco: movimiento más regular. Si el PC pierde un frame, "
                 + "el juego recupera el tiempo en el siguiente y nunca va a cámara lenta.", phase: 8);
+            var mirror = Settings.AddBool(Img, "MonitorMirror", "Monitor: copia del casco", true,
+                "Mientras juegas en VR, el juego no se dibuja aparte para el monitor: el monitor enseña la imagen del ojo izquierdo. "
+                + "Ahorra alrededor de 1 ms de CPU y otro de GPU en cada frame. Apagado, el monitor muestra el juego como siempre.", phase: 8);
+            mirror.Changed += () => XrRig.MonitorMirror = mirror.Value;
+            XrRig.MonitorMirror = mirror.Value;
             Settings.AddInfo(Img, "Perf", "Rendimiento", () => Rig == null ? "-" : Rig.PerfText,
                 "Frames por segundo enviados al casco, frames del casco perdidos en los últimos 5 s y lo que tarda el PC en dibujar los ojos. "
                 + "Frecuencias que ofrece el casco al final.", phase: 8);
@@ -604,7 +609,7 @@ namespace SilksongVR
             Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood");
             Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
                 "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest");
-            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.Perf", "Imagen.SpeedTest");
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.MonitorMirror", "Imagen.Perf", "Imagen.SpeedTest");
             Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
                 "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
             Settings.Layout("Menú", "Menú.Size", "Menú.Height", "Menú.PauseGame", "Menú.OpenKey", "Menú.Sounds", "Menú.Language", "Menú.Reset");

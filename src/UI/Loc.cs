@@ -72,6 +72,7 @@ namespace SilksongVR
             { "Imagen.Contrast", new[] { "Contrast", "Contrast of the picture in the headset. Useful if black looks grey (LCD) or the picture looks dull. Steady only." } },
             { "Imagen.Saturation", new[] { "Saturation", "Colour intensity in the headset: 0 black and white, 100% as the game. Steady only." } },
             { "Imagen.RefreshRate", new[] { "Headset refresh rate", "Hz the headset, and with it the game, runs at. Auto keeps SteamVR's. If your PC cannot keep up (missed frames in Performance), lower it to 90 or 72. If the headset does not offer that rate, the closest one is used." } },
+            { "Imagen.MonitorMirror", new[] { "Monitor: copy of the headset", "While you play in VR, the game is not drawn separately for the monitor: the monitor shows the left eye picture. Saves about 1 ms of CPU and another of GPU every frame. Off, the monitor shows the game as always." } },
             { "Imagen.CatchUp", new[] { "Headset pacing", "Game time advances exactly as much as the headset picture: smoother motion. If the PC misses a frame, the game catches up on the next one and never goes into slow motion." } },
             { "Imagen.Perf", new[] { "Performance", "Frames per second sent to the headset, headset frames missed in the last 5 s and how long the PC takes to draw the eyes. Rates the headset offers at the end." } },
 
