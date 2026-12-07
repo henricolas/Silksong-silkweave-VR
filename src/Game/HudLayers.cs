@@ -59,12 +59,6 @@ namespace SilksongVR
 
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
-        // Lo de In-game que no se desplaza por ojo (fundidos de pantalla completa, el render del mapa): para el HUD
-        // flotante también se aparta, o el panel saldría negro en cada fundido.
-        static readonly List<Transform> others = new List<Transform>();
-        static readonly List<Vector3> savedOthers = new List<Vector3>();
-        // HUD flotante: el HUD de la esquina no se dibuja en los ojos (va a su panel).
-        public static bool HideCorner;
         static float nextScan;
         static Camera scannedFor;
         static bool logged;
@@ -78,7 +72,6 @@ namespace SilksongVR
         static void Scan(Camera hud)
         {
             entries.Clear();
-            others.Clear();
             scannedFor = hud;
             var ingame = hud.transform.Find("In-game");
             if (ingame != null)
@@ -86,7 +79,7 @@ namespace SilksongVR
                 foreach (Transform c in ingame)
                 {
                     string n = c.name.ToLowerInvariant();
-                    if (IsFullScreen(c.name) || n.Contains("map rendering")) { others.Add(c); continue; }
+                    if (IsFullScreen(c.name) || n.Contains("map rendering")) continue;
                     var kind = n.Contains("inventory") ? Kind.Menu : IsText(n) ? Kind.Text : Kind.Hud;
                     Vector2 sign = Vector2.zero;
                     bool corner = kind == Kind.Hud && n.StartsWith("anchor") && CornerOf(c.name, out sign);
@@ -159,11 +152,6 @@ namespace SilksongVR
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
-                if (HideCorner && e.corner)
-                {
-                    e.t.position += right * (worldWidth * 4f);  // fuera de la vista: va al panel flotante
-                    continue;
-                }
                 if (resize && e.corner)
                 {
                     // Escala alrededor de su esquina de la vista y después lo acerca al centro: Inset es la fracción del
@@ -189,34 +177,8 @@ namespace SilksongVR
             lastTextCount = textCount;
         }
 
-        // HUD flotante: deja en la vista solo el HUD de la esquina, a su tamaño y en su sitio; todo lo demás se aparta.
-        public static void ShiftForPanel(Camera hud)
-        {
-            saved.Clear();
-            savedScale.Clear();
-            savedOthers.Clear();
-            if (hud == null) return;
-            if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
-            var away = hud.transform.right * (4f * 2f * hud.orthographicSize * hud.aspect);
-            foreach (var e in entries)
-            {
-                if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
-                saved.Add(e.t.position);
-                savedScale.Add(e.t.localScale);
-                if (!e.corner && !e.pinned) e.t.position += away;  // lo fijo va con su padre
-            }
-            foreach (var t in others)
-            {
-                savedOthers.Add(t != null ? t.position : Vector3.zero);
-                if (t != null) t.position += away;
-            }
-        }
-
         public static void Restore()
         {
-            for (int i = 0; i < savedOthers.Count && i < others.Count; i++)
-                if (others[i] != null) others[i].position = savedOthers[i];
-            savedOthers.Clear();
             // En orden inverso: primero lo fijo (hijo) y después su padre.
             for (int i = saved.Count - 1; i >= 0; i--)
                 if (i < entries.Count && entries[i].t != null)
@@ -228,6 +190,6 @@ namespace SilksongVR
             savedScale.Clear();
         }
 
-        public static void Forget() { entries.Clear(); others.Clear(); scannedFor = null; logged = false; }
+        public static void Forget() { entries.Clear(); scannedFor = null; logged = false; }
     }
 }

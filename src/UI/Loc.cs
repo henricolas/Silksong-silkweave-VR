@@ -48,10 +48,6 @@ namespace SilksongVR
             { "Profundidad.DialogSize", new[] { "Dialogue size", "Makes dialogue boxes (also yes/no boxes and memory messages) bigger or smaller, from the top centre of the screen." } },
             { "Profundidad.DialogLower", new[] { "Lower dialogue", "Moves dialogue boxes down the screen, as a fraction of its height, so you can read them without looking up." } },
             { "Profundidad.HudInset", new[] { "Move HUD inwards", "Moves the corner HUD towards the centre of the screen so it stays in view and is easier to read." } },
-            { "Profundidad.FloatingHud", new[] { "Floating HUD", "Experimental. Takes the HUD (masks, silk, rosaries, tools) out of the game picture into a panel of its own beside the screen and a bit closer to you: the picture stays clean and the HUD is still at hand. While it is on, \"HUD depth\", \"HUD size\" and \"Move HUD inwards\" are not used." } },
-            { "Profundidad.FloatingHudPlace", new[] { "Floating HUD position", "Where the floating HUD panel goes: below the screen, to its left (level with the top) or above it." } },
-            { "Profundidad.FloatingHudSize", new[] { "Floating HUD size", "Size of the floating HUD panel: 100% is the size the HUD had on the screen." } },
-            { "Profundidad.FloatingHudCloser", new[] { "Floating HUD closer", "How much closer to you than the screen the floating HUD panel is, in metres. The panel always faces you." } },
             { "Profundidad.Flat", new[] { "2D mode (F6)", "Turns off 3D and head tracking: the picture looks flat on the screen. F6 switches it on and off at any time." } },
             { "Profundidad.AutoConvergence", new[] { "Automatic convergence", "With automatic depth: besides the 3D strength, places the screen in each room so the nearest things are seen at the distance below and the farthest background at 90% of the limit. Each room then uses the whole comfortable range, in front and behind. While it is on, \"Pop-out\" is not used." } },
             { "Profundidad.NearTarget", new[] { "Nearest at", "With automatic convergence: how far from your eyes the nearest things of each room are seen (the plants and rocks in front). Less is more 3D and more effort for the eyes." } },
@@ -146,7 +142,6 @@ namespace SilksongVR
             { "Sí", "Yes" }, { "No", "No" }, { "Personalizado", "Custom" }, { "Pantalla grande", "Big screen" }, { "Cine", "Cinema" }, { "Inmersivo", "Immersive" },
             { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Sala con paredes", "Room with walls" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
             { "Ambos", "Both" }, { "Suave", "Smooth" }, { "Por pasos", "In steps" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
-            { "Debajo", "Below" }, { "A la izquierda", "Left" }, { "Encima", "Above" },
         };
 
         // Textos sueltos del menú y del estado.

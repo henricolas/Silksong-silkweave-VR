@@ -79,10 +79,6 @@ namespace SilksongVR
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int CurveInstallFn(IntPtr texture);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void CurveSetFn(int slot, float ax, float ay, float wc, float w0, float ramp, float extra);
         public static CurveInstallFn CurveInstall;
-        // Ronda 5, idea 6: HUD flotante (opcional como la curva).
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void HudPanelFn(IntPtr texture, int on, float px, float py, float pz,
-            float qx, float qy, float qz, float qw, float width, float height);
-        public static HudPanelFn SetHudPanel;
         public static CurveSetFn CurveSet;
         public static TextFn CurveStats;
 
@@ -164,8 +160,6 @@ namespace SilksongVR
                 CurveSet = (CurveSetFn)Marshal.GetDelegateForFunctionPointer(ps, typeof(CurveSetFn));
                 CurveStats = (TextFn)Marshal.GetDelegateForFunctionPointer(pt, typeof(TextFn));
             }
-            var ph = GetProcAddress(module, "SVR_SetHudPanel");
-            if (ph != IntPtr.Zero) SetHudPanel = (HudPanelFn)Marshal.GetDelegateForFunctionPointer(ph, typeof(HudPanelFn));
             RenderEvent = GetRenderEvent();
             Loaded = true;
             LoadProblem = null;
