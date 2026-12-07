@@ -64,7 +64,7 @@ namespace SilksongVR
                 foreach (var m in AccessTools.GetDeclaredMethods(typeof(HealthManager)))
                     if (m.Name == "Hit" && m.GetParameters().Length >= 1) yield return m;
             }
-            static void Postfix(HealthManager __instance) { if (__instance != null) { EyeRenderer.Kick(0.35f); At(__instance.transform.position, 0); } }
+            static void Postfix(HealthManager __instance) { if (__instance != null) { EyeRenderer.Kick(0.4f); At(__instance.transform.position, 0); } }
         }
 
         [HarmonyPatch(typeof(HeroController), nameof(HeroController.TakeHealth))]
@@ -73,7 +73,7 @@ namespace SilksongVR
             static void Postfix(HeroController __instance, int amount)
             {
                 if (amount <= 0) return;
-                EyeRenderer.Kick(Mathf.Min(1f, 0.7f + 0.15f * amount));
+                EyeRenderer.Kick(1f);
                 At(HeroPos(__instance), 1, Mathf.Min(1.5f, 0.8f + 0.2f * amount));
             }
         }

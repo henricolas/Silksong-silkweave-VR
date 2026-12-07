@@ -73,7 +73,7 @@ namespace SilksongVR
         public static void Kick(float strength) { if (Punch > 0f) punchTarget = Mathf.Max(punchTarget, Mathf.Clamp01(strength)); }
         // Viñeta de confort: oscurece los bordes cuando la cámara del juego va muy deprisa.
         public static float Vignette;
-        static float vignetteShown;
+        static float vignetteShown, camSpeed;
         static Vector3 lastCamPos;
         static bool haveCamPos;
         // Asomarse: el head tracking crece cuanto más te inclinas hacia la pantalla (hasta 1 + 2·Lean veces).
@@ -184,9 +184,9 @@ namespace SilksongVR
             // Empujón: sube rápido (30 ms) y baja en ~150 ms. Solo cambia el plano que cae en la pantalla: la cámara del juego
             // y el encuadre de Hornet no cambian. El 3D automático se calcula con el plano sin empujón.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            punchTarget *= Mathf.Exp(-dt / 0.15f);
+            punchTarget *= Mathf.Exp(-dt / 0.22f);
             punchShown = Mathf.Lerp(punchShown, punchTarget, 1f - Mathf.Exp(-dt / 0.03f));
-            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) planeZ += punchShown * Punch * 0.12f * dist;
+            if (Punch > 0f && punchShown > 0.001f && !Flat && !(MonoCinematics && gc.IsInCinematic)) planeZ += punchShown * Punch * 0.35f * dist;
             UpdateVignette(main.transform.position, 2f * halfH * aspect / Mathf.Max(1f, Zoom), dt);
             float sep = Separation;
             // Automática: la separación que deja el fondo más lejano de esta sala al 90 % del límite (con la profundidad del
@@ -356,8 +356,11 @@ namespace SilksongVR
             RenderTexture.active = old;
         }
 
-        // Velocidad de la cámara del juego en anchos de su encuadre por segundo. Correr es ~0,3; de 0,6 a 1,6 la viñeta va
-        // de nada a toda. Sube en ~0,15 s y baja en ~0,5 s. Los saltos de cámara (cambio de sala) no cuentan.
+        // Línea del HUD F10.
+        public static string ComfortStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "Confort: cámara {0:F2} anchos/s, viñeta {1:0%}, empujón {2:0%}", camSpeed, vignetteShown, punchShown * Punch);
+
+        // Velocidad de la cámara del juego en anchos de su encuadre por segundo. De 0,3 a 0,9 la viñeta va de nada a toda. Sube en ~0,15 s y baja en ~0,5 s. Los saltos de cámara (cambio de sala) no cuentan.
         static void UpdateVignette(Vector3 camPos, float viewWidth, float dt)
         {
             float target = 0f;
@@ -367,7 +370,8 @@ namespace SilksongVR
                 if (moved < viewWidth * 0.3f)
                 {
                     float speed = moved / dt / Mathf.Max(1f, viewWidth);
-                    target = Mathf.Clamp01((speed - 0.6f) / 1.0f) * Vignette;
+                    camSpeed = Mathf.Lerp(camSpeed, speed, 1f - Mathf.Exp(-dt / 0.1f));
+                    target = Mathf.Clamp01((camSpeed - 0.3f) / 0.6f) * Vignette;
                 }
             }
             lastCamPos = camPos;
@@ -384,8 +388,8 @@ namespace SilksongVR
             GL.PushMatrix();
             GL.LoadPixelMatrix(0, rt.width, 0, rt.height);
             maskMat.SetPass(0);
-            float w = rt.width, h = rt.height, a = Mathf.Clamp01(amount) * 0.9f;
-            float bx = w * 0.3f * Mathf.Clamp01(amount * 1.3f), by = h * 0.3f * Mathf.Clamp01(amount * 1.3f);
+            float w = rt.width, h = rt.height, a = Mathf.Sqrt(Mathf.Clamp01(amount)) * 0.95f;
+            float k = Mathf.Sqrt(Mathf.Clamp01(amount)), bx = w * 0.35f * k, by = h * 0.35f * k;
             var dark = new Color(0, 0, 0, a);
             var clear = new Color(0, 0, 0, 0);
             GL.Begin(GL.QUADS);

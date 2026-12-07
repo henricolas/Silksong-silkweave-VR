@@ -113,7 +113,7 @@ namespace SilksongVR
             var rig = Plugin.Rig;
             bool vr = rig != null && rig.Active;
             if (vr) sb.AppendFormat("VR: {0}\nRendimiento: {1}\n", rig.Status, rig.PerfText);
-            if (vr) sb.Append(HudLayers.TextStatus()).Append('\n');
+            if (vr) sb.Append(HudLayers.TextStatus()).Append('\n').Append(EyeRenderer.ComfortStatus()).Append('\n');
             sb.Append("F10 ocultar   F12 volcado");
             var content = new GUIContent(sb.ToString());
             var size = hudStyle.CalcSize(content);
