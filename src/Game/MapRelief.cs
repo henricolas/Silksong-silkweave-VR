@@ -61,8 +61,9 @@ namespace SilksongVR
             var parent = r.transform.parent;
             string p = parent != null ? parent.name.ToLowerInvariant() : "";
             if (p.StartsWith("game_map")) p = "";
-            if (Has(n, IconKeys) || Has(p, IconKeys)) return 2;
+            if (n.Contains("shade") || n.Contains("fader") || n.Contains("backboard")) return 0;  // sombreados y fundidos del mapa: grandes
             if (r.GetComponent<TMProOld.TMP_Text>() != null || r.GetComponent<TextMesh>() != null || n.Contains("name") || n.Contains("label")) return 1;
+            if (Has(n, IconKeys) || Has(p, IconKeys)) return 2;
             if (decor != null)
             {
                 float d = Vector3.Dot(r.bounds.center - decor.transform.position, decor.transform.forward);
@@ -111,7 +112,9 @@ namespace SilksongVR
         // Antes de dibujar HudCamera en el ojo eye: vuelve a dibujar las cámaras del mapa con el relieve de ese ojo.
         public static void Render(Camera hud, int eye, float ipd, float stageWidth)
         {
-            if (Amount <= 0.01f || hud == null || ipd <= 0.001f || stageWidth <= 0.01f) return;
+            if (Amount <= 0.01f || hud == null) return;
+            // Sin separación (modo 2D, cinemáticas) se dibuja igual, sin mover nada: el monitor ya no lo dibuja (AddHideable).
+            bool stereo = ipd > 0.001f && stageWidth > 0.01f;
             if (hud != scannedHud || Time.unscaledTime >= nextCamScan) { ScanCams(hud); scannedHud = hud; nextCamScan = Time.unscaledTime + 5f; }
             bool any = false;
             foreach (var c in cams) if (c != null && c.isActiveAndEnabled) { any = true; break; }
@@ -131,7 +134,11 @@ namespace SilksongVR
                     Plugin.Log.LogInfo(Status() + ". Ejemplos de salas: " + samples[0] + " | nombres: " + samples[1] + " | iconos: " + samples[2]);
                 }
             }
-            if (items.Count == 0) return;
+            if (items.Count == 0 || !stereo)
+            {
+                if (eye == 0) foreach (var c in cams) if (c != null && c.isActiveAndEnabled) c.Render();
+                return;
+            }
             var cam0 = cams[0];
             float worldWidth = 2f * cam0.orthographicSize * cam0.aspect;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
@@ -154,6 +161,13 @@ namespace SilksongVR
                 for (int k = items.Count - 1; k >= 0; k--)
                     if (items[k].t != null) items[k].t.localPosition = savedPos[k];
             }
+        }
+
+        // Para «Monitor: copia del casco»: con el relieve, el juego no necesita dibujar el mapa una vez más para el monitor.
+        public static void AddHideable(List<Camera> list)
+        {
+            if (Amount <= 0.01f) return;
+            foreach (var c in cams) if (c != null) list.Add(c);
         }
 
         public static void Forget() { cams.Clear(); items.Clear(); scannedHud = null; nextItemScan = 0f; lastLoggedCount = -1; }

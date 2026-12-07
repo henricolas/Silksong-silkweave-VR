@@ -100,14 +100,14 @@ namespace SilksongVR
             if (want)
             {
                 NativeBridge.Light(out lightX, out lightY, out lightS);
-                var l = new Vector2(lightX, lightY);
-                // Cuánto se fía de la medida: la luz tiene que estar descentrada y destacar sobre la media.
-                lightT = ShadowFollow * Mathf.SmoothStep(0f, 1f, (l.magnitude * lightS - 0.01f) / 0.05f);
-                if (l.sqrMagnitude > 1e-6f) target = Vector2.Lerp(ShadowDefault, -l.normalized * ShadowDefault.magnitude, lightT);
-                target = target.sqrMagnitude > 1e-4f ? target.normalized * ShadowDefault.magnitude : ShadowDefault;
+                // Solo de lado: la sombra siempre cae hacia abajo (hacia arriba quedaba rara, y la medida vertical se
+                // confunde con suelos claros). Cuánto se fía: la luz tiene que estar descentrada y destacar sobre la media.
+                lightT = ShadowFollow * Mathf.SmoothStep(0f, 1f, (Mathf.Abs(lightX) * lightS - 0.01f) / 0.04f);
+                float side = lightX > 0f ? -1f : 1f;
+                target = new Vector2(Mathf.Lerp(ShadowDefault.x, side * 0.8f, lightT), ShadowDefault.y);
             }
-            // Despacio (constante de 1,5 s): la luz de una sala cambia poco y los destellos no deben mover la sombra.
-            shadowDir = Vector2.Lerp(shadowDir, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 1.5f));
+            // Despacio (constante de 2,5 s): la luz de una sala cambia poco y los destellos no deben mover la sombra.
+            shadowDir = Vector2.Lerp(shadowDir, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 2.5f));
         }
 
         public static string ShadowStatus() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -456,7 +456,7 @@ namespace SilksongVR
                         // 0,05 · Relief · FocusGain a v (hasta FocusRange unidades; a más del doble, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
                         HudLayers.ReliefOn = relief;  // HudLayers lo descuenta al poner los textos sueltos delante del primer plano
-                        if (!lastFlat) MapRelief.Render(hud, i, hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
+                        MapRelief.Render(hud, i, lastFlat ? 0f : hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         if (relief)
                         {

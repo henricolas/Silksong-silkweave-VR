@@ -897,6 +897,7 @@ static void UpdateLight() {
         for (int x = 0; x < w; x++) {
             float wgt = lum[y * w + x] - mean;
             if (wgt <= 0) continue;
+            if (x < 0.35f * w && y < 0.3f * h) continue;  // the HUD corner (masks and silk are bright but give no light)
             sum += wgt;
             sx += wgt * ((x + 0.5f) / w - 0.5f);
             sy += wgt * (0.5f - (y + 0.5f) / h);  // row 0 is the top of the picture

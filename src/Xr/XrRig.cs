@@ -582,6 +582,7 @@ namespace SilksongVR
             if (gc == null || gc.mainCamera == null) { HiddenCameras = 0; return; }
             gc.mainCamera.GetComponentsInChildren(false, camScratch);  // tk2dCamera y sus hijas (Darkness, BlurCamera)
             if (gc.hudCamera != null) camScratch.Add(gc.hudCamera);
+            MapRelief.AddHideable(camScratch);  // las del mapa las dibuja MapRelief en cada ojo
             foreach (var c in camScratch)
                 if (c != null && c.enabled) { c.enabled = false; hiddenCams.Add(c); }
             HiddenCameras = hiddenCams.Count;
