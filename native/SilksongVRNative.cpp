@@ -145,6 +145,8 @@ static ID3D11VertexShader* g_stageVs;
 static ID3D11PixelShader* g_stagePs;
 static ID3D11Buffer* g_stageCb;
 static ID3D11SamplerState* g_linear;
+static ID3D11SamplerState* g_wrap;             // the mist's noise
+static ID3D11ShaderResourceView* g_noiseSrv;   // 64x64 random values, read with bilinear filtering as value noise
 static ID3D11RasterizerState* g_noCull;
 static std::mutex g_frameLock;
 static std::deque<PendingFrame> g_frames;
@@ -465,6 +467,9 @@ void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEX
 }
 // Ambient light: the edge colours, very blurred (small mip levels), fading out with the distance to the stage.
 float4 glowps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    // Under the opaque part of the stage the light is never seen (the stage is drawn over it): skip the 15 samples there.
+    float2 inside = min(uv, 1 - uv) * size.xy;
+    if (min(inside.x, inside.y) > look.w + 0.02) return 0;
     float2 c = saturate(uv);
     float3 g = 0;
     [unroll] for (int i = -2; i <= 2; i++)
@@ -515,15 +520,20 @@ float4 wallps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
 }
 // Low mist: three thin layers over the floor with slowly moving noise, lit by the picture like the walls. wo.w is the layer,
 // wu.w the time, wv.w the density.
-float hash2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-float vnoise(float2 p) {
-    float2 i = floor(p), f = frac(p);
-    f = f * f * (3 - 2 * f);
-    return lerp(lerp(hash2(i), hash2(i + float2(1, 0)), f.x), lerp(hash2(i + float2(0, 1)), hash2(i + float2(1, 1)), f.x), f.y);
-}
+// Value noise from a small random texture (one random value per whole unit, bilinear in between): one sample instead of
+// four sines per octave.
+Texture2D noiseTex : register(t2);
+SamplerState wrapLinear : register(s1);
+float vnoise(float2 p) { return noiseTex.SampleLevel(wrapLinear, (p + 0.5) / 64.0, 0).r; }
 float4 hazeps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 p = wo.xyz + wu.xyz * uv.x + wv.xyz * uv.y;
     float time = wu.w, layer = wo.w;
+    // Fades towards the edges of the mist (an ellipse around the stage and the player); nothing to draw past it.
+    float2 e = float2(p.x / max(room.x * 0.5, 0.5), (p.z - (room.z - room.y) * 0.5) / max((room.z + room.y) * 0.5, 0.5));
+    float edge = saturate(1 - length(e));
+    edge = edge * edge * (3 - 2 * edge);
+    float weight = wv.w * edge * (0.35 - 0.08 * layer);
+    if (weight < 0.001) return 0;
     float2 q = p.xz * 0.6 + layer * 7.3;
     float n = 0.55 * vnoise(q + float2(time * 0.05, time * 0.03))
             + 0.30 * vnoise(q * 2.1 - float2(time * 0.08, -time * 0.04))
@@ -536,11 +546,7 @@ float4 hazeps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float3 light = glowSrc.SampleLevel(linearClamp, saturate(suv), room2.w).rgb;
     float lit = exp(-dist / max(1.5 * glow2.x + 0.8, 0.5));
     float3 col = (float3(0.02, 0.02, 0.025) + light * (0.25 + 0.6 * lit)) * mood.rgb;
-    // Fades towards the edges of the mist (an ellipse around the stage and the player).
-    float2 e = float2(p.x / max(room.x * 0.5, 0.5), (p.z - (room.z - room.y) * 0.5) / max((room.z + room.y) * 0.5, 0.5));
-    float edge = saturate(1 - length(e));
-    edge = edge * edge * (3 - 2 * edge);
-    return float4(col, wv.w * n * edge * (0.35 - 0.08 * layer));
+    return float4(col, weight * n);
 }
 
 // Dust: a soft round mote, additive, with the colour of the picture behind it.
@@ -641,6 +647,25 @@ static bool CreateStagePass() {
     sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sd.MaxLOD = D3D11_FLOAT32_MAX;
     g_dev->CreateSamplerState(&sd, &g_linear);
+    sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    g_dev->CreateSamplerState(&sd, &g_wrap);
+    {
+        // The mist's noise: fixed random bytes (same every run).
+        unsigned char noise[64 * 64];
+        unsigned int seed = 12345;
+        for (auto& v : noise) { seed = seed * 1664525u + 1013904223u; v = (unsigned char)(seed >> 24); }
+        D3D11_TEXTURE2D_DESC nd{};
+        nd.Width = nd.Height = 64;
+        nd.MipLevels = nd.ArraySize = 1;
+        nd.Format = DXGI_FORMAT_R8_UNORM;
+        nd.SampleDesc.Count = 1;
+        nd.Usage = D3D11_USAGE_IMMUTABLE;
+        nd.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA init{noise, 64, 0};
+        ID3D11Texture2D* nt = nullptr;
+        if (SUCCEEDED(g_dev->CreateTexture2D(&nd, &init, &nt))) { g_dev->CreateShaderResourceView(nt, nullptr, &g_noiseSrv); nt->Release(); }
+        if (!g_noiseSrv || !g_wrap) Log("mist off: no noise texture");
+    }
     D3D11_RASTERIZER_DESC rd{};
     rd.FillMode = D3D11_FILL_SOLID;
     rd.CullMode = D3D11_CULL_NONE;
@@ -1080,7 +1105,7 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         bool glow = g_glow > 0.001f && g_glowPs && g_blendAdd && haveGlowTex;
         bool room = g_room != 0 && g_floorPs && haveGlowTex;
         bool dust = g_particles > 0.001f && g_partVs && g_partPs && g_partCb && g_blendAdd && haveGlowTex;
-        bool haze = g_haze > 0.001f && g_hazePs && haveGlowTex;
+        bool haze = g_haze > 0.001f && g_hazePs && g_noiseSrv && g_wrap && haveGlowTex;
         // The mist in two halves: the part behind the stage before it, the part in front of it after it (no depth buffer).
         auto drawHaze = [&](bool front) {
             static float hcb[4 * (2 * (kCols + 1) + kExtra)];
@@ -1093,6 +1118,8 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
             float W = g_stage[3], halfX = W * 0.5f + 4.0f, z0 = front ? 0.0f : -3.0f, z1 = front ? g_roomDist + 2 : 0.0f;
             g_ctx->PSSetShader(g_hazePs, nullptr, 0);
             g_ctx->PSSetShaderResources(1, 1, &g_glowSrv[e]);
+            g_ctx->PSSetShaderResources(2, 1, &g_noiseSrv);
+            g_ctx->PSSetSamplers(1, 1, &g_wrap);
             g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
             for (int layer = 0; layer < 3; layer++) {
                 float y = 0.06f + 0.13f * layer;
