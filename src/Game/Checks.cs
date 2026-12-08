@@ -156,6 +156,24 @@ namespace SilksongVR
             return true;
         }
 
+        static readonly List<MonoBehaviour> candidates = new List<MonoBehaviour>();
+
+        // CanvasGroups de lo marcado y sus padres (alfa, bloqueado), para el log.
+        static string Groups(GameObject go)
+        {
+            if (go == null) return "-";
+            var sb = new System.Text.StringBuilder();
+            var sel = go.GetComponent<UnityEngine.UI.Selectable>();
+            if (sel != null) sb.Append("botón ").Append(sel.interactable ? "activo" : "desactivado").Append("; ");
+            for (var t = go.transform; t != null; t = t.parent)
+            {
+                t.GetComponents(groups);
+                foreach (var g in groups)
+                    sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0} alfa {1:F2}{2}{3}; ", g.name, g.alpha, g.interactable ? "" : " bloqueado", g.enabled ? "" : " (apagado)");
+            }
+            return sb.ToString();
+        }
+
         static string PathOf(GameObject go)
         {
             if (go == null) return "ninguno";
@@ -188,31 +206,43 @@ namespace SilksongVR
             var cur = es.currentSelectedGameObject;
             if (Shown(cur, out string why)) return;
             var sb = new System.Text.StringBuilder();
-            foreach (var ms in UnityEngine.Object.FindObjectsByType<MenuScreen>(FindObjectsSortMode.None))
+            // Menús del juego: MenuScreen (pausa, opciones...), PreselectOption (el del título es MainMenuOptions, que no es
+            // un MenuScreen: por eso la versión anterior decía «ningún menú») y MenuButtonList.
+            candidates.Clear();
+            candidates.AddRange(UnityEngine.Object.FindObjectsByType<MenuScreen>(FindObjectsSortMode.None));
+            candidates.AddRange(UnityEngine.Object.FindObjectsByType<PreselectOption>(FindObjectsSortMode.None));
+            candidates.AddRange(UnityEngine.Object.FindObjectsByType<MenuButtonList>(FindObjectsSortMode.None));
+            foreach (var m in candidates)
             {
-                if (ms == null || !ms.isActiveAndEnabled) continue;
-                var cg = ms.GetComponent<CanvasGroup>();
-                sb.Append(ms.name).Append(cg != null ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " (alfa {0:F2}{1})", cg.alpha, cg.interactable ? "" : ", bloqueado") : "").Append("; ");
-                if (!Shown(ms.gameObject, out _)) continue;
+                if (m == null || !m.isActiveAndEnabled) continue;
+                bool shown = Shown(m.gameObject, out string mWhy);
+                sb.Append(m.GetType().Name).Append(' ').Append(m.name).Append(shown ? "" : " (" + mWhy + ")").Append("; ");
+                if (!shown) continue;
                 // HighlightDefault no hace nada si ya hay algo marcado: se quita antes lo que no vale.
-                if (cur != null) es.SetSelectedGameObject(null);
-                ms.HighlightDefault();
+                if (es.currentSelectedGameObject != null) es.SetSelectedGameObject(null);
+                try
+                {
+                    if (m is MenuScreen ms) ms.HighlightDefault();
+                    else if (m is PreselectOption po) po.HighlightDefault();
+                }
+                catch (Exception ex) { Plugin.Log.LogWarning("HighlightDefault de " + m.name + ": " + ex.Message); }
                 var now = es.currentSelectedGameObject;
                 if (!Shown(now, out _))
                 {
                     // Sin botón por defecto: el primero que se pueda pulsar.
-                    foreach (var s in ms.GetComponentsInChildren<UnityEngine.UI.Selectable>())
-                        if (Shown(s.gameObject, out _)) { es.SetSelectedGameObject(s.gameObject); now = s.gameObject; break; }
+                    foreach (var sl in m.GetComponentsInChildren<UnityEngine.UI.Selectable>())
+                        if (Shown(sl.gameObject, out _)) { es.SetSelectedGameObject(sl.gameObject); now = sl.gameObject; break; }
                 }
                 if (!Shown(now, out _)) continue;
-                Plugin.Log.LogInfo("Menú del juego con el mando sin botón válido (" + PathOf(cur) + ": " + why + ", estado " + state + "): se marca " + PathOf(now) + " de " + ms.name);
+                Plugin.Log.LogInfo("Menú del juego con el mando sin botón válido (" + PathOf(cur) + ": " + why + ", estado " + state + "): se marca " + PathOf(now) + " de " + m.GetType().Name + " " + m.name);
                 return;
             }
+            if (cur != null && es.currentSelectedGameObject == null) es.SetSelectedGameObject(cur);  // nada mejor: se deja como estaba
             if (Time.unscaledTime >= nextLog)
             {
                 nextLog = Time.unscaledTime + 5f;
-                Plugin.Log.LogInfo("Mando pulsado sin botón válido en el menú (" + PathOf(cur) + ": " + why + ", estado " + state + ") y ningún menú del juego a la vista para marcar; menús activos: "
-                    + (sb.Length > 0 ? sb.ToString() : "ninguno"));
+                Plugin.Log.LogInfo("Mando pulsado sin botón válido en el menú (" + PathOf(cur) + ": " + why + ", estado " + state + ", menú en transición " + ui.IsFadingMenu
+                    + ") y ningún menú del juego a la vista para marcar; menús activos: " + (sb.Length > 0 ? sb.ToString() : "ninguno") + "; grupos de lo marcado: " + Groups(cur));
             }
         }
     }

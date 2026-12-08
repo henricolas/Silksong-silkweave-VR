@@ -546,9 +546,10 @@ namespace SilksongVR
                 + "consigue juntarlos y cuesta mucho enfocarlos. Tiene prioridad sobre «Textos sin profundidad».", phase: 9);
             tScene.Changed += () => HudLayers.TextScene = tScene.Value;
             HudLayers.TextScene = tScene.Value;
-            var tMin = Settings.AddFloat(Depth, "TextMinDistance", "Textos: distancia mínima", 1f, 0.5f, 3f, 0.1f,
+            var tMin = Settings.AddFloat(Depth, "TextMinDistance", "Textos: distancia mínima", 1f, 0.5f, 2f, 0.1f,
                 "Con «Textos según la escena», lo más cerca de ti que puede verse un texto, en metros, aunque lo que tenga "
-                + "debajo salga más (por ejemplo las plantas del primer plano con mucha profundidad de lo cercano).",
+                + "debajo salga más (por ejemplo las plantas del primer plano con mucha profundidad de lo cercano). Más es más "
+                + "cómodo solo si lo de debajo no sale tanto; nunca pasa del 60 % de la distancia de la pantalla.",
                 phase: 9, format: "0.0", unit: " m");
             tMin.Changed += () => HudLayers.TextMinDistance = tMin.Value;
             HudLayers.TextMinDistance = tMin.Value;

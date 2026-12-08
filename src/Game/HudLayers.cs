@@ -262,7 +262,7 @@ namespace SilksongVR
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             if (TextScene)
                 return string.Format(ci, "Textos: según la escena (no más cerca de {0:F1} m = v {1:+0.00}, margen {2:+0.00;-0.00;0}, plano jugable {3:+0.00;-0.00;0}): {4}",
-                    TextMinDistance, SceneVMax(), SceneMargin(), PlayPlane, sceneInfo.Length > 0 ? sceneInfo : "ninguno visible");
+                    SceneMinDistance(), SceneVMax(), SceneMargin(), PlayPlane, sceneInfo.Length > 0 ? sceneInfo : "ninguno visible");
             return string.Format(ci, "Textos: {0}v {1:+0.00;-0.00;0} (plano jugable {2:+0.00;-0.00;0} + ajuste {3:+0.00;-0.00;0}), {4} grupos, desplazados {5:+0.000;-0.000;0} uds",
                 TextFlat ? "SIN PROFUNDIDAD (en la pantalla), si no " : "", Mathf.Max(-0.95f, PlayPlane + Text), PlayPlane, Text, lastTextCount, lastTextShift)
                 + (TextFlat && ReliefOn ? "; textos a la referencia del relieve: " + (flatInfo.Length > 0 ? flatInfo : "ninguno visible") : "");
@@ -281,7 +281,10 @@ namespace SilksongVR
 
         static float SceneMargin() => SceneMarginBase + Text;
         // Separación máxima: un punto a D metros con la pantalla a S se ve con v = S/D − 1.
-        static float SceneVMax() => Mathf.Max(0.05f, EyeRenderer.StageDistance / Mathf.Max(0.2f, TextMinDistance) - 1f);
+        // La distancia mínima nunca pasa del 60 % de la de la pantalla: más lejos los textos no podrían salir de la pantalla y
+        // quedarían detrás de lo que tapan (pasó con 3 m y la pantalla a 2,5 m: todo recortado a +0,05, como sin profundidad).
+        static float SceneMinDistance() => Mathf.Min(Mathf.Max(0.2f, TextMinDistance), 0.6f * EyeRenderer.StageDistance);
+        static float SceneVMax() => Mathf.Max(0.05f, EyeRenderer.StageDistance / SceneMinDistance() - 1f);
 
         // Rectángulo (viewport de HudCamera, 0..1) que ocupan los textos visibles de un grupo, y el recuadro del diálogo si se
         // ve; con el tamaño y la bajada de los diálogos ya aplicados.
