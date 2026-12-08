@@ -119,37 +119,100 @@ namespace SilksongVR
         }
     }
 
-    // Red de seguridad: si un menú del juego se queda sin botón seleccionado (por ejemplo, porque la ventana perdió el
-    // foco antes de arrancar la VR), al pulsar el mando se marca el botón por defecto del menú que está a la vista.
+    // Red de seguridad: si al pulsar el mando el menú del juego no tiene un botón válido marcado, se marca el de por
+    // defecto del menú que está a la vista. «Válido»: activo, interactuable y a la vista. La primera versión solo miraba
+    // si no había ninguno, y no saltó nunca aunque el mando seguía sin mover nada: lo marcado puede ser un botón de un menú
+    // escondido (transparente o no interactuable) que sigue activo, y entonces el mando navega por un menú que no se ve.
+    // Cada vez que actúa (o no encuentra qué marcar) lo apunta en el log con lo que había marcado.
     internal static class MenuSelectionGuard
     {
         static bool wasDirection;
         static float nextLog;
+        static readonly FieldInfo hasFocusField = AccessTools.Field(typeof(UnityEngine.EventSystems.EventSystem), "m_HasFocus");
+        static bool focusLogged;
+        static readonly List<CanvasGroup> groups = new List<CanvasGroup>();
+
+        // A la vista y se puede pulsar: ningún CanvasGroup de los padres transparente o bloqueado.
+        static bool Shown(GameObject go, out string why)
+        {
+            why = "";
+            if (go == null) { why = "nada"; return false; }
+            if (!go.activeInHierarchy) { why = "inactivo"; return false; }
+            var sel = go.GetComponent<UnityEngine.UI.Selectable>();
+            if (sel != null && !sel.IsInteractable()) { why = "no interactuable"; return false; }
+            var t = go.transform;
+            while (t != null)
+            {
+                t.GetComponents(groups);
+                foreach (var g in groups)
+                {
+                    if (!g.enabled) continue;
+                    if (g.alpha < 0.05f) { why = "transparente (" + g.name + ")"; return false; }
+                    if (!g.interactable) { why = "bloqueado (" + g.name + ")"; return false; }
+                    if (g.ignoreParentGroups) return true;
+                }
+                t = t.parent;
+            }
+            return true;
+        }
+
+        static string PathOf(GameObject go)
+        {
+            if (go == null) return "ninguno";
+            string p = go.name;
+            var t = go.transform.parent;
+            for (int i = 0; t != null && i < 4; i++, t = t.parent) p = t.name + "/" + p;
+            return p;
+        }
 
         public static void Tick(bool modMenuOpen)
         {
             var es = UnityEngine.EventSystems.EventSystem.current;
             if (es == null) return;
-            var sel = es.currentSelectedGameObject;
+            // Por si el módulo de entrada mira el foco de la ventana (SteamVR se lo quita): con la VR activa, siempre con foco.
+            if (!es.isFocused && hasFocusField != null)
+            {
+                hasFocusField.SetValue(es, true);
+                if (!focusLogged) { focusLogged = true; Plugin.Log.LogInfo("EventSystem sin foco de ventana con la VR activa: se le devuelve"); }
+            }
             var pad = InputBridge.Pad;
             bool dir = pad != null && pad.Direction.Vector.sqrMagnitude > 0.25f;
             bool pressed = pad != null && ((dir && !wasDirection) || pad.Action1.WasPressed);
             wasDirection = dir;
-            if (!pressed || (sel != null && sel.activeInHierarchy)) return;
-            if (modMenuOpen) return;  // el menú del mod tiene el mando
-            foreach (var ms in UnityEngine.Object.FindObjectsOfType<MenuScreen>())
+            if (!pressed || modMenuOpen) return;  // el menú del mod tiene el mando
+            // Solo en los menús del juego (título, pausa, opciones): jugando, no hay nada marcado y es lo normal.
+            var ui = UIManager.instance;
+            if (ui == null) return;
+            var state = ui.uiState;
+            if (state != GlobalEnums.UIState.MAIN_MENU_HOME && state != GlobalEnums.UIState.PAUSED && state != GlobalEnums.UIState.OPTIONS) return;
+            var cur = es.currentSelectedGameObject;
+            if (Shown(cur, out string why)) return;
+            var sb = new System.Text.StringBuilder();
+            foreach (var ms in UnityEngine.Object.FindObjectsByType<MenuScreen>(FindObjectsSortMode.None))
             {
                 if (ms == null || !ms.isActiveAndEnabled) continue;
                 var cg = ms.GetComponent<CanvasGroup>();
-                if (cg != null && (cg.alpha < 0.5f || !cg.interactable)) continue;
+                sb.Append(ms.name).Append(cg != null ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " (alfa {0:F2}{1})", cg.alpha, cg.interactable ? "" : ", bloqueado") : "").Append("; ");
+                if (!Shown(ms.gameObject, out _)) continue;
+                // HighlightDefault no hace nada si ya hay algo marcado: se quita antes lo que no vale.
+                if (cur != null) es.SetSelectedGameObject(null);
                 ms.HighlightDefault();
-                if (es.currentSelectedGameObject == null) continue;
-                if (Time.unscaledTime >= nextLog)
+                var now = es.currentSelectedGameObject;
+                if (!Shown(now, out _))
                 {
-                    nextLog = Time.unscaledTime + 10f;
-                    Plugin.Log.LogInfo("Menú del juego sin botón seleccionado: se marca el de por defecto de " + ms.name);
+                    // Sin botón por defecto: el primero que se pueda pulsar.
+                    foreach (var s in ms.GetComponentsInChildren<UnityEngine.UI.Selectable>())
+                        if (Shown(s.gameObject, out _)) { es.SetSelectedGameObject(s.gameObject); now = s.gameObject; break; }
                 }
+                if (!Shown(now, out _)) continue;
+                Plugin.Log.LogInfo("Menú del juego con el mando sin botón válido (" + PathOf(cur) + ": " + why + ", estado " + state + "): se marca " + PathOf(now) + " de " + ms.name);
                 return;
+            }
+            if (Time.unscaledTime >= nextLog)
+            {
+                nextLog = Time.unscaledTime + 5f;
+                Plugin.Log.LogInfo("Mando pulsado sin botón válido en el menú (" + PathOf(cur) + ": " + why + ", estado " + state + ") y ningún menú del juego a la vista para marcar; menús activos: "
+                    + (sb.Length > 0 ? sb.ToString() : "ninguno"));
             }
         }
     }
