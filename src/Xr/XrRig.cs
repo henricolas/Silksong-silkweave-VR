@@ -771,6 +771,9 @@ namespace SilksongVR
                     if (EyeRenderer.Shadow > 0.01f) Plugin.Log.LogInfo(EyeRenderer.ShadowStatus());
                     if (HudLayers.Relief > 0.01f) Plugin.Log.LogInfo(HudLayers.ReliefStatus());
                     Plugin.Log.LogInfo(HudLayers.TextStatus());
+                    Plugin.Log.LogInfo("Proyección de cada ojo: " + (Tk2dProjectionPatch.Enabled ? "activada" : "apagada (como antes)")
+                        + ", tk2dCamera frenada " + Tk2dProjectionPatch.Skipped + " veces en 5 s");
+                    Tk2dProjectionPatch.Skipped = 0;
                     float fps = (submittedPairs - pairsAtStat) / 5f;
                     PerfText = string.Format("{0:F0}/{1:F0} fps · {5} {2} · {6} {3:F1} ms{4}", fps, RefreshHz, missedFrames, EyeRenderMs,
                         AvailableRates.Length > 0 ? " · " + Loc.T("casco") + ": " + AvailableRates : "", Loc.T("perdidos"), Loc.T("ojos"));

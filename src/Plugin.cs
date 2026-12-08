@@ -451,6 +451,13 @@ namespace SilksongVR
                 + "rocas de delante). Menos es más 3D y más esfuerzo para los ojos.", phase: 9, format: "0.00", unit: " m");
             nearTarget.Changed += () => EyeRenderer.NearTarget = nearTarget.Value;
             EyeRenderer.NearTarget = nearTarget.Value;
+            var proj = Settings.AddBool(Depth, "EyeProjection", "Proyección de cada ojo", true,
+                "La cámara principal del juego (tk2d) rehacía su proyección en cada dibujo y quitaba la de cada ojo: el plano de "
+                + "juego y lo de delante salían muy por delante de la pantalla, con la perspectiva sin efecto, y los textos y el "
+                + "HUD, colocados con la cuenta correcta, quedaban detrás de la escena. Activada se mantiene la de cada ojo. "
+                + "Apagada, como antes (para comparar): cambia mucho la profundidad de todo.", phase: 9);
+            proj.Changed += () => Tk2dProjectionPatch.Enabled = proj.Value;
+            Tk2dProjectionPatch.Enabled = proj.Value;
             var persp = Settings.AddFloat(Depth, "Perspective", "Perspectiva", 1f, 1f, 2f, 0.05f,
                 "Acerca tus ojos al plano de juego y abre el campo de visión para que el encuadre no cambie: lo cercano sale más y "
                 + "gana tamaño, y el fondo se aleja. 100 % como ahora. Con «Alejar la cámara» a 130 %, 130 % aquí es la perspectiva "
@@ -641,7 +648,7 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
             Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
             Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
+            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.EyeProjection", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
             Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
                 "Profundidad.TextScene", "Profundidad.TextMinDistance", "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.DialogSize", "Profundidad.DialogLower");
             Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
