@@ -36,6 +36,7 @@
     <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="TeamCherry.TK2D"><HintPath>$(Managed)\TeamCherry.TK2D.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TeamCherry.NestedFadeGroup"><HintPath>$(Managed)\TeamCherry.NestedFadeGroup.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Deploy)' == 'true' And Exists('$(SilksongDir)\BepInEx')">
     <MakeDir Directories="$(SilksongDir)\BepInEx\plugins\SilksongVR" />

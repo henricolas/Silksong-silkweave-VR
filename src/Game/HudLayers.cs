@@ -49,6 +49,17 @@ namespace SilksongVR
 
         struct Entry { public Transform t; public Kind kind; public bool pinned, corner, dialog; public Vector2 cornerSign; public TMProOld.TMP_Text[] texts; public PromptMarker prompt; }
 
+        // Se ve de verdad: activo, con texto y sin estar fundido. DialogueManager tiene siempre activos textos de muestra
+        // («Primary Text», «Dialogue text kasjdjds...») a alfa 0 en sus grupos de fundido: contados como visibles, el grupo
+        // ocupaba media pantalla y su profundidad se calculaba aunque no hubiera ningún diálogo.
+        static bool TextVisible(TMProOld.TMP_Text t)
+        {
+            if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) return false;
+            if (t.color.a < 0.05f) return false;
+            var fade = t.GetComponentInParent<TeamCherry.NestedFadeGroup.NestedFadeGroupBase>();
+            return fade == null || fade.AlphaTotal >= 0.05f;
+        }
+
         // Profundidad media (distancia a HudCamera) de los textos visibles de un grupo; false si no hay ninguno.
         static bool TextDepth(Entry e, Vector3 camPos, Vector3 fwd, out float d)
         {
@@ -56,7 +67,7 @@ namespace SilksongVR
             int n = 0;
             if (e.texts != null)
                 foreach (var t in e.texts)
-                    if (t != null && t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text))
+                    if (TextVisible(t))
                     {
                         d += Vector3.Dot(t.transform.position - camPos, fwd);
                         n++;
@@ -301,7 +312,7 @@ namespace SilksongVR
             if (e.texts != null)
                 foreach (var t in e.texts)
                 {
-                    if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) continue;
+                    if (!TextVisible(t)) continue;
                     var r = t.GetComponent<Renderer>();
                     if (r != null && r.enabled) { var b = r.bounds; Add(b.min); Add(b.max); }
                     else if (t.transform is RectTransform rt)
