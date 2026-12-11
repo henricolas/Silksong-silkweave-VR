@@ -7,7 +7,7 @@ Mod de realidad virtual para **Hollow Knight: Silksong** que combina:
 
 ## Estado actual *(11 de diciembre de 2026)*
 
-- **Fases 0 a 9 terminadas** y ampliadas con varias rondas de ideas (sección 5): el juego se juega entero en VR con 3D, head tracking, HUD y menús con profundidad, entorno y partículas. Probado en un **Steam Frame a 120 Hz** con SteamVR y una RTX 3070: 115–120 frames/s en partida y casi ningún frame largo.
+- **Fases 0 a 9 terminadas** y ampliadas con varias rondas de ideas (sección 5): el juego es jugable en VR con 3D, head tracking, HUD y menús con profundidad, entorno y partículas. Probado en un **Steam Frame a 120 Hz** con SteamVR y una RTX 3070: 115–120 frames/s en partida y casi ningún frame largo.
 - Funciona con la **actualización grande del juego** (Unity 6000.0.61f1). Lo que esa actualización rompió y cómo se arregló está en la sección 4 (Desarrollo) y en `docs/game-notes.md`.
 - Menú del mod con **niveles** (Fácil, Medio, Avanzado), **asistente de primera vez**, **perfiles propios** y **restablecer** por opción o por pestaña.
 - **Pendiente:** la Fase 10 (instalador, paquete, matriz de pruebas en otros cascos y publicación) y las ideas sin hacer de la sección 7.

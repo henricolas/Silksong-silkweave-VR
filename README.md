@@ -4,7 +4,7 @@ Mod de realidad virtual para Hollow Knight: Silksong (en desarrollo). El plan co
 
 ## Estado
 
-Jugable de principio a fin en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Falta la Fase 10: instalador, paquete y pruebas en otros cascos.
+Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Falta la Fase 10: instalador, paquete y pruebas en otros cascos.
 
 ## Jugar
 
