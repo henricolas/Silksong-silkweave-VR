@@ -33,7 +33,73 @@ namespace SilksongVR
         }
         public bool ToastVisible => toastText != null && Time.unscaledTime < toastUntil;
 
-        void Awake() { sound = gameObject.AddComponent<MenuSound>(); }
+        public static MenuUI Instance { get; private set; }
+        void Awake() { Instance = this; sound = gameObject.AddComponent<MenuSound>(); }
+
+        // ---- Asistente de primera vez ----
+        // Unos pasos dentro de este menú, cada uno con las filas justas y una explicación en lugar de la descripción. Se abre
+        // solo la primera vez que el casco tiene la imagen del juego (y desde General → Asistente). LB/RB o las filas
+        // Anterior / Siguiente pasan de paso; B o Esc lo cierran (no vuelve a abrirse solo).
+        sealed class WizardStep { public string Title, Text; public string[] Keys; }
+        static readonly WizardStep[] wizardSteps =
+        {
+            new WizardStep { Title = "Bienvenida", Keys = new[] { "Stage.Recenter" },
+                Text = "Este asistente te ayuda a colocar la pantalla y ajustar el 3D en unos pasos. ←→ cambia cada valor, LB/RB pasan de paso y B lo cierra. Siéntate cómodo, mira al frente y pulsa «Recentrar»." },
+            new WizardStep { Title = "Pantalla", Keys = new[] { "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height" },
+                Text = "Elige un perfil o ajusta distancia y ancho hasta ver la imagen entera sin girar la cabeza. Más lejos y más grande se parece a un cine; más cerca y pequeña, a un diorama." },
+            new WizardStep { Title = "Profundidad", Keys = new[] { "Stage.Depth", "Profundidad.Comfort", "Profundidad.Intensity" },
+                Text = "Con un fondo lejano a la vista, sube «Profundidad 3D» hasta que «Comodidad del fondo» diga «al límite» y baja un paso. Si algo se ve doble o te cansa la vista, baja más." },
+            new WizardStep { Title = "HUD y textos", Keys = new[] { "Profundidad.Hud", "Profundidad.HudSize", "Profundidad.DialogSize" },
+                Text = "Ajusta el HUD de las esquinas para leerlo sin esfuerzo: su tamaño y su profundidad (0 sobre la pantalla, más alto más cerca de ti). Los diálogos también se pueden encoger." },
+            new WizardStep { Title = "Confort", Keys = new[] { "Head tracking.Vignette", "Profundidad.Punch", "Head tracking.ComfortTest" },
+                Text = "Si te mareas con los movimientos rápidos, sube la viñeta. El empujón acerca la escena un instante con los golpes; a 0 % no lo hace. «Probar» enseña los dos." },
+            new WizardStep { Title = "Listo", Keys = new[] { "Menú.Level" },
+                Text = "Ya está. Con el nivel del menú en Medio o Avanzado ves más opciones en cada pestaña. Este asistente se puede volver a abrir en General → Asistente." },
+        };
+        int wizard = -1;
+        bool wizardAutoTried;
+        readonly List<Setting> wizardRows = new List<Setting>();
+        ActionSetting wizNext, wizBack, wizFinish;
+        public BepInEx.Configuration.ConfigEntry<bool> WizardDone;
+        public bool InWizard => IsOpen && wizard >= 0;
+
+        public void StartWizard()
+        {
+            if (wizNext == null)
+            {
+                wizNext = new ActionSetting { Tab = "Asistente", Key = "Next", Label = "Siguiente", ButtonText = "→", Run = () => WizardStepTo(wizard + 1) };
+                wizBack = new ActionSetting { Tab = "Asistente", Key = "Back", Label = "Anterior", ButtonText = "←", Run = () => WizardStepTo(wizard - 1) };
+                wizFinish = new ActionSetting { Tab = "Asistente", Key = "Finish", Label = "Terminar", ButtonText = "OK", Run = () => EndWizard() };
+            }
+            Open();
+            Plugin.Log.LogInfo("Asistente de primera vez abierto");
+            WizardStepTo(0);
+        }
+
+        void WizardStepTo(int step)
+        {
+            wizard = Mathf.Clamp(step, 0, wizardSteps.Length - 1);
+            wizardRows.Clear();
+            foreach (var k in wizardSteps[wizard].Keys)
+            {
+                var s = Settings.Get<Setting>(k);
+                if (s != null) wizardRows.Add(s);
+            }
+            wizardRows.Add(wizard < wizardSteps.Length - 1 ? wizNext : wizFinish);
+            if (wizard > 0) wizardRows.Add(wizBack);
+            row = 0;
+            scroll = 0f;
+        }
+
+        void EndWizard()
+        {
+            wizard = -1;
+            row = 0;
+            scroll = 0f;
+            if (WizardDone != null && !WizardDone.Value) { WizardDone.Value = true; Settings.MarkDirty(); }
+            Plugin.Log.LogInfo("Asistente de primera vez cerrado");
+            Close();
+        }
 
         void Beep(System.Action<MenuSound> play)
         {
@@ -62,6 +128,7 @@ namespace SilksongVR
         {
             get
             {
+                if (wizard >= 0) { row = Mathf.Clamp(row, 0, wizardRows.Count - 1); return wizardRows; }
                 var t = Tabs;
                 var r = t.Count > 0 ? Settings.VisibleRows(t[tab]) : new List<Setting>();
                 if (r.Count > 0) row = Mathf.Clamp(row, 0, r.Count - 1);
@@ -89,6 +156,12 @@ namespace SilksongVR
         {
             if (!IsOpen) return;
             IsOpen = false;
+            if (wizard >= 0)
+            {
+                wizard = -1;
+                row = 0;
+                if (WizardDone != null && !WizardDone.Value) { WizardDone.Value = true; Settings.MarkDirty(); }
+            }
             // Solo se restaura si nadie más ha cambiado el timeScale mientras tanto (por ejemplo la pausa del juego).
             if (savedTimeScale >= 0f && Time.timeScale == 0f) Time.timeScale = savedTimeScale;
             savedTimeScale = -1f;
@@ -100,7 +173,14 @@ namespace SilksongVR
 
         void Update()
         {
-            if (InputBridge.MenuTogglePressed()) { Toggle(); return; }
+            if (InputBridge.MenuTogglePressed()) { if (wizard >= 0 && IsOpen) EndWizard(); else Toggle(); return; }
+            // Primera vez: cuando el casco lleva 3 s con la imagen del juego, se abre el asistente (una vez por sesión).
+            if (!IsOpen && !wizardAutoTried && WizardDone != null && !WizardDone.Value && Plugin.Rig != null && Plugin.Rig.Active
+                && Plugin.Rig.FocusedSince >= 0f && Time.realtimeSinceStartup - Plugin.Rig.FocusedSince > 3f)
+            {
+                wizardAutoTried = true;
+                StartWizard();
+            }
             if (!IsOpen) return;
 
             var rows = Rows;
@@ -114,9 +194,9 @@ namespace SilksongVR
                 case InputBridge.Nav.Left: Change(rows[row], () => rows[row].Step(-1, fast)); break;
                 case InputBridge.Nav.Right: Change(rows[row], () => rows[row].Step(1, fast)); break;
                 case InputBridge.Nav.Accept: Change(rows[row], () => rows[row].Activate(), always: rows[row] is ActionSetting); break;
-                case InputBridge.Nav.TabPrev: SwitchTab(-1); Beep(m => m.Tab()); break;
-                case InputBridge.Nav.TabNext: SwitchTab(1); Beep(m => m.Tab()); break;
-                case InputBridge.Nav.Back: Close(); break;
+                case InputBridge.Nav.TabPrev: if (wizard >= 0) WizardStepTo(wizard - 1); else SwitchTab(-1); Beep(m => m.Tab()); break;
+                case InputBridge.Nav.TabNext: if (wizard >= 0) WizardStepTo(wizard + 1); else SwitchTab(1); Beep(m => m.Tab()); break;
+                case InputBridge.Nav.Back: if (wizard >= 0) EndWizard(); else Close(); break;
             }
         }
 
@@ -222,8 +302,11 @@ namespace SilksongVR
             if (Level != null)
                 GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), Loc.Label(Level) + ": " + Loc.Value(Level), levelStyle);
 
-            // Pestañas: en dos filas si son muchas.
-            var tabs = Tabs;
+            // Pestañas: en dos filas si son muchas. En el asistente, una sola con el paso.
+            var tabs = wizard >= 0
+                ? new List<string> { Loc.T("Asistente") + " " + (wizard + 1) + "/" + wizardSteps.Length + " · " + Loc.T(wizardSteps[wizard].Title) }
+                : Tabs;
+            if (wizard >= 0) tab = 0;
             int n = tabs.Count, perRow = n > 7 ? (n + 1) / 2 : n, tabRows = (n + perRow - 1) / perRow;
             float tabY = r.y + 54, tabW = (r.width - 40) / Mathf.Max(1, perRow);
             for (int i = 0; i < n; i++)
@@ -255,12 +338,14 @@ namespace SilksongVR
             if (row < rows.Count)
             {
                 var s = rows[row];
-                string text = Loc.Desc(s) + (s.Pending ? "\n" + Loc.Pending(s.Phase) : "");
+                string text = wizard >= 0 ? Loc.T(wizardSteps[wizard].Text)
+                    : Loc.Desc(s) + (s.Pending ? "\n" + Loc.Pending(s.Phase) : "");
                 GUI.Label(new Rect(r.x + 24, listY + listH + 14, r.width - 48, 110), text, desc);
             }
 
             GUI.Label(new Rect(r.x, r.yMax - 34, r.width, 26),
-                Loc.Footer(InputBridge.MenuKey.ToString()),
+                wizard >= 0 ? Loc.T("↑↓ elegir   ←→ cambiar   Enter/A aceptar   LB/RB o RePág/AvPág paso anterior o siguiente   Esc/B cerrar el asistente")
+                    : Loc.Footer(InputBridge.MenuKey.ToString()),
                 footer);
         }
     }

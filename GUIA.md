@@ -255,12 +255,14 @@ Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que s
 |---|---|---|
 | Nivel del menú | F | Fácil, Medio o Avanzado: cuántas opciones enseña el menú. |
 | Estado de VR / VR (iniciar o detener) | F | Estado de OpenXR y arranque manual. |
+| Asistente | F | Pasos guiados dentro del menú: bienvenida y recentrar, pantalla (perfil, distancia, ancho, altura), profundidad (subir hasta «al límite» en Comodidad del fondo), HUD y diálogos, confort (viñeta y empujón) y nivel del menú. Cada paso enseña solo sus filas y una explicación; LB/RB o Anterior/Siguiente cambian de paso, B lo cierra. Se abre solo la primera vez que el casco tiene la imagen del juego 3 s (`WizardDone` en el `.cfg`, sección Menú; `false` lo vuelve a abrir). |
 | Perfil | F | Ajusta de golpe distancia, ancho, profundidad 3D y salida de la pantalla. **Diorama** (pequeña y cerca, mucha profundidad), **Pantalla grande**, **Cine** (lejana y enorme), **Portal** (llena la vista, bordes suaves al máximo) e **Inmersivo** (2,5 m, 4,5 m de ancho, curvatura completa y bordes algo suaves: los valores elegidos probando en el casco). Tocar a mano distancia, ancho, profundidad o salida lo devuelve a «Personalizado». |
 | Recentrar | F | Recentra a mano (también Inicio, Num0 o LB+RB 1 s). Al recentrar sale un aviso. |
 | Modo 2D (F6) | F | Quita el 3D y el head tracking al momento. |
 | Intensidad general | F | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
 | Rendimiento | F | FPS enviados, frames perdidos y tiempo de los ojos, en directo. |
 | Idioma | F | Español o inglés. |
+| Perfil propio / Contenido / Cargar / Guardar | M | Tres huecos para tus ajustes (por ejemplo sentado, tumbado y cine), aparte de los perfiles fijos. Archivos `silksongvr.perfil1.txt`… junto al `.cfg`, una línea `Pestaña.Clave=valor` por opción. Guardan pantalla, profundidad, HUD, cabeza, imagen, entorno, partículas y rendimiento; no el menú, los atajos, las opciones de desarrollo ni «Perfil» (al cargar queda en «Personalizado»). El log dice cuántas opciones se cargaron y cuáles no (si alguna ya no existe). |
 
 ### Pantalla
 | Opción | Nivel | Qué hace |
@@ -398,7 +400,7 @@ Tamaño del menú y pausar el juego con el menú abierto (Fácil); altura, tecla
 | Patrón de prueba, Invertir imagen, Invertir menú | A | Para comprobar la imagen en un casco nuevo. |
 | Prueba de paralaje, Log detallado | A | Herramientas de las primeras fases. |
 
-El log escribe cada 5 s un **Desglose de CPU**: cámaras que Unity dibuja para el monitor, cada cámara de los ojos, las partes del HUD y del bucle de la VR, el Update del mod y cuántos frames caen en cada tramo de tiempo. Con él se encontró que, tras la actualización grande del juego, `HeroController/GameManager/GameCameras.SilentInstance` y `UIManager.instance` buscan en toda la escena cuando el objeto no existe; el mod lee ahora el campo `_instance` directamente (`GameRefs`).
+El log escribe cada 5 s un **Desglose de CPU**: cámaras que Unity dibuja para el monitor, cada cámara de los ojos, las partes del HUD y del bucle de la VR, el Update del mod, cuántos frames caen en cada tramo de tiempo, lo más largo de cada parte y qué llevaban los frames largos (partes de más de 1 ms y recogidas de basura). Para quitar los tirones de unos 3 por segundo en partida, los recorridos de la escena se espaciaron: la parte fija del HUD (todo el inventario, también lo oculto) al cambiar de escena y cada 10 s, los carteles del mundo cada segundo sin ordenar, las pantallas congeladas y los canvas cada 5 s (antes dos veces por segundo y cada segundo). Con él se encontró que, tras la actualización grande del juego, `HeroController/GameManager/GameCameras.SilentInstance` y `UIManager.instance` buscan en toda la escena cuando el objeto no existe; el mod lee ahora el campo `_instance` directamente (`GameRefs`).
 
 ---
 

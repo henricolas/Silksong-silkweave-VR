@@ -30,6 +30,9 @@ namespace SilksongVR
         public abstract void ResetToDefault();
         // Enter / botón A. Por defecto equivale a un paso a la derecha.
         public virtual void Activate() { Step(1, false); }
+        // Para los perfiles propios: el valor como texto (null si la fila no guarda nada) y volver a ponerlo.
+        public virtual string Save() => null;
+        public virtual bool Load(string text) => false;
 
         protected void RaiseChanged()
         {
@@ -57,6 +60,13 @@ namespace SilksongVR
             Value = Mathf.Round((Value + dir * step) / StepSize) * StepSize;
         }
         public override void ResetToDefault() { Value = (float)Entry.DefaultValue; }
+        public override string Save() => Value.ToString("R", CultureInfo.InvariantCulture);
+        public override bool Load(string text)
+        {
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) return false;
+            Value = v;
+            return true;
+        }
     }
 
     internal sealed class IntSetting : Setting
@@ -72,6 +82,13 @@ namespace SilksongVR
         public override string Display => Value.ToString(CultureInfo.InvariantCulture) + Unit;
         public override void Step(int dir, bool fast) { Value += dir * StepSize * (fast ? 5 : 1); }
         public override void ResetToDefault() { Value = (int)Entry.DefaultValue; }
+        public override string Save() => Value.ToString(CultureInfo.InvariantCulture);
+        public override bool Load(string text)
+        {
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) return false;
+            Value = v;
+            return true;
+        }
     }
 
     internal sealed class BoolSetting : Setting
@@ -85,6 +102,13 @@ namespace SilksongVR
         public override string Display => Value ? "Sí" : "No";
         public override void Step(int dir, bool fast) { Value = !Value; }
         public override void ResetToDefault() { Value = (bool)Entry.DefaultValue; }
+        public override string Save() => Value ? "true" : "false";
+        public override bool Load(string text)
+        {
+            if (!bool.TryParse(text, out bool v)) return false;
+            Value = v;
+            return true;
+        }
     }
 
     internal sealed class ChoiceSetting : Setting
@@ -100,6 +124,14 @@ namespace SilksongVR
         public override string Display => Value;
         public override void Step(int dir, bool fast) { Index += dir; }
         public override void ResetToDefault() { Entry.Value = (string)Entry.DefaultValue; RaiseChanged(); }
+        public override string Save() => Value;
+        public override bool Load(string text)
+        {
+            int i = Array.IndexOf(Options, text);
+            if (i < 0) return false;
+            Index = i;
+            return true;
+        }
     }
 
     // Una fila que ejecuta algo (recentrar, volcar diagnóstico...). No se guarda en el .cfg.

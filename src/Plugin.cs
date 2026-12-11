@@ -36,6 +36,7 @@ namespace SilksongVR
             menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
             menu.Sounds = Settings.Get<IntSetting>("Menú.Sounds");
             menu.Level = Settings.Get<ChoiceSetting>("Menú.Level");
+            menu.WizardDone = Settings.BindRaw("Menú", "WizardDone", false, "El asistente de primera vez ya se abrió (false lo vuelve a abrir al ponerte el casco).");
 
             RoomDepth.Hook();
             Rig = gameObject.AddComponent<XrRig>();
@@ -402,6 +403,20 @@ namespace SilksongVR
                 + "ocultas siguen funcionando con el valor que tengan.", phase: 9);
             Settings.MenuLevel = level.Index + 1;
             level.Changed += () => Settings.MenuLevel = level.Index + 1;
+            Settings.AddAction(Menu, "Wizard", "Asistente", "Empezar", () => MenuUI.Instance?.StartWizard(),
+                "Unos pasos guiados para colocar la pantalla, ajustar el 3D y el HUD y el confort. Se abre solo la primera vez que "
+                + "te pones el casco.", phase: 9);
+            // Perfiles propios (ver Profiles).
+            var slot = Settings.AddChoice(Menu, "ProfileSlot", "Perfil propio", "1", new[] { "1", "2", "3" },
+                "Hueco con el que trabajan «Cargar» y «Guardar»: tres perfiles tuyos (por ejemplo sentado, tumbado y cine), aparte "
+                + "de los perfiles fijos. Guardan pantalla, profundidad, HUD, cabeza, imagen, entorno, partículas y rendimiento; "
+                + "no el menú, los atajos ni las opciones de desarrollo.", phase: 9);
+            Settings.AddInfo(Menu, "ProfileInfo", "Contenido del perfil", () => Profiles.Status(slot.Index + 1),
+                "Si el hueco elegido tiene algo guardado y cuándo se guardó. Los archivos están junto al .cfg (silksongvr.perfil1.txt...).", phase: 9);
+            Settings.AddAction(Menu, "ProfileLoad", "Cargar perfil propio", "Cargar", () => Profiles.Load(slot.Index + 1),
+                "Pone todas las opciones guardadas en el hueco elegido.", phase: 9);
+            Settings.AddAction(Menu, "ProfileSave", "Guardar en el perfil propio", "Guardar", () => Profiles.Save(slot.Index + 1),
+                "Guarda los valores que tienes ahora en el hueco elegido (sustituye lo que hubiera).", phase: 9);
             Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
                 "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
 
@@ -663,8 +678,9 @@ namespace SilksongVR
             // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados). Dentro de
             // cada pestaña van primero las del nivel fácil, luego las de medio y al final las de avanzado: al subir de nivel las
             // filas nuevas aparecen debajo y las de siempre no cambian de sitio.
-            Settings.Layout("General", "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Stage.Preset", "Stage.Recenter",
-                "Profundidad.Flat", "Profundidad.Intensity", "Imagen.Perf", "Menú.Language");
+            Settings.Layout("General", "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Menú.Wizard", "Stage.Preset", "Stage.Recenter",
+                "Profundidad.Flat", "Profundidad.Intensity", "Imagen.Perf", "Menú.Language",
+                "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave");
             Settings.Layout("Pantalla", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Curve", "Stage.ScreenMode", "Stage.AutoRecenter",
                 "Stage.InventoryCloser",
                 "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale");
@@ -699,7 +715,7 @@ namespace SilksongVR
                 "Desarrollo.MenuFlip", "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
 
             // Niveles: fácil (1) lo básico, medio (2) lo más usado; el resto (y lo que se añada sin nivel) en avanzado (3).
-            Settings.Levels(1, "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Stage.Preset", "Stage.Recenter",
+            Settings.Levels(1, "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Menú.Wizard", "Stage.Preset", "Stage.Recenter",
                 "Profundidad.Flat", "Profundidad.Intensity", "Imagen.Perf", "Menú.Language",
                 "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Curve", "Stage.ScreenMode", "Stage.AutoRecenter", "Stage.InventoryCloser",
                 "Stage.Depth", "Profundidad.MonoCinematics",
@@ -708,7 +724,7 @@ namespace SilksongVR
                 "Imagen.Resolution", "Imagen.Brightness",
                 "Sala.Room", "Stage.Glow", "Sala.Particles",
                 "Menú.Size", "Menú.PauseGame");
-            Settings.Levels(2, "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
+            Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
                 "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
                 "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Shadow",
                 "Profundidad.HudInset", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus",

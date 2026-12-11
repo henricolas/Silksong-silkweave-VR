@@ -106,6 +106,8 @@ namespace SilksongVR
         public string StartProblem { get; private set; }
         public string RuntimeName { get; private set; } = "";
         public string HeadsetName { get; private set; } = "";
+        // Tiempo real desde el que la sesión tiene el foco (casco puesto y la imagen del juego a la vista), -1 sin foco.
+        public float FocusedSince { get; private set; } = -1f;
         public float RefreshHz { get; private set; }
         public float EyeRenderMs { get; private set; }
 
@@ -697,6 +699,8 @@ namespace SilksongVR
                 }
                 double tBefore = PerfProbe.Start();
                 if (info.periodMs > 0f) RefreshHz = 1000f / info.periodMs;
+                if (info.sessionState == 5) { if (FocusedSince < 0f) FocusedSince = Time.realtimeSinceStartup; }
+                else FocusedSince = -1f;
                 Pace(info);
 
                 // El stage se coloca cuando la sesión tiene el foco (estado 5). Antes, Virtual Desktop da una pose provisional.
