@@ -24,6 +24,11 @@ namespace SilksongVR
         static readonly Dictionary<Transform, float> applied = new Dictionary<Transform, float>();
         static readonly List<Renderer> rs = new List<Renderer>();
         static Camera scannedHud;
+        // La cámara del mapa (sus piezas cuelgan de su padre) y la de decoraciones. Tras la actualización grande del juego hay
+        // una tercera cámara con CameraRenderToMesh y, ordenadas por profundidad, la primera ya no era la del mapa: se buscaba
+        // en el padre equivocado y salían 0 piezas (los iconos dejaron de verse delante del mapa).
+        static Camera mapCam, decorCam;
+        static string camsLogged = "";
         static float nextCamScan, nextItemScan, nextLog;
         static int lastLoggedCount = -1;
         static string status = "sin mapa a la vista";
@@ -44,6 +49,29 @@ namespace SilksongVR
                 if (meshField != null && meshField.GetValue(crm) is Renderer mr && mr != null) displays.Add(mr);
             }
             cams.Sort((a, b) => a.depth.CompareTo(b.depth));
+            mapCam = cams.Find(c => c.name.IndexOf("Map Camera", System.StringComparison.OrdinalIgnoreCase) >= 0);
+            decorCam = cams.Find(c => c.name.IndexOf("Decor", System.StringComparison.OrdinalIgnoreCase) >= 0);
+            if (mapCam == null)
+            {
+                // Sin nombres conocidos: la que tenga más renderers bajo su padre.
+                int best = -1;
+                foreach (var c in cams)
+                {
+                    int n = c.transform.parent != null ? c.transform.parent.GetComponentsInChildren<Renderer>(true).Length : 0;
+                    if (n > best) { best = n; mapCam = c; }
+                }
+            }
+            if (decorCam == null && cams.Count > 1) decorCam = cams[cams.Count - 1] != mapCam ? cams[cams.Count - 1] : null;
+            var sb = new StringBuilder();
+            foreach (var c in cams)
+                sb.Append(c.transform.parent != null ? c.transform.parent.name + "/" : "").Append(c.name).Append('(').Append(c.depth)
+                  .Append(c == mapCam ? ", mapa" : c == decorCam ? ", decoraciones" : "").Append("); ");
+            string list = sb.ToString();
+            if (list != camsLogged)
+            {
+                camsLogged = list;
+                Plugin.Log.LogInfo("Cámaras del mapa: " + list);
+            }
         }
 
         static bool Has(string n, string[] keys)
@@ -86,10 +114,10 @@ namespace SilksongVR
             applied.Clear();
             rs.Clear();
             for (int k = 0; k < 3; k++) { levelCount[k] = 0; samples[k].Length = 0; }
-            if (cams.Count == 0) return;
-            var root = cams[0].transform.parent;
+            if (mapCam == null) return;
+            var root = mapCam.transform.parent;
             if (root == null) return;
-            Camera decor = cams.Count > 1 ? cams[cams.Count - 1] : null;
+            Camera decor = decorCam;
             root.GetComponentsInChildren(false, rs);
             rs.RemoveAll(r => r == null || displays.Contains(r) || !r.enabled);
             rs.Sort((a, b) => Depth(a.transform).CompareTo(Depth(b.transform)));
@@ -139,7 +167,7 @@ namespace SilksongVR
                 if (eye == 0) foreach (var c in cams) if (c != null && c.isActiveAndEnabled) c.Render();
                 return;
             }
-            var cam0 = cams[0];
+            var cam0 = mapCam != null ? mapCam : cams[0];
             float worldWidth = 2f * cam0.orthographicSize * cam0.aspect;
             float sign = eye == 0 ? 1f : -1f;  // delante de la pantalla: el ojo izquierdo lo ve más a la derecha
             float unit = sign * ipd * StepV * Amount * 0.5f / stageWidth * worldWidth;
@@ -170,6 +198,6 @@ namespace SilksongVR
             foreach (var c in cams) if (c != null) list.Add(c);
         }
 
-        public static void Forget() { cams.Clear(); items.Clear(); scannedHud = null; nextItemScan = 0f; lastLoggedCount = -1; }
+        public static void Forget() { cams.Clear(); items.Clear(); mapCam = decorCam = null; scannedHud = null; nextItemScan = 0f; lastLoggedCount = -1; }
     }
 }
