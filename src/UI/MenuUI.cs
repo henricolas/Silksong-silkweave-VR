@@ -272,8 +272,8 @@ namespace SilksongVR
             undoRow = null;
             undoValue = null;
             Settings.MarkDirty();
-            Plugin.Log.LogInfo("Pestaña " + t + " restablecida: " + n + " opciones");
-            Toast(Loc.Tab(t) + ": " + n + " " + Loc.T("opciones a su valor por defecto"));
+            Plugin.Log.LogInfo("Pestaña " + t + " restablecida: " + n + (n == 1 ? " opción" : " opciones"));
+            Toast(Loc.Tab(t) + ": " + n + " " + Loc.T(n == 1 ? "opción a su valor por defecto" : "opciones a su valor por defecto"));
         }
 
         // Suena «cambiar» si el valor cambió y el tono grave si ya estaba en su límite (o la opción está pendiente o es informativa).

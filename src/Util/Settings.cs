@@ -63,7 +63,12 @@ namespace SilksongVR
         }
         public override void ResetToDefault() { Value = (float)Entry.DefaultValue; }
         public override bool IsDefault => Mathf.Abs(Value - Mathf.Clamp((float)Entry.DefaultValue, Min, Max)) < 1e-5f;
-        public override string Save() => Value.ToString("R", CultureInfo.InvariantCulture);
+        // G7 da «1.3» donde R daba «1.30000007»; si no vuelve al mismo valor, con todas las cifras.
+        public override string Save()
+        {
+            string s = Value.ToString("G7", CultureInfo.InvariantCulture);
+            return float.Parse(s, CultureInfo.InvariantCulture) == Value ? s : Value.ToString("G9", CultureInfo.InvariantCulture);
+        }
         public override bool Load(string text)
         {
             if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) return false;

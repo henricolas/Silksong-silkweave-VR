@@ -192,7 +192,7 @@ namespace SilksongVR
             { "pie", "↑↓ select   ←→ change   Enter/A accept   Del/Y default   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
             { "Restablecer", "Reset" }, { "¿Seguro? Otra vez", "Sure? Press again" }, { "deshecho", "undone" },
             { "ya tiene su valor por defecto", "already at its default" }, { "por defecto", "by default" },
-            { "Y o Supr otra vez lo deshace.", "Y or Del again undoes it." }, { "opciones a su valor por defecto", "options back to default" },
+            { "Y o Supr otra vez lo deshace.", "Y or Del again undoes it." }, { "opciones a su valor por defecto", "options back to default" }, { "opción a su valor por defecto", "option back to default" },
             { "Apagado", "Off" }, { "Falló (ver descripción)", "Failed (see description)" }, { "Arrancando…", "Starting…" }, { "Estado", "State" },
             { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
             { "Recentrado", "Recentred" }, { "Ráfaga de prueba", "Test burst" }, { "Prueba de empujón y viñeta", "Punch and vignette test" }, { "cómodo", "comfortable" }, { "al límite", "at the limit" }, { "los ojos divergen", "eyes diverge" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
