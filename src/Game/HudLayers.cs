@@ -214,8 +214,8 @@ namespace SilksongVR
         }
 
         // Recorrido de los grupos de HudCamera. La parte fija (grupos de In-game con todos sus renderers, también los ocultos
-        // del inventario, y los canvas de _UIManager) cuesta un tirón: se rehace al cambiar de HudCamera o de escena y cada
-        // 10 s. Los carteles del mundo (PromptMarker) aparecen y desaparecen con la sala: esos se buscan cada segundo.
+        // del inventario, y los canvas de _UIManager) cuesta unos 4 ms: se rehace al cambiar de HudCamera o de escena, si algún
+        // grupo se destruyó y cada 30 s. Los carteles del mundo (PromptMarker) los apunta SceneRegistry al activarse (buscarlos costaba 7 ms).
         static readonly List<Entry> fixedEntries = new List<Entry>();
         static readonly List<Renderer> fixedDialogBox = new List<Renderer>();
         static Camera fixedFor;
@@ -225,12 +225,15 @@ namespace SilksongVR
         static void Scan(Camera hud)
         {
             double t0 = PerfProbe.Start();
-            if (hud != fixedFor || fixedEpoch != RoomDepth.SceneEpoch || Time.unscaledTime >= nextFixed)
+            bool lost = false;
+            foreach (var e in fixedEntries) if (e.t == null) { lost = true; break; }
+            if (hud != fixedFor || fixedEpoch != RoomDepth.SceneEpoch || Time.unscaledTime >= nextFixed || lost)
             {
+                SceneRegistry.Prune();
                 ScanFixed(hud);
                 fixedFor = hud;
                 fixedEpoch = RoomDepth.SceneEpoch;
-                nextFixed = Time.unscaledTime + 10f;
+                nextFixed = Time.unscaledTime + 30f;
                 PerfProbe.Part("HUD: recorrido de grupos", t0);
                 t0 = PerfProbe.Start();
             }
@@ -241,7 +244,7 @@ namespace SilksongVR
             dialogBox.AddRange(fixedDialogBox);
             var ingame = hud.transform.Find("In-game");
             // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
-            foreach (var pm in Object.FindObjectsByType<PromptMarker>(FindObjectsSortMode.None))
+            foreach (var pm in SceneRegistry.Prompts)
                 if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame)))
                     entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true), prompt = pm });
             PerfProbe.Part("HUD: carteles del mundo", t0);
