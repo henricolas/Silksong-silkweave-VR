@@ -10,7 +10,7 @@ namespace SilksongVR
     // (el PlayerActionSet por el que pasa toda la entrada del juego, de mando y de teclado).
     internal static class InputBridge
     {
-        public enum Nav { None, Up, Down, Left, Right, TabPrev, TabNext, Accept, Back }
+        public enum Nav { None, Up, Down, Left, Right, TabPrev, TabNext, Accept, Back, Reset }
 
         // Tiempo que hay que mantener L3+R3 a la vez para abrir o cerrar el menú.
         const float ComboHold = 0.35f;
@@ -106,6 +106,7 @@ namespace SilksongVR
             if (KeyDown(KeyCode.Escape) || KeyDown(KeyCode.Backspace)) result = Nav.Back;
             if (KeyDown(KeyCode.PageUp)) result = Nav.TabPrev;
             if (KeyDown(KeyCode.PageDown)) result = Nav.TabNext;
+            if (KeyDown(KeyCode.Delete)) result = Nav.Reset;
             return result;
         }
 
@@ -126,6 +127,7 @@ namespace SilksongVR
             if (pad.RightBumper.IsPressed) return Nav.TabNext;
             if (pad.Action1.IsPressed) return Nav.Accept;
             if (pad.Action2.IsPressed) return Nav.Back;
+            if (pad.Action4.IsPressed) return Nav.Reset;  // Y (triángulo en PlayStation)
             return Nav.None;
         }
 

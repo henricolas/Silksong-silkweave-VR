@@ -22,6 +22,7 @@ namespace SilksongVR
         static readonly Dictionary<string, string[]> rows = new Dictionary<string, string[]>
         {
             { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Portal: fills almost all your view, with soft edges, like looking through a window (costs more performance since it is bigger). Immersive: a large screen at 2.5 m, fully curved, with slightly soft edges. Changing any of those values by hand goes back to Custom." } },
+            { "Menú.ResetTab", new[] { "Reset this tab", "Returns every option in this tab to its default, including those the menu level hides (not the menu level or the language). Asks you to press again to confirm. For a single option: Y on the pad or Del on the keyboard over it (again undoes it)." } },
             { "Menú.Wizard", new[] { "Setup wizard", "A few guided steps to place the screen and set the 3D, the HUD and comfort. It opens by itself the first time you put the headset on.", "Start" } },
             { "Menú.ProfileSlot", new[] { "My profile", "Slot that Load and Save work with: three profiles of your own (for example seated, lying down and cinema), besides the fixed presets. They store screen, depth, HUD, head, picture, surroundings, particles and performance; not the menu, shortcuts or developer options." } },
             { "Menú.ProfileInfo", new[] { "Profile contents", "Whether the chosen slot has something saved and when. The files are next to the .cfg (silksongvr.perfil1.txt...)." } },
@@ -188,7 +189,10 @@ namespace SilksongVR
             { "Ya está. Con el nivel del menú en Medio o Avanzado ves más opciones en cada pestaña. Este asistente se puede volver a abrir en General → Asistente.",
               "All set. With the menu level on Medium or Advanced you see more options in each tab. You can open this wizard again in General → Wizard." },
             { "pendiente", "Not active yet: it will apply in Phase {0}." },
-            { "pie", "↑↓ select   ←→ change   Enter/A accept   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
+            { "pie", "↑↓ select   ←→ change   Enter/A accept   Del/Y default   PgUp/PgDn or LB/RB tabs   Esc/B close   {0} or L3+R3 open/close" },
+            { "Restablecer", "Reset" }, { "¿Seguro? Otra vez", "Sure? Press again" }, { "deshecho", "undone" },
+            { "ya tiene su valor por defecto", "already at its default" }, { "por defecto", "by default" },
+            { "Y o Supr otra vez lo deshace.", "Y or Del again undoes it." }, { "opciones a su valor por defecto", "options back to default" },
             { "Apagado", "Off" }, { "Falló (ver descripción)", "Failed (see description)" }, { "Arrancando…", "Starting…" }, { "Estado", "State" },
             { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
             { "Recentrado", "Recentred" }, { "Ráfaga de prueba", "Test burst" }, { "Prueba de empujón y viñeta", "Punch and vignette test" }, { "cómodo", "comfortable" }, { "al límite", "at the limit" }, { "los ojos divergen", "eyes diverge" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
@@ -211,7 +215,7 @@ namespace SilksongVR
         public static string Value(Setting s)
         {
             if (!English) return s.Display;
-            if (s is ActionSetting) return Row(s, 2) ?? s.Display;
+            if (s is ActionSetting) return Row(s, 2) ?? T(s.Display);
             return values.TryGetValue(s.Display, out var v) ? v : s.Display;
         }
 
@@ -219,6 +223,6 @@ namespace SilksongVR
         public static string T(string spanish) => English && texts.TryGetValue(spanish, out var t) ? t : spanish;
         public static string Pending(int phase) => English ? string.Format(texts["pendiente"], phase) : "Todavía no tiene efecto: se aplicará en la Fase " + phase + ".";
         public static string Footer(string key) => English ? string.Format(texts["pie"], key)
-            : "↑↓ elegir   ←→ cambiar   Enter/A aceptar   RePág/AvPág o LB/RB pestañas   Esc/B cerrar   " + key + " o L3+R3 abrir/cerrar";
+            : "↑↓ elegir   ←→ cambiar   Enter/A aceptar   Supr/Y por defecto   RePág/AvPág o LB/RB pestañas   Esc/B cerrar   " + key + " o L3+R3 abrir/cerrar";
     }
 }

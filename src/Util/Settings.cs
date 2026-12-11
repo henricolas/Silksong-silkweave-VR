@@ -28,6 +28,8 @@ namespace SilksongVR
         // dir: -1 izquierda, +1 derecha. fast: el usuario mantiene pulsado (pasos más grandes).
         public abstract void Step(int dir, bool fast);
         public abstract void ResetToDefault();
+        // Si tiene su valor por defecto (las acciones y los datos informativos, siempre).
+        public virtual bool IsDefault => true;
         // Enter / botón A. Por defecto equivale a un paso a la derecha.
         public virtual void Activate() { Step(1, false); }
         // Para los perfiles propios: el valor como texto (null si la fila no guarda nada) y volver a ponerlo.
@@ -60,6 +62,7 @@ namespace SilksongVR
             Value = Mathf.Round((Value + dir * step) / StepSize) * StepSize;
         }
         public override void ResetToDefault() { Value = (float)Entry.DefaultValue; }
+        public override bool IsDefault => Mathf.Abs(Value - Mathf.Clamp((float)Entry.DefaultValue, Min, Max)) < 1e-5f;
         public override string Save() => Value.ToString("R", CultureInfo.InvariantCulture);
         public override bool Load(string text)
         {
@@ -82,6 +85,7 @@ namespace SilksongVR
         public override string Display => Value.ToString(CultureInfo.InvariantCulture) + Unit;
         public override void Step(int dir, bool fast) { Value += dir * StepSize * (fast ? 5 : 1); }
         public override void ResetToDefault() { Value = (int)Entry.DefaultValue; }
+        public override bool IsDefault => Value == (int)Entry.DefaultValue;
         public override string Save() => Value.ToString(CultureInfo.InvariantCulture);
         public override bool Load(string text)
         {
@@ -102,6 +106,7 @@ namespace SilksongVR
         public override string Display => Value ? "Sí" : "No";
         public override void Step(int dir, bool fast) { Value = !Value; }
         public override void ResetToDefault() { Value = (bool)Entry.DefaultValue; }
+        public override bool IsDefault => Value == (bool)Entry.DefaultValue;
         public override string Save() => Value ? "true" : "false";
         public override bool Load(string text)
         {
@@ -124,6 +129,7 @@ namespace SilksongVR
         public override string Display => Value;
         public override void Step(int dir, bool fast) { Index += dir; }
         public override void ResetToDefault() { Entry.Value = (string)Entry.DefaultValue; RaiseChanged(); }
+        public override bool IsDefault => Entry.Value == (string)Entry.DefaultValue;
         public override string Save() => Value;
         public override bool Load(string text)
         {

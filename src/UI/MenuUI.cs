@@ -131,6 +131,7 @@ namespace SilksongVR
                 if (wizard >= 0) { row = Mathf.Clamp(row, 0, wizardRows.Count - 1); return wizardRows; }
                 var t = Tabs;
                 var r = t.Count > 0 ? Settings.VisibleRows(t[tab]) : new List<Setting>();
+                if (r.Count > 0) r.Add(ResetTabRow());
                 if (r.Count > 0) row = Mathf.Clamp(row, 0, r.Count - 1);
                 return r;
             }
@@ -197,7 +198,82 @@ namespace SilksongVR
                 case InputBridge.Nav.TabPrev: if (wizard >= 0) WizardStepTo(wizard - 1); else SwitchTab(-1); Beep(m => m.Tab()); break;
                 case InputBridge.Nav.TabNext: if (wizard >= 0) WizardStepTo(wizard + 1); else SwitchTab(1); Beep(m => m.Tab()); break;
                 case InputBridge.Nav.Back: if (wizard >= 0) EndWizard(); else Close(); break;
+                case InputBridge.Nav.Reset: ResetRow(rows[row]); break;
             }
+            if (resetTab != null && confirmUntil > 0f && Time.unscaledTime > confirmUntil) { confirmUntil = 0f; resetTab.ButtonText = "Restablecer"; }
+        }
+
+        // ---- Restablecer una opción o una pestaña ----
+        // Y o Supr: la fila marcada vuelve a su valor por defecto; pulsarlo otra vez en la misma fila lo deshace.
+        Setting undoRow;
+        string undoValue;
+
+        void ResetRow(Setting s)
+        {
+            if (s == null || s is ActionSetting || s is InfoSetting || s.Pending) { Beep(m => m.Refused()); return; }
+            if (s == undoRow && undoValue != null)
+            {
+                s.Load(undoValue);
+                Settings.MarkDirty();
+                Plugin.Log.LogInfo("Restablecer deshecho: " + s.Tab + "." + s.Key + " = " + s.Save());
+                Toast(Loc.Label(s) + ": " + Loc.Value(s) + " (" + Loc.T("deshecho") + ")");
+                undoRow = null;
+                undoValue = null;
+                Beep(m => m.Change());
+                return;
+            }
+            if (s.IsDefault) { Toast(Loc.Label(s) + ": " + Loc.T("ya tiene su valor por defecto")); Beep(m => m.Refused()); return; }
+            undoRow = s;
+            undoValue = s.Save();
+            s.ResetToDefault();
+            Settings.MarkDirty();
+            Plugin.Log.LogInfo("Opción restablecida: " + s.Tab + "." + s.Key + " = " + s.Save() + " (antes " + undoValue + ")");
+            Toast(Loc.Label(s) + ": " + Loc.Value(s) + " " + Loc.T("por defecto") + ". " + Loc.T("Y o Supr otra vez lo deshace."), 3.5f);
+            Beep(m => m.Change());
+        }
+
+        // Última fila de cada pestaña: restablece todas sus opciones (también las de niveles ocultos), salvo el nivel del
+        // menú y el idioma. Pide una segunda pulsación en 3 s.
+        ActionSetting resetTab;
+        float confirmUntil;
+        string TabName => wizard >= 0 ? null : (Tabs.Count > 0 ? Tabs[Mathf.Clamp(tab, 0, Tabs.Count - 1)] : null);
+
+        ActionSetting ResetTabRow()
+        {
+            if (resetTab == null)
+                resetTab = new ActionSetting { Tab = "Menú", Key = "ResetTab", Label = "Restablecer esta pestaña", ButtonText = "Restablecer",
+                    Description = "Devuelve todas las opciones de esta pestaña a su valor por defecto, también las que el nivel del menú "
+                        + "oculta (no el nivel del menú ni el idioma). Pide pulsar otra vez para confirmar. Para una sola opción: Y en el "
+                        + "mando o Supr en el teclado sobre ella (otra vez lo deshace).",
+                    Run = ResetTabNow };
+            return resetTab;
+        }
+
+        void ResetTabNow()
+        {
+            string t = TabName;
+            if (t == null) return;
+            if (confirmUntil <= 0f || Time.unscaledTime > confirmUntil)
+            {
+                confirmUntil = Time.unscaledTime + 3f;
+                resetTab.ButtonText = "¿Seguro? Otra vez";
+                return;
+            }
+            confirmUntil = 0f;
+            resetTab.ButtonText = "Restablecer";
+            int n = 0;
+            foreach (var s in Settings.InTab(t))
+            {
+                string k = s.Tab + "." + s.Key;
+                if (k == "Menú.Level" || k == "Menú.Language" || s.IsDefault) continue;
+                s.ResetToDefault();
+                n++;
+            }
+            undoRow = null;
+            undoValue = null;
+            Settings.MarkDirty();
+            Plugin.Log.LogInfo("Pestaña " + t + " restablecida: " + n + " opciones");
+            Toast(Loc.Tab(t) + ": " + n + " " + Loc.T("opciones a su valor por defecto"));
         }
 
         // Suena «cambiar» si el valor cambió y el tono grave si ya estaba en su límite (o la opción está pendiente o es informativa).
@@ -326,7 +402,7 @@ namespace SilksongVR
                 var rr = new Rect(0, (i - scroll) * rowH, r.width - 40, rowH - 2);
                 if (i == row) GUI.Box(rr, GUIContent.none, rowSel);
                 var labelStyle = s.Pending ? pending : rowLabel;
-                GUI.Label(rr, Loc.Label(s) + (s.Pending ? "  (" + Loc.T("Fase") + " " + s.Phase + ")" : ""), labelStyle);
+                GUI.Label(rr, (s.IsDefault ? "" : "• ") + Loc.Label(s) + (s.Pending ? "  (" + Loc.T("Fase") + " " + s.Phase + ")" : ""), labelStyle);
                 string value = s is ActionSetting ? "[ " + Loc.Value(s) + " ]" : "‹  " + Loc.Value(s) + "  ›";
                 GUI.Label(rr, value, s.Pending ? new GUIStyle(pending) { alignment = TextAnchor.MiddleRight, padding = new RectOffset(0, 12, 0, 0) } : rowValue);
             }

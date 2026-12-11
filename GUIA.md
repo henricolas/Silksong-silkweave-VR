@@ -248,6 +248,8 @@ El menú del mod se abre con **Insert** o **L3+R3** (mantenido) y todas las opci
 
 **Nivel del menú** (primera fila de **General**): **Fácil** enseña lo básico para colocar la pantalla y ajustar el 3D, **Medio** añade lo más usado de cada pestaña y **Avanzado** lo enseña todo, también lo experimental y las pruebas. Las pestañas sin ninguna opción del nivel elegido no salen (en Fácil no se ven Partículas, Rendimiento ni Desarrollo). Las opciones ocultas siguen funcionando con su valor, y sus atajos también. Dentro de cada pestaña van primero las de Fácil, luego las de Medio y al final las de Avanzado. En la columna Nivel: F fácil, M medio, A avanzado. Una opción nueva sin nivel asignado sale en Avanzado.
 
+**Restablecer una opción o una pestaña:** **Y** en el mando (triángulo en PlayStation) o **Supr** en el teclado devuelve la fila marcada a su valor por defecto; pulsarlo otra vez en la misma fila lo deshace. Las opciones que no tienen su valor por defecto llevan un **•** delante del nombre. La última fila de cada pestaña, **Restablecer esta pestaña**, devuelve todas sus opciones a su valor por defecto, también las que oculta el nivel del menú (no el nivel ni el idioma); pide una segunda pulsación en 3 s. «Restablecer valores» (Menú y atajos) sigue restableciéndolo todo.
+
 Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que se usa con Auto). Las marcadas como *experimental* se pueden quitar o cambiar.
 
 ### General
