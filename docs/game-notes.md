@@ -1,4 +1,4 @@
-# Notas del juego (Fase 3)
+# Notas del juego
 
 Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los metadatos de los DLL con `tools/TypeDump` (sin ejecutar nada). **En vivo** = confirmado en el juego con el volcado F12 o con UnityExplorer.
 
@@ -8,7 +8,7 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
 |---|---|
 | Carpeta | `E:\SteamLibrary\steamapps\common\Hollow Knight Silksong` |
 | Steam AppID | 1030300 |
-| Unity | 6000.0.50f1 (rama `uum-100966-branch1`), **Mono**, 64 bits |
+| Unity | **6000.0.61f1** desde la actualización grande (antes 6000.0.50f1, rama `uum-100966-branch1`), **Mono**, 64 bits |
 | BepInEx | 5.4.23.6 x64: carga bien y no hace falta tocar `BepInEx.cfg` |
 | Input clásico de Unity | Disponible (UniverseLib inicia "Legacy Input support") |
 | Ensamblados | Código del juego en `Assembly-CSharp.dll`; **InControl va dentro de `Assembly-CSharp.dll`**; tk2d en `TeamCherry.TK2D.dll`; vídeos en `TeamCherry.Cinematics.dll` |
@@ -18,7 +18,7 @@ Lo que sabemos de Silksong para el mod de VR. **Estático** = sacado de los meta
 
 ## Cámaras *(estático)*
 
-- `GameCameras` (singleton: `GameCameras.instance` / `SilentInstance`):
+- `GameCameras` (singleton: `GameCameras.instance` / `SilentInstance`; desde la actualización grande, ver al final, el mod lee el campo `_instance`):
   - `mainCamera`, `hudCamera`, `tk2dCam`, `cameraController`, `forceCameraAspect`, `cameraParent`, `canvasScaler`.
   - `IsInCinematic`, `OnCinematicBegin()` / `OnCinematicEnd()`: punto de enganche para las cinemáticas.
   - `MoveMenuToHUDCamera()` / `MoveMenuToMainCamera()`: los menús cambian de cámara (importante para la Fase 7).
@@ -173,7 +173,7 @@ errores en el log. Ajustes que eligió el usuario: escala 7 uds/m, suavizado 0,8
 |---|---|---|
 | HUD/menús planos sobre la pantalla | HudCamera es ortográfica | `HudLayers`: desplazamiento horizontal por ojo y categoría (HUD, UI, menús); los fundidos de pantalla completa se quedan fijos |
 | LoadingCanvas y AchievementCanvas no llegan al casco | Son ScreenSpaceOverlay | `OverlayCanvases`: pasan a ScreenSpaceCamera sobre HudCamera mientras la VR está activa; se reenganchan si HudCamera se destruye |
-| Patrón de prueba al volver al título | `GameCameras.SilentInstance` apunta a la copia destruida | `GameRefs.Cameras` busca la copia nueva en la escena |
+| Patrón de prueba al volver al título | `GameCameras.SilentInstance` apunta a la copia destruida | `GameRefs.Cameras` busca la copia nueva en la escena (como mucho una vez por segundo) |
 | Negro en cargas y en los logos del arranque (`Pre_Menu_Intro`) | No hay GameCameras; la escena tiene sus propias cámaras | `FallbackUi`: dibuja en plano las cámaras activas de la escena y los canvas sin cámara |
 
 ## VR: Fase 8 (ritmo y rendimiento)
@@ -192,7 +192,30 @@ Medido en el Steam Frame (SteamVR 2.19.6, RTX 3070, Resolución 200 %, 3376x1899
 - **Pantalla ampliada / ultrapanorámica (descartada).** Se probó a ensanchar el frustum de los ojos para ver más escenario, primero agrandando el stage y después solo a lo ancho con una imagen de ojo más ancha. En el casco, la imagen salía estirada en vez de mostrar más contenido.
   - Sospecha, sin confirmar: `tk2dCamera.OnPreCull` (`UpdateCameraMatrix`) y `CameraRenderScaled.OnPreCull` rehacen la cámara a la resolución de pantalla (16:9) en cada render.
   - Para retomarlo habría que confirmarlo con capturas F11 y parchear esos dos métodos mientras se dibujan los ojos.
+  - Más tarde se confirmó lo de `tk2dCamera.UpdateCameraMatrix` (quitaba la proyección de cada ojo): lo evita `Tk2dProjection` con la opción «Proyección de cada ojo». La pantalla ampliada no se ha vuelto a probar.
 
 ### Ideas 3: relieve de personajes y profundidad del primer plano (descartadas)
 
 Se probó a mover en Z, solo mientras se dibujaban los ojos, a Hornet y los enemigos (relieve) y la decoración de delante del plano jugable (primer plano), escalándolos para que el ojo central los viera igual, y devolviéndolos después. En el casco afectó a la física: Hornet iba lenta y a tirones (el transform de un Rigidbody2D interpolado se devolvía a la pose interpolada y la física la copiaba al cuerpo), y ni guardando y devolviendo la posición del cuerpo con `Physics2D.SyncTransforms` quedó bien. Conclusión: no mover transforms del juego durante el render; si se retoma, tendría que ser sin tocar los objetos (otra cámara o capa, o en el shader).
+
+## Actualización grande del juego *(en vivo, 2026-12-11)*
+
+Unity 6000.0.61f1, SteamVR/OpenXR 2.19.6. Todos los parches de Harmony se aplican y la curva de profundidad engancha sin firmas inutilizables; SteamVR recomienda ahora **3172 px por ojo** en el Steam Frame (antes 3708).
+
+| Cambio del juego | Efecto en el mod | Arreglo |
+|---|---|---|
+| `HeroController.SilentInstance`, `GameManager.SilentInstance`, `GameCameras.SilentInstance` y `UIManager.instance` llaman a `FindObjectOfType` cuando el objeto no existe (visto en los metadatos con la herramienta propia, decodificando las llamadas genéricas). | En el título no hay héroe y en la intro no hay cámaras: unos 2 ms por cada consulta, el título a 72–82 frames/s. | `GameRefs` lee el campo estático privado `_instance` de los cuatro tipos; solo las cámaras se buscan si faltan, como mucho una vez por segundo. `HeroController.UnsafeInstance` y `GameManager.UnsafeInstance` también existen. |
+| Una tercera cámara con `CameraRenderToMesh`: `Camera Group Offset/Ink Camera` (depth 90), además de `Game Map Rendering/Map Camera` (90) y `Decorator Camera` (91). | El relieve del mapa tomaba la primera por profundidad como cámara del mapa y buscaba las piezas en el padre equivocado: 0 piezas. | `MapRelief` elige Map Camera y la que contiene «Decor» por nombre y escribe en el log las cámaras que encuentra. |
+
+### Lo que cuesta buscar por la escena *(desglose de CPU del log)*
+
+| Búsqueda | Coste | Ahora |
+|---|---|---|
+| `FindObjectsByType<PromptMarker>` (carteles del mundo), cada segundo | ~7 ms | Parches en `PromptMarker.OnEnable` / `OnDisable` / `OnDestroy` (`SceneRegistry`). |
+| `FindObjectsByType<DisplayFrozenCamera>` con inactivos (inventario) | ~10 ms | Parches en `DisplayFrozenCamera.Awake` y `Freeze` (el método que toma la foto). |
+| Grupos de HudCamera con todos sus renderers, también los ocultos del inventario | ~4 ms | Al cambiar de escena, si un grupo desaparece y cada 30 s. |
+| `FindObjectsByType<Canvas>` | <1 ms | Al cambiar de escena y cada 5 s. |
+| Medida de la sala (`RoomDepth`) | ~3,5 ms | Solo al entrar en una sala. |
+
+Resultado: de 14–17 frames largos cada 5 s a 0–2, y los que quedan son del propio juego o de una recogida de basura. Al cambiar de sala sigue habiendo un frame de 130–140 ms: es la carga de escena del juego.
+

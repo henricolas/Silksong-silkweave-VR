@@ -5,7 +5,12 @@ Mod de realidad virtual para **Hollow Knight: Silksong** que combina:
 - **OriVR** (scubasteve2365, licencia MIT): estéreo VR *real* a través de **OpenXR**. Ambos ojos se renderizan desde el mismo tick del juego y el juego se ve como un "diorama" flotante con profundidad de verdad.
 - **Sterallax6DOF v0.3.7** (SadMonsterParty, Nexus 1182): estéreo por paralaje en SteamVR con **head tracking 6DOF**, pantalla virtual configurable, profundidad separada para HUD/UI/menús, cinemáticas, overscan y menús por mando.
 
-> Nombre provisional: **SilksongVR**. Cámbialo cuando quieras.
+## Estado actual *(11 de diciembre de 2026)*
+
+- **Fases 0 a 9 terminadas** y ampliadas con varias rondas de ideas (sección 5): el juego se juega entero en VR con 3D, head tracking, HUD y menús con profundidad, entorno y partículas. Probado en un **Steam Frame a 120 Hz** con SteamVR y una RTX 3070: 115–120 frames/s en partida y casi ningún frame largo.
+- Funciona con la **actualización grande del juego** (Unity 6000.0.61f1). Lo que esa actualización rompió y cómo se arregló está en la sección 4 (Desarrollo) y en `docs/game-notes.md`.
+- Menú del mod con **niveles** (Fácil, Medio, Avanzado), **asistente de primera vez**, **perfiles propios** y **restablecer** por opción o por pestaña.
+- **Pendiente:** la Fase 10 (instalador, paquete, matriz de pruebas en otros cascos y publicación) y las ideas sin hacer de la sección 7.
 
 ---
 
@@ -47,7 +52,7 @@ Solo hay un `Sterallax6DOF037.dll` (ensamblado .NET, plugin BepInEx). De sus met
 
 ---
 
-## 2. Arquitectura propuesta
+## 2. Arquitectura
 
 Base técnica de **OriVR** (OpenXR, estéreo real desde un tick, nativo C++) más las **funciones de usuario de Sterallax** (6DOF, HUD/menús/cinemáticas, follow/lock, overscan, controles).
 
@@ -55,31 +60,47 @@ Base técnica de **OriVR** (OpenXR, estéreo real desde un tick, nativo C++) má
 SilksongVR/
 ├─ SilksongVR.csproj           (BepInEx 5, x64, netstandard2.1)
 ├─ src/
-│  ├─ Plugin.cs                 arranque, config, Harmony
+│  ├─ Plugin.cs                 arranque, registro de todas las opciones, pestañas y niveles, Harmony
 │  ├─ Game/
-│  │  ├─ CameraProbe.cs         encuentra la cámara principal, la del HUD, tk2d/ForceCameraAspect
-│  │  ├─ HudLayers.cs           clasifica renderers/canvas: mundo, HUD, menú, cinemática
-│  │  ├─ CinematicHandler.cs    CinematicPlayer, en mono
-│  │  ├─ Diagnostics.cs         volcado F12 (estilo Sterallax)
-│  │  ├─ RoomDepth.cs           mide la profundidad de cada sala (profundidad automática)
+│  │  ├─ GameRefs.cs            héroe, GameManager, UIManager y GameCameras sin búsquedas por la escena
+│  │  ├─ SceneRegistry.cs       carteles del mundo y pantallas congeladas, apuntados al aparecer
+│  │  ├─ HudLayers.cs           profundidad y relieve de HUD, UI, menús y textos (HudCamera)
+│  │  ├─ MapRelief.cs           relieve del mapa (Map Camera y Decorator Camera por ojo)
+│  │  ├─ FrozenView.cs          inventario: el mundo por ojo detrás de la foto congelada
+│  │  ├─ OverlayCanvases.cs     canvas ScreenSpaceOverlay → HudCamera
+│  │  ├─ FallbackUi.cs          cargas y logos sin GameCameras
+│  │  ├─ RoomDepth.cs           profundidad de cada sala (profundidad automática, textos según la escena)
 │  │  ├─ GameBursts.cs          golpes, curación, objetos y bancos → chispas y ráfagas
+│  │  ├─ Mood.cs                la sala reacciona (bancos, cinemáticas, daño)
+│  │  ├─ MotionProbe.cs         mide la irregularidad del movimiento de cámara y personaje
+│  │  ├─ QuickMapState.cs       mapa rápido abierto o cerrado
+│  │  ├─ Diagnostics.cs         volcado F12 y HUD F10
 │  │  └─ Checks.cs              mods en conflicto, prueba de velocidad, pérdida de foco
 │  ├─ Xr/
-│  │  ├─ XrRig.cs               render por ojo, stage, ritmo de frames (desde OriVR)
-│  │  ├─ HeadTracking.cs        6DOF: escala, recentrado, follow/lock
+│  │  ├─ XrRig.cs               sesión, stage, head tracking, Follow/Lock, ritmo de frames (desde OriVR)
+│  │  ├─ EyeRenderer.cs         render por ojo de las cámaras del mundo y del HUD
+│  │  ├─ Tk2dProjection.cs      evita que tk2dCamera rehaga la proyección de cada ojo
+│  │  ├─ DepthCurve.cs          curva de profundidad y sombras en la GPU (control del gancho D3D11)
+│  │  ├─ PerfProbe.cs           desglose de CPU del log
 │  │  └─ NativeBridge.cs        carga del DLL nativo + delegados
 │  ├─ UI/
-│  │  ├─ MenuUI.cs              menú VR (desde OriVR) + opciones de Sterallax, avisos
+│  │  ├─ MenuUI.cs              menú VR (desde OriVR), niveles, asistente, restablecer, avisos
+│  │  ├─ MenuSound.cs           sonidos del menú (desde OriVR)
 │  │  ├─ Loc.cs                 textos del menú en inglés
 │  │  ├─ Shortcuts.cs           atajos de teclado y de mando
-│  │  └─ InputBridge.cs         InControl: L3+R3, bloqueo del juego
-│  └─ Util/Settings.cs
+│  │  └─ InputBridge.cs         InControl: L3+R3, navegación, bloqueo del juego
+│  └─ Util/
+│     ├─ Settings.cs            registro de opciones sobre Config.Bind
+│     └─ Profiles.cs            perfiles propios (silksongvr.perfilN.txt)
 ├─ native/
 │  ├─ CMakeLists.txt            (x64)
-│  └─ SilksongVRNative.cpp      (port de OriVRNative.cpp a 64 bits)
-├─ install/                     .bat de instalación + empaquetado
+│  └─ SilksongVRNative.cpp      port de OriVRNative.cpp a 64 bits + vista del casco (entorno, partículas, curva de profundidad)
+├─ tools/TypeDump/              tipos y miembros de un DLL del juego sin ejecutarlo
+├─ docs/game-notes.md           lo que sabemos del juego
 └─ THIRD-PARTY-NOTICES.txt      BepInEx, OpenXR loader, OriVR (MIT)
 ```
+
+El instalador (`install/`) es de la Fase 10 y todavía no existe.
 
 ### Funciones: de dónde viene cada una
 
@@ -108,6 +129,8 @@ SilksongVR/
 
 Cada fase termina con algo que se puede probar. No pases a la siguiente sin cumplir sus **criterios de salida**.
 
+**Estado:** las Fases 0 a 9 están hechas (sus resultados en el casco, en `docs/game-notes.md`); se dejan aquí como registro del plan. Falta la Fase 10.
+
 ### Fase 0: Preparación del entorno *(1–2 días)*
 
 1. Instalar Silksong (Steam) y **BepInEx 5 x64** en la carpeta del juego. Arrancar una vez para que genere `BepInEx/`.
@@ -133,7 +156,7 @@ Se crea pronto para poder **ver y cambiar todas las opciones en vivo** mientras 
 
 1. **Registro de ajustes** (`Settings.cs`): cada opción se declara una sola vez (sección, nombre, tipo, rango, paso, valor por defecto, descripción) sobre `Config.Bind`. El menú, el `.cfg` y los atajos leen de ese registro, así que **cada fase posterior solo añade sus opciones al registro** y aparecen solas en el menú.
 2. **Aplicación en vivo:** cada ajuste avisa al cambiar (evento `OnChanged`), y los sistemas aplican el valor en el momento. El guardado en `.cfg` va con un pequeño retardo para no escribir en cada pulsación.
-3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". La lógica (selección, navegación, valores) está separada del dibujo: de momento se dibuja con IMGUI en la pantalla del PC, y en la Fase 5 el mismo menú se dibujará sobre una `RenderTexture` para el casco. Pestañas desde el principio, aunque algunas estén vacías (el reparto actual, en 14 pestañas, está en la sección 4):
+3. **Menú** (`MenuUI.cs`, basado en el de OriVR): pestañas, filas con nombre + valor + descripción abajo, ←/→ para cambiar el valor, "Restablecer valores". La lógica (selección, navegación, valores) está separada del dibujo: de momento se dibuja con IMGUI en la pantalla del PC, y en la Fase 5 el mismo menú se dibujará sobre una `RenderTexture` para el casco. Pestañas desde el principio, aunque algunas estén vacías (el reparto actual, en 11 pestañas, está en la sección 4):
    - **Stage:** distancia, tamaño, profundidad, pop-out, follow/lock, recentrar.
    - **Profundidad:** HUD, UI, menús, intensidad general (las 3 profundidades de Sterallax).
    - **Head tracking:** escala, suavizado, overscan.
@@ -218,10 +241,12 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 - Surround: negro / verde (chroma de Virtual Desktop para passthrough) / transparente.
 - HUD de depuración F10 dentro del casco.
 - Pulido del menú: sonidos (`MenuSound.cs` de OriVR), revisar textos y descripciones de todas las opciones.
-- Opcional: mandos PlayStation sin Steam Input (lector HID de OriVR).
-- Opcional: DLSS/FSR ahora que el juego es de 64 bits (baja prioridad).
+- Opcional, **sin hacer**: mandos PlayStation sin Steam Input (lector HID de OriVR); Steam Input lo cubre.
+- Opcional, **sin hacer**: DLSS/FSR ahora que el juego es de 64 bits (baja prioridad).
 
 ### Fase 10: Empaquetado, pruebas y publicación *(3–5 días)*
+
+**Estado:** pendiente; no hay nada hecho todavía.
 
 1. Instalador `.bat` (adaptado de OriVR): localizar Silksong por Steam, instalar BepInEx x64 si falta, copiar el mod, opción de desinstalar. Sin tocar archivos del juego.
 2. `make_package.py` → zip con DLLs, `openxr_loader.dll`, licencias y README.
@@ -420,6 +445,9 @@ Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersi
 | Más 3D (ideas 6) | Profundidad del fondo baja para dar margen a la zona de juego (el limitador ya cuenta con ella), profundidad automática al 90 % exacto, perspectiva, convergencia automática por sala y curva de profundidad en la GPU para lo cercano. | Curva de profundidad correcta tras tres arreglos: no llegaba a ningún dibujo, luego lo cercano vibraba (la tabla de funciones del contexto D3D11 vive dentro del contexto y el runtime reescribe sus entradas de dibujo solo, deshaciendo el gancho a mitad de frame: ahora el contexto apunta a una tabla propia que reenvía a la suya), y costuras verticales en la lava (efectos que copian la pantalla: ahora se mueve también la posición de lectura). Rango ampliado a 500 % a petición. Perspectiva y convergencia automática sin quejas. |
 | Relieve del HUD y el inventario | La curva de profundidad aplicada a la cámara del HUD, en vez de un panel aparte (tanda E descartada). | Correcto: el inventario da mucha profundidad (usado al 300 %). Los textos sueltos quedaban detrás de lo que tapan (ajuste de textos −0,5, relieve que los empujaba atrás, lo cercano al 500 %): «Textos sueltos delante del primer plano»: mejor, pero faltaba algo. «Esmerilado detrás de los textos» (panel difuminado detrás de cada texto): funcionaba pero no daba el efecto esperado, quitado. Referencia del inventario: la mediana saltaba entre sus piezas cercanas (7–12) y el fondo (~38) y lo de fuera de ±8 quedaba plano; ahora la ventana va del percentil 10 al 90 de sus piezas (sin el mapa, a 141), con la referencia en el centro y la fuerza repartida si pasa de ±6. Probado, se ve bien: casi todas las piezas están entre 35 y 42 (la ventana queda en ±4 hacia 38, ya sin saltos); las pocas a 9–10 y 29 quedan fuera, sin relieve. Opción «Textos sin profundidad» (al principio quedaba parte del relieve: contaba la raíz del grupo y no la profundidad de los textos): la mayoría de los textos se leen bien. |
 | Rendimiento (medido) | Tiempos por frame en el log (CPU del juego, espera al casco, CPU de los ojos; GPU por tramos con marcas de tiempo, también dentro de la vista del casco, y lo que el hilo de render queda bloqueado en xrEndFrame). RTX 3070, vista del casco 3708 × 3708 por ojo: GPU 10,5–11 ms (juego en el monitor 1,2, mundo 2,4, HUD 0,2, neblina al 10 % 1,4, luz ambiental 2,0, xrEndFrame de SteamVR 3 ms bloqueado esperando a la GPU), 85–95 frames/s con el casco a 120 Hz. Primeros recortes sin cambiar el aspecto: la luz ambiental no calcula debajo de la parte opaca de la pantalla, y el ruido de la neblina sale de una textura (antes 12 senos por píxel y capa) y se salta lo que queda fuera de su elipse: luz ambiental de 2,0 a 1,1 ms, neblina (al 20 %) 0,4–0,6 ms, bloqueo en xrEndFrame de 3 a ~1 ms, 103–117 frames/s. Entonces el límite pasó a ser el hilo principal (~8,8 ms): opción «Monitor: copia del casco» (encendida), las cámaras del juego no se dibujan para el monitor mientras la VR dibuja el juego (se apagan justo antes de que Unity dibuje y se encienden al final del frame, antes de los ojos) y el monitor enseña el ojo izquierdo. | Recortes de la luz ambiental y la neblina: correctos. Copia del casco en el monitor: correcta, 117–120 frames/s estables a 120 Hz (GPU ~8 ms contando la espera de SteamVR; hilo principal ~8,2 ms: juego 6,0 + ojos 2,2, muy justo; 15–20 frames largos cada 5 s). |
+| Actualización grande del juego | Desglose de CPU en el log (`PerfProbe`). El título iba a 72–82 frames/s: los singletons del juego buscan en toda la escena cuando no existen (sin héroe en el título), y el mod los pedía varias veces por frame; ahora lee su campo `_instance` (`GameRefs`). El relieve del mapa se quedó sin piezas porque hay una tercera cámara con `CameraRenderToMesh`: ahora elige Map Camera y Decorator Camera por nombre. «Acercar en el inventario» admite valores negativos para alejar. | Título a 120 frames/s; mapa con sus capas otra vez. |
+| Menú | Nivel del menú (Fácil, Medio, Avanzado) y 11 pestañas por tema en lugar de 16. | Correcto: «bastante bien». |
+| Última lluvia de ideas (2, 6, 7 y 8) | Tirones en partida: los recorridos de la escena se espaciaron y los dos que costaban más (carteles del mundo, 7 ms cada segundo; pantallas congeladas, 10 ms) se sustituyeron por parches que los apuntan al aparecer (`SceneRegistry`). Asistente de primera vez, perfiles propios y restablecer una opción o una pestaña. | Frames largos de 14–17 a 0–2 cada 5 s, 115–120 frames/s. Asistente, perfiles (guardar y cargar en dos huecos) y restablecer con deshacer: correctos. |
 
 **Descartado:**
 - **Relieve de personajes y Profundidad del primer plano.** Movían transforms del juego durante el render y, al devolverlos, rompían la interpolación de Rigidbody2D: Hornet iba lenta y a tirones. Se quitaron. Regla desde entonces: **no mover transforms del mundo durante el render**; solo los de HudCamera, que no tienen física (ver `docs/game-notes.md`).
@@ -433,20 +461,38 @@ Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersi
 
 ## 6. Riesgos y decisiones abiertas
 
-| Riesgo | Mitigación |
-|---|---|
-| La cámara de Silksong no da paralaje real en alguna capa (p. ej. fondos ortográficos o renderizados aparte). | Fase 3 lo confirma pronto. Si ocurre, fallback por capas al estilo Sterallax: desplazamiento por *sorting layer* sobre la imagen mono. |
-| El juego usa D3D12 o Vulkan en vez de D3D11. | Comprobar en Fase 3; adaptar el binding gráfico de OpenXR (`XR_KHR_D3D12_enable`). |
-| Doble render cuesta demasiado. | Resolución automática, límite de partículas, overscan opcional. |
-| Actualizaciones del juego rompen los parches. | Parches Harmony mínimos y defensivos, nombres de tipos centralizados, todo con *try/catch* y fallback a plano. |
-| Licencia de Sterallax. | Solo inspiración funcional; nada de código descompilado. |
-| Conflicto con otros mods (DebugMod, Sterallax). | Detectarlos al arrancar y avisar en el log y el menú. |
+| Riesgo | Mitigación | Situación |
+|---|---|---|
+| La cámara de Silksong no da paralaje real en alguna capa (p. ej. fondos ortográficos o renderizados aparte). | Fase 3 lo confirma pronto. Si ocurre, fallback por capas al estilo Sterallax: desplazamiento por *sorting layer* sobre la imagen mono. | **Resuelto:** el paralaje es real en todas las capas del mundo; solo el HUD (ortográfico) va por capas. |
+| El juego usa D3D12 o Vulkan en vez de D3D11. | Comprobar en Fase 3; adaptar el binding gráfico de OpenXR (`XR_KHR_D3D12_enable`). | **Resuelto:** D3D11. |
+| Doble render cuesta demasiado. | Resolución automática, límite de partículas, overscan opcional. | **Controlado:** 115–120 frames/s a 120 Hz en una RTX 3070. La resolución automática está entre las ideas pendientes. |
+| Actualizaciones del juego rompen los parches. | Parches Harmony mínimos y defensivos, nombres de tipos centralizados, todo con *try/catch* y fallback a plano. | **Pasó** con la actualización grande: nada dio error, pero el mapa perdió el relieve y el título bajó a 72–82 frames/s (sección 5). Lo vio el desglose del log; la comprobación de compatibilidad al arrancar (idea pendiente) lo avisaría antes. |
+| Licencia de Sterallax. | Solo inspiración funcional; nada de código descompilado. | Se respeta: solo se leen nombres y referencias de los metadatos del juego con herramientas propias. |
+| Conflicto con otros mods (DebugMod, Sterallax). | Detectarlos al arrancar y avisar en el log y el menú. | Hecho: fila «Mods en conflicto» en Desarrollo. |
 
-## 7. Orden recomendado
+## 7. Siguientes pasos
 
-**MVP** = Fases 0 → 1 → 2 → 3 → 4 → 5 (menú de opciones desde el principio y estéreo jugable en el casco).
-Después, por valor para el jugador: 7 (HUD/menús) → 8 (pacing) → 6 (6DOF) → 9 → 10.
+El orden del plan original (MVP con las Fases 0–5, luego 7 → 8 → 6 → 9 → 10) ya se ha cumplido hasta la Fase 9. Queda:
 
-**Regla para todas las fases a partir de la 2:** cada opción nueva se añade al registro de ajustes, y así aparece en el menú desde el primer día.
+1. **Fase 10:** instalador, paquete, matriz de pruebas (también en otro casco o con Virtual Desktop) y publicación.
+2. **Ideas pendientes de la última lluvia de ideas**, de menos a más trabajo:
 
-Estimación total: **6 a 9 semanas** a tiempo parcial para una versión 1.0.
+| Idea | Trabajo | Notas |
+|---|---|---|
+| Comprobación de compatibilidad al arrancar | poco | Comprobar campos, métodos y cámaras del juego que usa el mod; fila «Compatibilidad» en General y lista de fallos en el log. |
+| Pausa al quitarte el casco | poco | OpenXR avisa cuando el casco deja de estar en uso: pausar y, al volver, recentrar. |
+| Capturas en 3D lado a lado | muy poco | F11 guardaría también una imagen SBS. |
+| Sonido anclado a la pantalla | poco o medio | Girar el oyente de Unity con la cabeza; probar si gusta. |
+| Resolución automática | medio | Bajar o subir la resolución de los ojos según el tiempo de GPU. |
+| Limitar los destellos | medio | Suavizar en el nativo las subidas bruscas de brillo. |
+| HUD que se aclara al mirarlo | medio | Seguimiento ocular del Steam Frame; experimental. |
+| Passthrough real | por investigar | Ver si SteamVR ofrece mezcla con transparencia en el Frame. |
+
+3. Quitar la marca *Sin probar* de «Proyección de cada ojo» y «Textos según la escena» cuando se confirmen en el casco.
+
+**Reglas que siguen valiendo:**
+- Cada opción nueva se añade al registro de ajustes, con su texto en inglés (`Loc.cs`), su pestaña (`Settings.Layout`) y su nivel (`Settings.Levels`; sin nivel sale en Avanzado).
+- No mover transforms del mundo durante el render (rompe la interpolación de Rigidbody2D); los de HudCamera y el mapa sí, porque no tienen física.
+- No partir el render del mundo: cambia el orden de las capas transparentes.
+- No buscar por toda la escena cada poco (`FindObjectsByType` cuesta milisegundos): apuntar los objetos al aparecer o buscarlos al cambiar de escena.
+- Trabajar por tandas, con una prueba en el casco después de cada una; lo que no convence, se quita.

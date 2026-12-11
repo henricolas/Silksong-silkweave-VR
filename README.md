@@ -4,7 +4,13 @@ Mod de realidad virtual para Hollow Knight: Silksong (en desarrollo). El plan co
 
 ## Estado
 
-Fases 0 a 3 terminadas (plugin, menú, diagnóstico e investigación). Fase 4: OpenXR de 64 bits con un patrón de prueba en el casco (Desarrollo > «VR de prueba»). El juego todavía no se ve en VR.
+Jugable de principio a fin en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Falta la Fase 10: instalador, paquete y pruebas en otros cascos.
+
+## Jugar
+
+Necesitas BepInEx 5 x64 en la carpeta del juego, el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`) y SteamVR (u otro runtime OpenXR) en marcha. La VR arranca sola al abrir el juego.
+
+La primera vez que el casco muestra el juego se abre un **asistente** con unos pasos para colocar la pantalla y ajustar el 3D; se puede repetir en General → Asistente. Todas las opciones están en el menú del mod, explicadas en la sección 4 de [GUIA.md](GUIA.md).
 
 ## Compilar
 
@@ -30,16 +36,30 @@ El DLL se copia solo a `BepInEx\plugins\SilksongVR`. Con el juego abierto, la co
 
 ## Controles
 
+Menú del mod:
+
 | Acción | Teclado | Mando |
 |---|---|---|
 | Abrir/cerrar el menú del mod | Insert (configurable) | Mantener L3+R3 |
 | Elegir / cambiar | ↑↓ / ←→ (mantener para ir más rápido) | Cruceta o stick izquierdo |
-| Cambiar de pestaña | RePág / AvPág | LB / RB |
+| Cambiar de pestaña (o de paso en el asistente) | RePág / AvPág | LB / RB |
 | Aceptar / cerrar | Enter / Esc | A / B |
-| HUD de depuración | F10 | |
-| Volcado de diagnóstico | F12 (a `SilksongVR_Debug/` junto al juego) | |
+| Opción marcada a su valor por defecto (otra vez lo deshace) | Supr | Y |
 
-Los ajustes se guardan en `BepInEx\config\silksongvr.mod.cfg`.
+En partida:
+
+| Acción | Teclado | Mando |
+|---|---|---|
+| Recentrar | Inicio o Num0 | Mantener LB+RB 1 s (en pausa o en el título, RT) |
+| Follow / Lock | Num5 | En pausa o en el título, LT |
+| Distancia / ancho / escala del head tracking | Num6–Num9 / Num7–Num8 / Num1–Num4 | |
+| Profundidad 3D / del HUD / de los menús | Num− Num+ / `[` `]` / O P | |
+| Modo 2D | F6 | |
+| Ráfaga de capturas / HUD de depuración / captura de los ojos / volcado | F9 / F10 / F11 / F12 (a `SilksongVR_Debug/` junto al juego) | |
+
+Los atajos se cambian en el `.cfg` (sección `Atajos`) o en la pestaña «Menú y atajos».
+
+Los ajustes se guardan en `BepInEx\config\silksongvr.mod.cfg`, y los tres perfiles propios, en `silksongvr.perfil1.txt`… en la misma carpeta.
 
 ## Herramientas
 
