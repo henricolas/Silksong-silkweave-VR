@@ -14,12 +14,15 @@ namespace SilksongVR
             { "Sala", "Room" }, { "Desarrollo", "Developer" }, { "Menú", "Menu" },
             { "Pantalla", "Screen" }, { "Vista", "View" }, { "3D", "3D" }, { "HUD", "HUD" }, { "Luz", "Light" }, { "Confort", "Comfort" },
             { "Rendimiento", "Performance" }, { "Atajos", "Shortcuts" }, { "VR", "VR" }, { "Diagnóstico", "Diagnostics" }, { "Partículas", "Particles" },
+            { "General", "General" }, { "HUD y textos", "HUD and text" }, { "Cabeza y confort", "Head and comfort" }, { "Entorno", "Surroundings" },
+            { "Menú y atajos", "Menu and shortcuts" },
         };
 
         // Clave → (nombre, descripción, texto del botón)
         static readonly Dictionary<string, string[]> rows = new Dictionary<string, string[]>
         {
             { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Portal: fills almost all your view, with soft edges, like looking through a window (costs more performance since it is bigger). Immersive: a large screen at 2.5 m, fully curved, with slightly soft edges. Changing any of those values by hand goes back to Custom." } },
+            { "Menú.Level", new[] { "Menu level", "How many options this menu shows. Easy: the basics to place the screen and set the 3D. Medium: also the most used settings of each tab. Advanced: all of them, including the experimental and test ones. Hidden options keep working with whatever value they have." } },
             { "Stage.Distance", new[] { "Screen distance", "Distance in metres between your head and the game screen." } },
             { "Stage.Width", new[] { "Screen width", "Width of the screen in metres. Bigger and further feels like a cinema; smaller and closer, like a diorama." } },
             { "Stage.Depth", new[] { "3D depth", "Strength of the 3D effect. 1 is natural; higher makes the world smaller and deeper. Above about 1.3 the far background can make your eyes look outwards (it looks flat or double): F11 measures it." } },
@@ -152,6 +155,7 @@ namespace SilksongVR
         {
             { "Sí", "Yes" }, { "No", "No" }, { "Personalizado", "Custom" }, { "Pantalla grande", "Big screen" }, { "Cine", "Cinema" }, { "Inmersivo", "Immersive" },
             { "Ninguno", "None" }, { "Sala oscura", "Dark room" }, { "Sala con paredes", "Room with walls" }, { "Al cargar", "On load" }, { "Al alejarte", "When away" },
+            { "Fácil", "Easy" }, { "Medio", "Medium" }, { "Avanzado", "Advanced" },
             { "Ambos", "Both" }, { "Suave", "Smooth" }, { "Por pasos", "In steps" }, { "Black", "Black" }, { "Green", "Green" }, { "Transparent", "Transparent" },
         };
 

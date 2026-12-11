@@ -35,6 +35,7 @@ namespace SilksongVR
             menu.Height = Settings.Get<FloatSetting>("Menú.Height");
             menu.PauseGame = Settings.Get<BoolSetting>("Menú.PauseGame");
             menu.Sounds = Settings.Get<IntSetting>("Menú.Sounds");
+            menu.Level = Settings.Get<ChoiceSetting>("Menú.Level");
 
             RoomDepth.Hook();
             Rig = gameObject.AddComponent<XrRig>();
@@ -395,6 +396,12 @@ namespace SilksongVR
                 "Idioma de este menú.", phase: 9);
             Loc.English = lang.Value == "English";
             lang.Changed += () => Loc.English = lang.Value == "English";
+            var level = Settings.AddChoice(Menu, "Level", "Nivel del menú", "Fácil", new[] { "Fácil", "Medio", "Avanzado" },
+                "Cuántas opciones enseña este menú. Fácil: lo básico para colocar la pantalla y ajustar el 3D. Medio: además los "
+                + "ajustes más usados de cada pestaña. Avanzado: todas, también las experimentales y las de pruebas. Las opciones "
+                + "ocultas siguen funcionando con el valor que tengan.", phase: 9);
+            Settings.MenuLevel = level.Index + 1;
+            level.Changed += () => Settings.MenuLevel = level.Index + 1;
             Settings.AddAction(Menu, "Reset", "Restablecer valores", "Restablecer", Settings.ResetAll,
                 "Devuelve todas las opciones de todas las pestañas a su valor por defecto.");
 
@@ -653,27 +660,66 @@ namespace SilksongVR
                 "F6 activa o quita el modo 2D, Num5 cambia entre Follow y Lock, Num0 o Inicio recentran (en el mando, LB+RB 1 s). "
                 + "L3+R3 o la tecla del menú abren este menú.", phase: 9);
 
-            // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados).
-            Settings.Layout("Pantalla", "Stage.Preset", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Tilt", "Stage.Curve", "Stage.SoftEdge");
-            Settings.Layout("Vista", "Stage.CameraZoom", "Stage.CinemaScale", "Stage.InventoryCloser", "Profundidad.MonoCinematics");
-            Settings.Layout("3D", "Profundidad.Intensity", "Stage.Depth", "Profundidad.AutoDepth", "Profundidad.EyeProjection", "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.Shadow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow", "Profundidad.FloatingWindow", "Profundidad.Punch", "Profundidad.BackgroundDepth", "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Flat");
-            Settings.Layout("HUD", "Profundidad.Hud", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus", "Profundidad.HudSize", "Profundidad.HudInset",
-                "Profundidad.TextScene", "Profundidad.TextMinDistance", "Profundidad.Text", "Profundidad.TextFlat", "Profundidad.DialogSize", "Profundidad.DialogLower");
-            Settings.Layout("Head tracking", "Stage.ScreenMode", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.Recenter", "Stage.AutoRecenter",
-                "Head tracking.Scale", "Head tracking.Lean", "Head tracking.TurnParallax", "Head tracking.Smoothing", "Head tracking.ClampToRoom");
-            Settings.Layout("Confort", "Head tracking.Vignette", "Head tracking.ComfortTest");
-            Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Sharpen", "Imagen.Picture", "Imagen.Brightness", "Imagen.Contrast", "Imagen.Saturation");
-            Settings.Layout("Luz", "Stage.Glow", "Stage.GlowSize", "Stage.GlowBlur");
-            Settings.Layout("Sala", "Imagen.Surround", "Sala.Room", "Sala.Reflection", "Sala.Sharpness", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood");
-            Settings.Layout("Partículas", "Sala.Particles", "Partículas.Count", "Partículas.Size", "Partículas.Speed", "Partículas.Spread",
-                "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest");
-            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.CatchUp", "Imagen.MonitorMirror", "Imagen.Perf", "Imagen.SpeedTest");
-            Settings.Layout("Atajos", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth",
-                "Atajos.KeyHud", "Atajos.KeyMenus", "Atajos.KeyOthers");
-            Settings.Layout("Menú", "Menú.Size", "Menú.Height", "Menú.PauseGame", "Menú.OpenKey", "Menú.Sounds", "Menú.Language", "Menú.Reset");
-            Settings.Layout("VR", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.TestPattern", "Desarrollo.FlipY", "Desarrollo.MenuFlip");
-            Settings.Layout("Diagnóstico", "Desarrollo.EyeCapture", "Desarrollo.Burst", "Desarrollo.Dump", "Desarrollo.DebugHud", "Desarrollo.EyeEquality",
-                "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
+            // Reparto del menú en pestañas (las secciones del .cfg no cambian, así se conservan los valores guardados). Dentro de
+            // cada pestaña van primero las del nivel fácil, luego las de medio y al final las de avanzado: al subir de nivel las
+            // filas nuevas aparecen debajo y las de siempre no cambian de sitio.
+            Settings.Layout("General", "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Stage.Preset", "Stage.Recenter",
+                "Profundidad.Flat", "Profundidad.Intensity", "Imagen.Perf", "Menú.Language");
+            Settings.Layout("Pantalla", "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Curve", "Stage.ScreenMode", "Stage.AutoRecenter",
+                "Stage.InventoryCloser",
+                "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale");
+            Settings.Layout("Profundidad", "Stage.Depth", "Profundidad.MonoCinematics",
+                "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
+                "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Shadow",
+                "Profundidad.AutoConvergence", "Profundidad.NearTarget", "Stage.CameraZoom", "Profundidad.EyeProjection",
+                "Profundidad.FloatingWindow", "Profundidad.ShadowOffset", "Profundidad.ShadowGap", "Profundidad.ShadowFollow");
+            Settings.Layout("HUD y textos", "Profundidad.Hud", "Profundidad.HudSize", "Profundidad.DialogSize",
+                "Profundidad.HudInset", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus",
+                "Profundidad.TextScene", "Profundidad.Text", "Profundidad.DialogLower",
+                "Profundidad.TextMinDistance", "Profundidad.TextFlat");
+            Settings.Layout("Cabeza y confort", "Profundidad.Punch", "Head tracking.Vignette",
+                "Head tracking.ComfortTest", "Head tracking.Scale", "Head tracking.Smoothing", "Head tracking.Lean", "Head tracking.ClampToRoom",
+                "Head tracking.TurnParallax");
+            Settings.Layout("Imagen", "Imagen.Resolution", "Imagen.Brightness",
+                "Imagen.Sharpen", "Imagen.Contrast", "Imagen.Saturation",
+                "Imagen.Picture");
+            Settings.Layout("Entorno", "Sala.Room", "Stage.Glow", "Sala.Particles",
+                "Imagen.Surround", "Stage.GlowSize", "Sala.Reflection", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood",
+                "Stage.GlowBlur", "Sala.Sharpness");
+            Settings.Layout("Partículas", "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts",
+                "Partículas.BurstTest",
+                "Partículas.Speed", "Partículas.Spread", "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact");
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.MonitorMirror", "Imagen.SpeedTest",
+                "Imagen.CatchUp");
+            Settings.Layout("Menú y atajos", "Menú.Size", "Menú.PauseGame",
+                "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
+                "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth", "Atajos.KeyHud", "Atajos.KeyMenus");
+            Settings.Layout("Desarrollo", "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump",
+                "Desarrollo.Burst", "Desarrollo.DebugHud", "Desarrollo.EyeEquality", "Desarrollo.TestPattern", "Desarrollo.FlipY",
+                "Desarrollo.MenuFlip", "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
+
+            // Niveles: fácil (1) lo básico, medio (2) lo más usado; el resto (y lo que se añada sin nivel) en avanzado (3).
+            Settings.Levels(1, "Menú.Level", "Desarrollo.VrStatus", "Desarrollo.VrTest", "Stage.Preset", "Stage.Recenter",
+                "Profundidad.Flat", "Profundidad.Intensity", "Imagen.Perf", "Menú.Language",
+                "Stage.Distance", "Stage.Width", "Stage.Height", "Stage.Curve", "Stage.ScreenMode", "Stage.AutoRecenter", "Stage.InventoryCloser",
+                "Stage.Depth", "Profundidad.MonoCinematics",
+                "Profundidad.Hud", "Profundidad.HudSize", "Profundidad.DialogSize",
+                "Profundidad.Punch", "Head tracking.Vignette",
+                "Imagen.Resolution", "Imagen.Brightness",
+                "Sala.Room", "Stage.Glow", "Sala.Particles",
+                "Menú.Size", "Menú.PauseGame");
+            Settings.Levels(2, "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
+                "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
+                "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Shadow",
+                "Profundidad.HudInset", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus",
+                "Profundidad.TextScene", "Profundidad.Text", "Profundidad.DialogLower",
+                "Head tracking.ComfortTest", "Head tracking.Scale", "Head tracking.Smoothing", "Head tracking.Lean", "Head tracking.ClampToRoom",
+                "Imagen.Sharpen", "Imagen.Contrast", "Imagen.Saturation",
+                "Imagen.Surround", "Stage.GlowSize", "Sala.Reflection", "Sala.EyeHeight", "Sala.WallGap", "Sala.Haze", "Sala.Mood",
+                "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest",
+                "Imagen.RefreshRate", "Imagen.MonitorMirror", "Imagen.SpeedTest",
+                "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
+                "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump");
             Settings.FinishLayout();
         }
     }

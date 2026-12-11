@@ -20,6 +20,7 @@ namespace SilksongVR
         public FloatSetting Size, Height;
         public BoolSetting PauseGame;
         public IntSetting Sounds;
+        public ChoiceSetting Level;
         MenuSound sound;
 
         // Aviso breve en pantalla y en el casco (atajos, recentrado, resultados de pruebas), también con el menú cerrado.
@@ -44,16 +45,35 @@ namespace SilksongVR
         int tab, row;
         float scroll;
         float savedTimeScale = -1f;
-        GUIStyle panel, title, tabOn, tabOff, rowLabel, rowValue, rowSel, desc, footer, pending, toast;
+        GUIStyle panel, title, tabOn, tabOff, rowLabel, rowValue, rowSel, desc, footer, pending, toast, levelStyle;
         Texture2D bg, selBg, tabBg;
 
-        List<Setting> Rows => Settings.InTab(Settings.Tabs[tab]).ToList();
+        // Pestañas y filas del nivel elegido. Al cambiar de nivel la pestaña y la fila se ajustan para no salirse.
+        List<string> Tabs
+        {
+            get
+            {
+                var t = Settings.VisibleTabs();
+                if (t.Count > 0) tab = Mathf.Clamp(tab, 0, t.Count - 1);
+                return t;
+            }
+        }
+        List<Setting> Rows
+        {
+            get
+            {
+                var t = Tabs;
+                var r = t.Count > 0 ? Settings.VisibleRows(t[tab]) : new List<Setting>();
+                if (r.Count > 0) row = Mathf.Clamp(row, 0, r.Count - 1);
+                return r;
+            }
+        }
 
         public void Toggle() { if (IsOpen) Close(); else Open(); }
 
         public void Open()
         {
-            if (IsOpen || Settings.Tabs.Count == 0) return;
+            if (IsOpen || Tabs.Count == 0) return;
             IsOpen = true;
             InputBridge.BlockGame();
             if (PauseGame != null && PauseGame.Value && Time.timeScale > 0f)
@@ -111,7 +131,8 @@ namespace SilksongVR
 
         void SwitchTab(int dir)
         {
-            tab = (tab + dir + Settings.Tabs.Count) % Settings.Tabs.Count;
+            int n = Tabs.Count;
+            tab = (tab + dir + n) % n;
             row = 0;
             scroll = 0f;
         }
@@ -141,6 +162,7 @@ namespace SilksongVR
             desc = new GUIStyle { fontSize = 16, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.9f) } };
             footer = new GUIStyle { fontSize = 14, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.6f, 0.6f, 0.65f) } };
             toast = new GUIStyle { fontSize = 22, alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white, background = bg } };
+            levelStyle = new GUIStyle { fontSize = 16, alignment = TextAnchor.MiddleRight, normal = { textColor = new Color(0.75f, 0.75f, 0.8f) } };
         }
 
         void OnGUI()
@@ -197,12 +219,15 @@ namespace SilksongVR
         {
             GUI.Box(r, GUIContent.none, panel);
             GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), "SilksongVR " + Version, title);
+            if (Level != null)
+                GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), Loc.Label(Level) + ": " + Loc.Value(Level), levelStyle);
 
             // Pestañas: en dos filas si son muchas.
-            int n = Settings.Tabs.Count, perRow = n > 7 ? (n + 1) / 2 : n, tabRows = (n + perRow - 1) / perRow;
-            float tabY = r.y + 54, tabW = (r.width - 40) / perRow;
+            var tabs = Tabs;
+            int n = tabs.Count, perRow = n > 7 ? (n + 1) / 2 : n, tabRows = (n + perRow - 1) / perRow;
+            float tabY = r.y + 54, tabW = (r.width - 40) / Mathf.Max(1, perRow);
             for (int i = 0; i < n; i++)
-                GUI.Label(new Rect(r.x + 20 + (i % perRow) * tabW + 2, tabY + (i / perRow) * 36f, tabW - 4, 32), Loc.Tab(Settings.Tabs[i]), i == tab ? tabOn : tabOff);
+                GUI.Label(new Rect(r.x + 20 + (i % perRow) * tabW + 2, tabY + (i / perRow) * 36f, tabW - 4, 32), Loc.Tab(tabs[i]), i == tab ? tabOn : tabOff);
 
             // Filas (con desplazamiento si no caben)
             var rows = Rows;

@@ -19,6 +19,9 @@ namespace SilksongVR
         // Fase en la que la opción empieza a tener efecto. Mientras no haya llegado, el menú la muestra como pendiente.
         public int Phase;
         public bool Pending => Phase > Settings.CurrentPhase;
+        // Nivel del menú en el que se ve: 1 fácil, 2 medio, 3 avanzado (las opciones sin nivel asignado, en avanzado).
+        public int Level = 3;
+        public bool Visible => Level <= Settings.MenuLevel;
         public event Action Changed;
 
         public abstract string Display { get; }
@@ -146,6 +149,36 @@ namespace SilksongVR
         public static IEnumerable<Setting> InTab(string tab)
         {
             foreach (var s in All) if (s.MenuTab == tab) yield return s;
+        }
+
+        // Nivel del menú elegido (1 fácil, 2 medio, 3 avanzado): el menú solo enseña las opciones de ese nivel o menos, y las
+        // pestañas que se quedan sin ninguna no salen. Las opciones ocultas siguen funcionando igual (y sus atajos también).
+        public static int MenuLevel = 3;
+
+        public static List<string> VisibleTabs()
+        {
+            var list = new List<string>();
+            foreach (var t in Tabs)
+                foreach (var s in All)
+                    if (s.MenuTab == t && s.Visible) { list.Add(t); break; }
+            return list;
+        }
+
+        public static List<Setting> VisibleRows(string tab)
+        {
+            var list = new List<Setting>();
+            foreach (var s in All) if (s.MenuTab == tab && s.Visible) list.Add(s);
+            return list;
+        }
+
+        // Nivel en el que se ven las opciones dadas.
+        public static void Levels(int level, params string[] keys)
+        {
+            foreach (var k in keys)
+            {
+                if (!byKey.TryGetValue(k, out var s)) { Plugin.Log.LogWarning("Menú: no existe la opción " + k); continue; }
+                s.Level = level;
+            }
         }
 
         // Reparto del menú en pestañas: cada llamada crea (o amplía) una pestaña con las opciones dadas, en ese orden.

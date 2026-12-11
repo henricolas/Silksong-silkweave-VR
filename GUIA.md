@@ -244,110 +244,134 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 ## 4. Opciones del menú (estado actual)
 
-El menú del mod se abre con **Insert** o **L3+R3** (mantenido), tiene el idioma en la pestaña **Menú** (español o inglés) y todas las opciones se guardan en `BepInEx/config/silksongvr.mod.cfg`. Las secciones del `.cfg` no coinciden con las pestañas: las pestañas se reorganizaron para que no estuviera todo junto, pero las secciones se dejaron igual para no perder valores guardados.
+El menú del mod se abre con **Insert** o **L3+R3** (mantenido) y todas las opciones se guardan en `BepInEx/config/silksongvr.mod.cfg`. Las secciones del `.cfg` no coinciden con las pestañas: las pestañas se reorganizan para que el menú se entienda, pero las secciones se dejan igual para no perder valores guardados.
+
+**Nivel del menú** (primera fila de **General**): **Fácil** enseña lo básico para colocar la pantalla y ajustar el 3D, **Medio** añade lo más usado de cada pestaña y **Avanzado** lo enseña todo, también lo experimental y las pruebas. Las pestañas sin ninguna opción del nivel elegido no salen (en Fácil no se ven Partículas, Rendimiento ni Desarrollo). Las opciones ocultas siguen funcionando con su valor, y sus atajos también. Dentro de cada pestaña van primero las de Fácil, luego las de Medio y al final las de Avanzado. En la columna Nivel: F fácil, M medio, A avanzado. Una opción nueva sin nivel asignado sale en Avanzado.
 
 Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que se usa con Auto). Las marcadas como *experimental* se pueden quitar o cambiar.
 
+### General
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Nivel del menú | F | Fácil, Medio o Avanzado: cuántas opciones enseña el menú. |
+| Estado de VR / VR (iniciar o detener) | F | Estado de OpenXR y arranque manual. |
+| Perfil | F | Ajusta de golpe distancia, ancho, profundidad 3D y salida de la pantalla. **Diorama** (pequeña y cerca, mucha profundidad), **Pantalla grande**, **Cine** (lejana y enorme), **Portal** (llena la vista, bordes suaves al máximo) e **Inmersivo** (2,5 m, 4,5 m de ancho, curvatura completa y bordes algo suaves: los valores elegidos probando en el casco). Tocar a mano distancia, ancho, profundidad o salida lo devuelve a «Personalizado». |
+| Recentrar | F | Recentra a mano (también Inicio, Num0 o LB+RB 1 s). Al recentrar sale un aviso. |
+| Modo 2D (F6) | F | Quita el 3D y el head tracking al momento. |
+| Intensidad general | F | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
+| Rendimiento | F | FPS enviados, frames perdidos y tiempo de los ojos, en directo. |
+| Idioma | F | Español o inglés. |
+
 ### Pantalla
-| Opción | Qué hace |
-|---|---|
-| Perfil | Ajusta de golpe distancia, ancho, profundidad 3D y salida de la pantalla. **Diorama** (pequeña y cerca, mucha profundidad), **Pantalla grande**, **Cine** (lejana y enorme), **Portal** (llena la vista, bordes suaves al máximo) e **Inmersivo** (2,5 m, 4,5 m de ancho, curvatura completa y bordes algo suaves: los valores elegidos probando en el casco). Tocar a mano distancia, ancho, profundidad o salida lo devuelve a «Personalizado». |
-| Distancia / Ancho / Altura | Dónde está la pantalla y cómo de grande es (metros). |
-| Inclinación | Sube la pantalla y la inclina hacia ti para jugar recostado (~30°) o tumbado (~70°). |
-| Curvatura | Curva la pantalla hacia ti como un monitor curvo. *Steady.* |
-| Bordes suaves | Funde los bordes con el entorno y redondea las esquinas. *Steady.* |
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Distancia / Ancho / Altura | F | Dónde está la pantalla y cómo de grande es (metros). |
+| Curvatura | F | Curva la pantalla hacia ti como un monitor curvo. *Steady.* |
+| Modo de pantalla | F | **Lock** (fija en la sala) o **Follow** (se recoloca delante de ti). |
+| Recentrado automático | F | Recentra solo: al cargar una partida, al alejarte del sitio en Lock, o ambos. |
+| Acercar o alejar en el inventario | F | Con el inventario o el mapa abiertos, la pantalla se acerca (más grande) o, en negativo, se aleja (más pequeña); −100 % la pone al doble de distancia. |
+| Inclinación | M | Sube la pantalla y la inclina hacia ti para jugar recostado (~30°) o tumbado (~70°). |
+| Bordes suaves | M | Funde los bordes con el entorno y redondea las esquinas. *Steady.* |
+| Forma de seguir | M | En Follow: **Suave** (siempre poco a poco) o **Por pasos** (quieta hasta que te giras más de 25° o te mueves más de 35 cm). |
+| Tiempo de Follow | M | Lo que tarda en recolocarse. |
+| Pantalla en cinemáticas | M | La pantalla crece durante las cinemáticas y vuelve al terminar. |
 
-### Vista
-| Opción | Qué hace |
-|---|---|
-| Alejar la cámara | *Experimental.* Ve más escenario alrededor, todo más pequeño, en la misma pantalla. |
-| Pantalla en cinemáticas | La pantalla crece durante las cinemáticas y vuelve al terminar. |
-| Acercar o alejar en el inventario | Con el inventario o el mapa abiertos, la pantalla se acerca (más grande) o, en negativo, se aleja (más pequeña); −100 % la pone al doble de distancia. |
-| Cinemáticas en 2D | Los vídeos se ven planos y centrados. |
+### Profundidad
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Profundidad 3D | F | Fuerza del 3D del mundo. |
+| Cinemáticas en 2D | F | Los vídeos se ven planos y centrados. |
+| Salir de la pantalla | M | Acerca el plano de juego hacia ti. |
+| Perspectiva | M | Acerca los ojos al plano de juego y abre el campo de visión sin cambiar el encuadre: lo cercano sale más y el fondo se aleja. Con «Alejar la cámara» a 130 %, 130 % aquí es la perspectiva del propio juego. |
+| Profundidad de lo cercano | M | *Experimental.* Más separación para lo que está delante del plano de juego, más cuanto más cerca, hecha en la tarjeta gráfica (curva de profundidad): no cambia el orden de dibujo ni el color. Hasta 500 % (separación ×6). Se engancha a D3D11 al arrancar; activarla con el juego en marcha solo llega a los shaders que se creen después. |
+| Profundidad del fondo | M | Aleja o acerca el fondo lejano (difuminado) respecto al plano de juego. |
+| Profundidad automática por sala | M | *Experimental.* Mide el fondo de cada sala al entrar y ajusta el 3D al 90 % del límite cómodo, con paso suave entre salas. Mientras está activa no se usa «Profundidad 3D». |
+| Limitar el fondo lejano | M | Recorta el 3D para que el fondo no obligue a los ojos a mirar hacia fuera. |
+| Comodidad del fondo | M | Indicador en directo: cuánto separa el fondo respecto al límite cómodo (cómodo / al límite / los ojos divergen). |
+| Sombra de profundidad (+ desplazamiento, distancia detrás) | M | *Experimental, probada en el casco: funciona bien, 120 frames/s estables (unas 25 000 sombras por segundo, GPU 8 ms).* Antes de cada objeto del plano de juego o del primer plano que use transparencia normal, la tarjeta gráfica dibuja una copia oscura de su silueta, algo suave, un poco abajo a la derecha y más honda (2 unidades por defecto). Cae sobre lo que ya está dibujado detrás; lo que se dibuja después la tapa. No proyectan sombra los brillos, las luces ni los fondos. 35 % por defecto. El log de la curva cuenta las sombras y por qué otras no la tienen. |
+| Convergencia automática / Lo más cercano a | A | *Experimental.* Con la profundidad automática, coloca también la pantalla en cada sala para que lo más cercano se vea a la distancia elegida (1 m por defecto) y el fondo más lejano al 90 % del límite: cada sala usa todo el margen cómodo. Mientras está activa no se usa «Salir de la pantalla». |
+| Alejar la cámara | A | *Experimental.* Ve más escenario alrededor, todo más pequeño, en la misma pantalla. |
+| Proyección de cada ojo | A | *Sin probar.* `tk2dCamera.OnPreCull` → `UpdateCameraMatrix` rehacía en cada dibujo la proyección de la cámara principal (centrada, FOV 24) y quitaba la de cada ojo: solo quedaba el desplazamiento del ojo. Medido en capturas F11 del banco: suelo −101 px, fondo −84…−93, cuenta sin descentrar −100 / −89; la cuenta del mod daba +2 px. Así el plano jugable y lo de delante salían muy por delante de la pantalla, la perspectiva no hacía nada en la cámara principal y los textos y el HUD (colocados con la cuenta correcta) quedaban detrás de la escena: «REST» +16 px sobre una escena a −100. Activada (por defecto), mientras se dibujan los ojos tk2dCamera no toca la cámara principal; apagada, como antes. Cambia mucho la profundidad de todo. |
+| Ventana flotante | A | *Experimental.* Tapa una franja de cada borde, como en el cine 3D, para que lo que sale de la pantalla no choque con el marco. Con los bordes suaves se consigue casi lo mismo. |
+| Sombra: según la luz | A | *Experimental.* La sombra va al lado contrario de la zona más clara de la imagen (mip de 16 píxeles del ojo izquierdo, leído un frame tarde, sin la esquina del HUD). Solo de lado: siempre cae hacia abajo (en la primera prueba la medida vertical saltaba y la sombra subía). Constante de 2,5 s; sin una zona clara destacada vuelve a abajo a la derecha. El log de cada 5 s da la luz medida y la dirección. |
 
-### 3D
-| Opción | Qué hace |
-|---|---|
-| Intensidad general | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
-| Profundidad 3D | Fuerza del 3D del mundo. |
-| Profundidad automática por sala | *Experimental.* Mide el fondo de cada sala al entrar y ajusta el 3D al 90 % del límite cómodo, con paso suave entre salas. Mientras está activa no se usa «Profundidad 3D». |
-| Convergencia automática / Lo más cercano a | *Experimental.* Con la profundidad automática, coloca también la pantalla en cada sala para que lo más cercano se vea a la distancia elegida (1 m por defecto) y el fondo más lejano al 90 % del límite: cada sala usa todo el margen cómodo. Mientras está activa no se usa «Salir de la pantalla». |
-| Salir de la pantalla | Acerca el plano de juego hacia ti. |
-| Proyección de cada ojo | *Sin probar.* `tk2dCamera.OnPreCull` → `UpdateCameraMatrix` rehacía en cada dibujo la proyección de la cámara principal (centrada, FOV 24) y quitaba la de cada ojo: solo quedaba el desplazamiento del ojo. Medido en capturas F11 del banco: suelo −101 px, fondo −84…−93, cuenta sin descentrar −100 / −89; la cuenta del mod daba +2 px. Así el plano jugable y lo de delante salían muy por delante de la pantalla, la perspectiva no hacía nada en la cámara principal y los textos y el HUD (colocados con la cuenta correcta) quedaban detrás de la escena: «REST» +16 px sobre una escena a −100. Activada (por defecto), mientras se dibujan los ojos tk2dCamera no toca la cámara principal; apagada, como antes. Cambia mucho la profundidad de todo. |
-| Perspectiva | Acerca los ojos al plano de juego y abre el campo de visión sin cambiar el encuadre: lo cercano sale más y el fondo se aleja. Con «Alejar la cámara» a 130 %, 130 % aquí es la perspectiva del propio juego. |
-| Profundidad de lo cercano | *Experimental.* Más separación para lo que está delante del plano de juego, más cuanto más cerca, hecha en la tarjeta gráfica (curva de profundidad): no cambia el orden de dibujo ni el color. Hasta 500 % (separación ×6). Se engancha a D3D11 al arrancar; activarla con el juego en marcha solo llega a los shaders que se creen después. |
-| Sombra de profundidad (+ desplazamiento, distancia detrás) | *Experimental, probada en el casco: funciona bien, 120 frames/s estables (unas 25 000 sombras por segundo, GPU 8 ms).* Antes de cada objeto del plano de juego o del primer plano que use transparencia normal, la tarjeta gráfica dibuja una copia oscura de su silueta, algo suave, un poco abajo a la derecha y más honda (2 unidades por defecto). Cae sobre lo que ya está dibujado detrás; lo que se dibuja después la tapa. No proyectan sombra los brillos, las luces ni los fondos. 35 % por defecto. El log de la curva cuenta las sombras y por qué otras no la tienen. |
-| Sombra: según la luz | *Experimental.* La sombra va al lado contrario de la zona más clara de la imagen (mip de 16 píxeles del ojo izquierdo, leído un frame tarde, sin la esquina del HUD). Solo de lado: siempre cae hacia abajo (en la primera prueba la medida vertical saltaba y la sombra subía). Constante de 2,5 s; sin una zona clara destacada vuelve a abajo a la derecha. El log de cada 5 s da la luz medida y la dirección. |
-| Ventana flotante | *Experimental.* Tapa una franja de cada borde, como en el cine 3D, para que lo que sale de la pantalla no choque con el marco. Con los bordes suaves se consigue casi lo mismo. |
-| Profundidad del fondo | Aleja o acerca el fondo lejano (difuminado) respecto al plano de juego. |
-| Limitar el fondo lejano | Recorta el 3D para que el fondo no obligue a los ojos a mirar hacia fuera. |
-| Comodidad del fondo | Indicador en directo: cuánto separa el fondo respecto al límite cómodo (cómodo / al límite / los ojos divergen). |
-| Modo 2D (F6) | Quita el 3D y el head tracking al momento. |
+*Sombra de profundidad* está en Medio; sus ajustes finos (desplazamiento, distancia detrás y según la luz) en Avanzado.
 
-### HUD
-| Opción | Qué hace |
-|---|---|
-| Profundidad del HUD / de la UI / de los menús | Las tres profundidades de Sterallax: máscaras y seda; avisos y objetos recogidos; inventario, mapa, tienda, pausa y título. 0 sobre la pantalla, 1 a medio camino hacia ti, −1 en el infinito. |
-| Tamaño del HUD / Acercar el HUD al centro | Encoge el HUD de las esquinas y lo acerca al centro para que quede dentro de la vista. |
-| Relieve del HUD y el inventario | *Experimental.* Curva de profundidad en modo ortográfico para HudCamera: cada pieza sale hacia ti según su profundidad en la cámara (0,05 de «v» por unidad al 100 %, hasta 4 unidades) alrededor de la del grupo a la vista (inventario si está abierto, si no el HUD); a más de 8 unidades no cambia nada, y los triángulos casi tan anchos como la pantalla tampoco. Inventario: unas 5 unidades de capas; HUD: unas 2; menús de UICanvas y avisos: planos. |
-| Relieve del mapa | *Experimental. Clasificación comprobada en el log (salas = nombres de escena, «Area Name», pines y bancos); con el mapa del inventario los ojos costaban 3 ms más de CPU (117 frames/s), ahora el monitor ya no lo dibuja otra vez.* El mapa (rápido y del inventario) lo dibujan Map Camera y Decorator Camera en una textura que el HUD enseña. En cada ojo se vuelven a dibujar con las piezas desplazadas de lado: salas al fondo, nombres de zona +1 nivel, iconos +2 (0,12 del IPD por nivel al 100 %). Se clasifican por nombre; el log da ejemplos de cada nivel para afinar. |
-| Textos según la escena | *Sin probar.* Cada texto (carteles como «SPEAK» o «ASCEND», nombres de zona, mensajes, avisos y diálogos) va un poco por delante de lo más cercano que tiene debajo: se proyectan las piezas de la sala que se están dibujando (las que guarda la profundidad automática, sin partículas ni capas enormes como niebla o cielos) y se les da la profundidad con la misma cuenta que la GPU (ojos, fondo, curva de lo cercano). Los carteles de interacción, además, a la profundidad del punto del mundo que siguen (el personaje u objeto). Hacia delante cambia en 0,1 s y hacia atrás en 1,5 s, para que no se mueva al leer. Motivo, medido en una captura: con convergencia automática y perspectiva toda la escena queda delante de la pantalla (fondo −40 px, Hornet −52, primer plano −100 a −170) y un texto en la pantalla (+6 px) quedaba detrás de todo lo que tapa. Tiene prioridad sobre «Textos sin profundidad»; sustituye a «Textos sueltos delante del primer plano», que usaba lo más cercano de toda la sala aunque no estuviera a la vista. |
-| Textos: distancia mínima | Con «Textos según la escena», lo más cerca que puede verse un texto (1 m por defecto, hasta 2 m y nunca más del 60 % de la distancia de la pantalla: con 3 m y la pantalla a 2,5 m todos los textos quedaban recortados a la pantalla, como sin profundidad). |
-| Profundidad de los textos | Con «Textos según la escena», cuánto más cerca que lo que tienen debajo (+0,03 fijo). Si no: diálogos, carteles del mundo («ASCEND»), nombres de zona y de personaje. **Siguen al plano jugable** (donde está Hornet), no a la pantalla: si el texto se queda en la pantalla mientras la escena sale hacia ti, se dibuja encima de algo que se ve más cerca y cuesta enfocarlo. 0 a la distancia de Hornet, positivo más cerca. |
-| Textos sin profundidad (apagado) | Todos los textos (diálogos, carteles del mundo, nombres de zona, mensajes y avisos) en el plano de la pantalla, igual en los dos ojos: sin el ajuste de los textos y sin relieve (los textos se llevan a la profundidad de referencia del relieve, donde la GPU no los mueve; contar el relieve solo por la raíz del grupo dejaba parte) Solo con «Textos según la escena» apagada. |
-| Tamaño de los diálogos / Bajar los diálogos | Encoge los cuadros de diálogo desde el centro de arriba y los baja para leerlos sin levantar la vista. |
+### HUD y textos
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Profundidad del HUD / de la UI / de los menús | F / M | Las tres profundidades de Sterallax: máscaras y seda; avisos y objetos recogidos; inventario, mapa, tienda, pausa y título. 0 sobre la pantalla, 1 a medio camino hacia ti, −1 en el infinito. |
+| Tamaño del HUD / Acercar el HUD al centro | F / M | Encoge el HUD de las esquinas y lo acerca al centro para que quede dentro de la vista. |
+| Tamaño de los diálogos / Bajar los diálogos | F / M | Encoge los cuadros de diálogo desde el centro de arriba y los baja para leerlos sin levantar la vista. |
+| Relieve del HUD y el inventario | M | *Experimental.* Curva de profundidad en modo ortográfico para HudCamera: cada pieza sale hacia ti según su profundidad en la cámara (0,05 de «v» por unidad al 100 %, hasta 4 unidades) alrededor de la del grupo a la vista (inventario si está abierto, si no el HUD); a más de 8 unidades no cambia nada, y los triángulos casi tan anchos como la pantalla tampoco. Inventario: unas 5 unidades de capas; HUD: unas 2; menús de UICanvas y avisos: planos. |
+| Relieve del mapa | M | *Experimental. Clasificación comprobada en el log (salas = nombres de escena, «Area Name», pines y bancos); con el mapa del inventario los ojos costaban 3 ms más de CPU (117 frames/s), ahora el monitor ya no lo dibuja otra vez.* El mapa (rápido y del inventario) lo dibujan Map Camera y Decorator Camera en una textura que el HUD enseña. En cada ojo se vuelven a dibujar con las piezas desplazadas de lado: salas al fondo, nombres de zona +1 nivel, iconos +2 (0,12 del IPD por nivel al 100 %). Se clasifican por nombre; el log da ejemplos de cada nivel para afinar. |
+| Textos según la escena | M | *Sin probar.* Cada texto (carteles como «SPEAK» o «ASCEND», nombres de zona, mensajes, avisos y diálogos) va un poco por delante de lo más cercano que tiene debajo: se proyectan las piezas de la sala que se están dibujando (las que guarda la profundidad automática, sin partículas ni capas enormes como niebla o cielos) y se les da la profundidad con la misma cuenta que la GPU (ojos, fondo, curva de lo cercano). Los carteles de interacción, además, a la profundidad del punto del mundo que siguen (el personaje u objeto). Hacia delante cambia en 0,1 s y hacia atrás en 1,5 s, para que no se mueva al leer. Motivo, medido en una captura: con convergencia automática y perspectiva toda la escena queda delante de la pantalla (fondo −40 px, Hornet −52, primer plano −100 a −170) y un texto en la pantalla (+6 px) quedaba detrás de todo lo que tapa. Tiene prioridad sobre «Textos sin profundidad»; sustituye a «Textos sueltos delante del primer plano», que usaba lo más cercano de toda la sala aunque no estuviera a la vista. |
+| Profundidad de los textos | M | Con «Textos según la escena», cuánto más cerca que lo que tienen debajo (+0,03 fijo). Si no: diálogos, carteles del mundo («ASCEND»), nombres de zona y de personaje. **Siguen al plano jugable** (donde está Hornet), no a la pantalla: si el texto se queda en la pantalla mientras la escena sale hacia ti, se dibuja encima de algo que se ve más cerca y cuesta enfocarlo. 0 a la distancia de Hornet, positivo más cerca. |
+| Textos: distancia mínima | A | Con «Textos según la escena», lo más cerca que puede verse un texto (1 m por defecto, hasta 2 m y nunca más del 60 % de la distancia de la pantalla: con 3 m y la pantalla a 2,5 m todos los textos quedaban recortados a la pantalla, como sin profundidad). |
+| Textos sin profundidad (apagado) | A | Todos los textos (diálogos, carteles del mundo, nombres de zona, mensajes y avisos) en el plano de la pantalla, igual en los dos ojos: sin el ajuste de los textos y sin relieve (los textos se llevan a la profundidad de referencia del relieve, donde la GPU no los mueve; contar el relieve solo por la raíz del grupo dejaba parte) Solo con «Textos según la escena» apagada. |
 
-### Head tracking
-| Opción | Qué hace |
-|---|---|
-| Modo de pantalla | **Lock** (fija en la sala) o **Follow** (se recoloca delante de ti). |
-| Forma de seguir | En Follow: **Suave** (siempre poco a poco) o **Por pasos** (quieta hasta que te giras más de 25° o te mueves más de 35 cm). |
-| Tiempo de Follow | Lo que tarda en recolocarse. |
-| Recentrar / Recentrado automático | Recentra a mano (Inicio, Num0, LB+RB 1 s) o solo: al cargar una partida, al alejarte del sitio en Lock, o ambos. Al recentrar sale un aviso. |
-| Escala del head tracking | Cuánto mueve la cabeza la cámara del juego. |
-| Paralaje al girar | Al girar la cabeza la escena también se desplaza un poco, para mirar «alrededor». |
-| Suavizado / Limitar a la sala | Suaviza el movimiento; no deja ver fuera de los bordes de la sala del juego. |
+En Fácil se ven Profundidad del HUD, Tamaño del HUD y Tamaño de los diálogos; el resto de esas filas, en Medio. El relieve del mapa elige `Map Camera` y `Decorator Camera` por nombre: tras la actualización grande del juego hay una tercera cámara con `CameraRenderToMesh` y tomar la primera por profundidad dejaba el mapa sin piezas.
 
-### Imagen y Luz
-| Opción | Qué hace |
-|---|---|
-| Resolución, Nitidez, Modo de imagen | Densidad de píxeles, filtro CAS, Steady / Panel / Auto. |
-| Brillo, Contraste, Saturación | Solo en el casco. *Steady.* |
-| Luz ambiental (tamaño y desenfoque) | Ilumina alrededor de la pantalla con los colores de sus bordes, como Ambilight. *Steady.* |
+### Cabeza y confort
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Empujón en los golpes | F | Al golpear o recibir un golpe la escena sale un momento hacia ti. |
+| Viñeta de confort | F | Oscurece los bordes cuando la cámara se mueve deprisa. |
+| Probar empujón y viñeta | M | Lanza los dos para verlos sin buscar un enemigo. |
+| Escala del head tracking | M | Cuánto mueve la cabeza la cámara del juego. |
+| Suavizado / Limitar a la sala | M | Suaviza el movimiento; no deja ver fuera de los bordes de la sala del juego. |
+| Asomarse al acercarte | M | Al acercar la cabeza a la pantalla el movimiento crece, para asomarte a la escena. |
+| Paralaje al girar | A | Al girar la cabeza la escena también se desplaza un poco, para mirar «alrededor». |
 
-### Sala
-| Opción | Qué hace |
-|---|---|
-| Alrededor | Negro, verde (passthrough por chroma de Virtual Desktop) o transparente. |
-| Entorno | **Ninguno**, **Sala oscura** (suelo brillante que refleja la pantalla y recoge la luz ambiental) o **Sala con paredes** (además paredes detrás y a los lados, que solo se ven donde las ilumina la pantalla). |
-| Reflejo en el suelo / Nitidez del reflejo / Altura de tus ojos | Ajustes del suelo. |
-| Separación de las paredes | Distancia de la pantalla a las paredes laterales: más lejos, menos sensación de caja. |
-| Neblina | Bruma baja a ras del suelo, iluminada por la pantalla. *Steady.* |
+### Imagen
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Resolución / Brillo | F | Densidad de píxeles; brillo solo en el casco (*Steady*). |
+| Nitidez / Contraste / Saturación | M | Filtro CAS; contraste y saturación solo en el casco (*Steady*). |
+| Modo de imagen | A | Steady / Panel / Auto. |
+
+### Entorno
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Entorno | F | **Ninguno**, **Sala oscura** (suelo brillante que refleja la pantalla y recoge la luz ambiental) o **Sala con paredes** (además paredes detrás y a los lados, que solo se ven donde las ilumina la pantalla). |
+| Luz ambiental | F | Ilumina alrededor de la pantalla con los colores de sus bordes, como Ambilight (tamaño en Medio, desenfoque en Avanzado). *Steady.* |
+| Partículas flotando | F | Motas de polvo entre tú y la pantalla, iluminadas con los colores del juego: dan referencia de profundidad. *Steady.* |
+| Alrededor | M | Negro, verde (passthrough por chroma de Virtual Desktop) o transparente. |
+| Reflejo en el suelo / Nitidez del reflejo / Altura de tus ojos | M | Ajustes del suelo. |
+| Separación de las paredes | M | Distancia de la pantalla a las paredes laterales: más lejos, menos sensación de caja. |
+| Neblina | M | Bruma baja a ras del suelo, iluminada por la pantalla. *Steady.* |
+| La sala reacciona | M | La luz de la sala cambia con el juego: más cálida en los bancos, oscura en las cinemáticas, un destello rojo al recibir daño. |
+
+*Nitidez del reflejo* está en Avanzado.
 
 ### Partículas
-| Opción | Qué hace |
-|---|---|
-| Partículas flotando | Motas de polvo entre tú y la pantalla, iluminadas con los colores del juego: dan referencia de profundidad. *Steady.* |
-| Cantidad, Tamaño, Velocidad, Alcance | Hasta 400 motas; con alcance alto llenan toda la sala (4 m a los lados, por encima y detrás de ti). |
-| Desenfoque cercano | Las motas muy cerca de los ojos se ven grandes y desenfocadas (bokeh). |
-| Destellos | Las motas brillan cuando la imagen se ilumina de golpe. |
-| Reacción a la cabeza | Al mover la cabeza deprisa las motas se apartan, como si movieras el aire. |
-| Según la zona | Brasas que suben en zonas cálidas, ceniza o nieve en zonas frías, esporas en zonas verdes, polvo en el resto. |
-| Chispas de los golpes | Chispas que salen hacia ti al golpear o recibir daño (rojas si es daño tuyo). |
-| Ráfagas del juego | Ráfaga de luz al curarte (blanca), recoger un objeto (dorada) o descansar en un banco (cálida). |
-| Probar ráfagas | Lanza chispas y una ráfaga para verlas sin buscar un enemigo. |
+Los ajustes de «Partículas flotando» (que se activa en Entorno).
+
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Cantidad, Tamaño, Velocidad, Alcance | M / A | Hasta 400 motas; con alcance alto llenan toda la sala (4 m a los lados, por encima y detrás de ti). |
+| Según la zona | M | Brasas que suben en zonas cálidas, ceniza o nieve en zonas frías, esporas en zonas verdes, polvo en el resto. |
+| Chispas de los golpes | M | Chispas que salen hacia ti al golpear o recibir daño (rojas si es daño tuyo). |
+| Ráfagas del juego | M | Ráfaga de luz al curarte (blanca), recoger un objeto (dorada) o descansar en un banco (cálida). |
+| Probar ráfagas | M | Lanza chispas y una ráfaga para verlas sin buscar un enemigo. |
+| Desenfoque cercano | A | Las motas muy cerca de los ojos se ven grandes y desenfocadas (bokeh). |
+| Destellos | A | Las motas brillan cuando la imagen se ilumina de golpe. |
+| Reacción a la cabeza | A | Al mover la cabeza deprisa las motas se apartan, como si movieras el aire. |
+
+Cantidad y Tamaño en Medio; Velocidad y Alcance en Avanzado.
 
 ### Rendimiento
-| Opción | Qué hace |
-|---|---|
-| Frecuencia del casco | Auto (la de SteamVR), o 72 / 90 / 120 Hz… |
-| Ritmo del casco | El tiempo del juego avanza exactamente lo que avanza la imagen del casco. |
-| Monitor: copia del casco (encendido) | El juego no se dibuja aparte para el monitor mientras la VR lo dibuja; el monitor enseña el ojo izquierdo. Ahorra ~1 ms de CPU y otro de GPU por frame. |
-| Rendimiento | FPS enviados, frames perdidos y tiempo de los ojos, en directo. |
-| Prueba de velocidad | Compara 10 s de juego con el reloj real: debe dar 100 %. |
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Frecuencia del casco | M | Auto (la de SteamVR), o 72 / 90 / 120 Hz… |
+| Monitor: copia del casco (encendido) | M | El juego no se dibuja aparte para el monitor mientras la VR lo dibuja; el monitor enseña el ojo izquierdo. Ahorra ~1 ms de CPU y otro de GPU por frame. |
+| Prueba de velocidad | M | Compara 10 s de juego con el reloj real: debe dar 100 %. |
+| Ritmo del casco | A | El tiempo del juego avanza exactamente lo que avanza la imagen del casco. |
 
-### Atajos
-Teclas por defecto (cambiables en el `.cfg`, sección `Atajos`); cada pulsación da un paso y muestra el valor nuevo con un aviso en el casco.
+El indicador «Rendimiento» está en General.
+
+### Menú y atajos
+Tamaño del menú y pausar el juego con el menú abierto (Fácil); altura, tecla del menú, sonidos, restablecer valores, atajos de teclado y de mando y la fila «Otros» (Medio); las teclas de cada atajo (Avanzado). Teclas por defecto (cambiables en el `.cfg`, sección `Atajos`); cada pulsación da un paso y muestra el valor nuevo con un aviso en el casco.
 
 | Teclas | Qué cambian |
 |---|---|
@@ -362,25 +386,19 @@ Teclas por defecto (cambiables en el `.cfg`, sección `Atajos`); cada pulsación
 | F6 | Modo 2D |
 | Mando, en pausa o en el título | LT Follow/Lock, RT recentrar |
 
-### Menú
-Tamaño, altura, pausar el juego con el menú abierto, tecla del menú, sonidos, **idioma (español / inglés)** y restablecer valores.
+### Desarrollo
+| Opción | Nivel | Qué hace |
+|---|---|---|
+| Iniciar VR al arrancar el juego | M | Activada por defecto: la VR arranca sola al abrir el juego (necesita SteamVR en marcha). |
+| Mods en conflicto | M | Avisa si están Sterallax6DOF o DebugMod, que también mueven la cámara. |
+| Captura de los ojos (F11) / Volcado de diagnóstico (F12) | M | Imágenes de cada ojo en `SilksongVR_Debug/`; cámaras, canvas, capas, Z de la escena y **textos, diálogos y avisos** (con su capa, posición, cámaras y profundidad del mod). |
+| Ráfaga de capturas (F9) | A | Varias capturas seguidas. |
+| HUD de depuración (F10) | A | FPS, escena, cámara, estado de VR, rendimiento y la línea **Textos**. |
+| Prueba de igualdad de ojos | A | Dibuja los dos ojos desde el mismo punto y compara: deben salir 0 píxeles distintos. |
+| Patrón de prueba, Invertir imagen, Invertir menú | A | Para comprobar la imagen en un casco nuevo. |
+| Prueba de paralaje, Log detallado | A | Herramientas de las primeras fases. |
 
-### VR
-| Opción | Qué hace |
-|---|---|
-| Estado de VR / VR (iniciar o detener) | Estado de OpenXR y arranque manual. |
-| Iniciar VR al arrancar el juego | Activada por defecto: la VR arranca sola al abrir el juego (necesita SteamVR en marcha). |
-| Mods en conflicto | Avisa si están Sterallax6DOF o DebugMod, que también mueven la cámara. |
-| Patrón de prueba, Invertir imagen, Invertir menú | Para comprobar la imagen en un casco nuevo. |
-
-### Diagnóstico
-| Opción | Qué hace |
-|---|---|
-| Captura de los ojos (F11) / Ráfaga de capturas (F9) | Imágenes de cada ojo en `SilksongVR_Debug/`. |
-| Volcado (F12) | Cámaras, canvas, capas, Z de la escena y **textos, diálogos y avisos** (con su capa, posición, cámaras y profundidad del mod). |
-| HUD de depuración (F10) | FPS, escena, cámara, estado de VR, rendimiento y la línea **Textos** (profundidad de los textos y cuánto se desplazan). |
-| Prueba de igualdad de ojos | Dibuja los dos ojos desde el mismo punto y compara: deben salir 0 píxeles distintos. |
-| Prueba de paralaje, Log detallado | Herramientas de las primeras fases. |
+El log escribe cada 5 s un **Desglose de CPU**: cámaras que Unity dibuja para el monitor, cada cámara de los ojos, las partes del HUD y del bucle de la VR, el Update del mod y cuántos frames caen en cada tramo de tiempo. Con él se encontró que, tras la actualización grande del juego, `HeroController/GameManager/GameCameras.SilentInstance` y `UIManager.instance` buscan en toda la escena cuando el objeto no existe; el mod lee ahora el campo `_instance` directamente (`GameRefs`).
 
 ---
 
