@@ -142,6 +142,13 @@ namespace SilksongVR
 
         void Update()
         {
+            double t = PerfProbe.Start();
+            try { UpdateInner(); }
+            finally { PerfProbe.Part("Update del mod", t); }
+        }
+
+        void UpdateInner()
+        {
             InputBridge.Tick();
             Settings.Tick();
             Shortcuts.Tick(menu != null && menu.IsOpen);

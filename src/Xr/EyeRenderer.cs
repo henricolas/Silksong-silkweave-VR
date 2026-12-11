@@ -436,6 +436,7 @@ namespace SilksongVR
                             }
                             else DepthCurve.Begin(ax, 0f, eyeDist + planeZ, eyeDist, 0.25f * frameDist, NearBoost);
                         }
+                        double tCam = PerfProbe.Start();
                         try
                         {
                             if (cam == main)
@@ -450,7 +451,7 @@ namespace SilksongVR
                                 cam.Render();  // a su propia RT, que la principal pega a continuación
                             }
                         }
-                        finally { if (camCurve) DepthCurve.End(); }
+                        finally { if (camCurve) DepthCurve.End(); PerfProbe.Eye(cam.name, tCam); }
                         cam.ResetCullingMatrix();
                         cam.ResetWorldToCameraMatrix();
                         cam.ResetProjectionMatrix();
@@ -458,8 +459,10 @@ namespace SilksongVR
                         cam.farClipPlane = savedFar;
                     }
 
+                    double tWin = PerfProbe.Start();
                     if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
                     if (vignetteShown > 0.005f) DrawVignette(rt, vignetteShown);
+                    PerfProbe.Part("ventana y viñeta", tWin);
                     WorldMs += Lap();
                     NativeBridge.Mark(2 + 2 * i);  // GPU: fin del mundo de este ojo
 
@@ -471,9 +474,11 @@ namespace SilksongVR
                         // El HUD y la UI se dibujan al tamaño de la pantalla, el mismo que usa el juego para el monitor.
                         // Si HudCamera cambia de tamaño de imagen, los canvas se reconstruyen enteros dos veces por frame
                         // (muy caro en el menú de título). Se dibuja sobre una copia del ojo a ese tamaño y se devuelve.
+                        double tPart = PerfProbe.Start();
                         var big = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, rt.format);
                         Graphics.Blit(rt, big);
                         RenderTexture frozenTex = frozen ? FrozenView.Apply(frozenPlane, rt, frozenBlur) : null;
+                        PerfProbe.Part("HUD copia", tPart);
                         var savedTarget = hud.targetTexture;
                         hud.targetTexture = big;
                         // Relieve dentro del HUD y el inventario (curva de profundidad en modo ortográfico). La misma escala
@@ -481,8 +486,13 @@ namespace SilksongVR
                         // 0,05 · Relief · FocusGain a v (hasta FocusRange unidades; a más del doble, nada: los demás grupos no cambian).
                         bool relief = HudLayers.Relief > 0.01f && DepthCurve.OrthoReady && !lastFlat && hudIpd > 0.001f && stageWidth > 0.01f;
                         HudLayers.ReliefOn = relief;  // con él, HudLayers lleva los textos a la profundidad de referencia, donde no los mueve
+                        tPart = PerfProbe.Start();
                         MapRelief.Render(hud, i, lastFlat ? 0f : hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
+                        PerfProbe.Part("HUD mapa", tPart);
+                        tPart = PerfProbe.Start();
                         HudLayers.Shift(hud, i, hudIpd, stageWidth);
+                        PerfProbe.Part("HUD capas", tPart);
+                        tPart = PerfProbe.Start();
                         if (relief)
                         {
                             var gpu = GL.GetGPUProjectionMatrix(hud.projectionMatrix, true);
@@ -491,11 +501,12 @@ namespace SilksongVR
                             DepthCurve.BeginOrtho(k, HudLayers.FocusDepth, HudLayers.FocusRange, -1f / m22, gpu.m23 / m22, 1.6f);
                         }
                         try { hud.Render(); }
-                        finally { HudLayers.Restore(); if (relief) DepthCurve.End(); }
+                        finally { PerfProbe.Part("HUD dibujo", tPart); tPart = PerfProbe.Start(); HudLayers.Restore(); if (relief) DepthCurve.End(); }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
                         Graphics.Blit(big, rt);
                         RenderTexture.ReleaseTemporary(big);
+                        PerfProbe.Part("HUD restaurar y devolver", tPart);
                     }
                     HudMs += Lap();
                     NativeBridge.Mark(3 + 2 * i);  // GPU: fin del HUD de este ojo

@@ -176,6 +176,7 @@ namespace SilksongVR
             GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventInit);
             Active = true;
             Application.onBeforeRender += HideGameCameras;
+            PerfProbe.Hook();
             if (Menu != null) Menu.WantVrTarget = true;
             Plugin.Log.LogInfo(string.Format("VR arrancando: ojo {0}x{1}, pantalla de {2:F1} m a {3:F1} m, profundidad {4:F2}, {5}",
                 EyeWidth, EyeHeight, Width.Value, Distance.Value, Depth.Value, TestPattern.Value ? "patrón de prueba" : "juego en estéreo"));
@@ -187,6 +188,7 @@ namespace SilksongVR
             if (!Active) return;
             Active = false;
             Application.onBeforeRender -= HideGameCameras;
+            PerfProbe.Unhook();
             ShowGameCameras();
             if (Menu != null) Menu.WantVrTarget = false;
             Application.targetFrameRate = savedTargetFps;
@@ -385,6 +387,13 @@ namespace SilksongVR
         {
             // Marca de GPU del inicio del frame: lo que haya hasta la siguiente es el juego dibujándose (monitor).
             if (Active && NativeBridge.State() == NativeBridge.StateReady) NativeBridge.Mark(0);
+            double tUpd = PerfProbe.Start();
+            try { UpdateInner(); }
+            finally { PerfProbe.Part("Update de la VR", tUpd); }
+        }
+
+        void UpdateInner()
+        {
             NativeBridge.DrainLog();
             if (Active) MenuSelectionGuard.Tick(Menu != null && Menu.IsOpen);
             if (InputBridge.KeyDown(KeyCode.F11)) RequestEyeCapture();
@@ -686,6 +695,7 @@ namespace SilksongVR
                     StopPacing();
                     continue;  // sesión todavía sin arrancar o en pausa: el juego sigue en plano
                 }
+                double tBefore = PerfProbe.Start();
                 if (info.periodMs > 0f) RefreshHz = 1000f / info.periodMs;
                 Pace(info);
 
@@ -702,6 +712,7 @@ namespace SilksongVR
                 if (!wantRecenter) UpdateViewScale();
                 if (!wantRecenter && info.viewsValid != 0) CheckAutoRecenter(info);
 
+                PerfProbe.Part("bucle antes de los ojos", tBefore);
                 if (info.shouldRender != 0)
                 {
                     sw.Reset();
@@ -719,10 +730,14 @@ namespace SilksongVR
                         else FallbackUi.Render(eyeRender[0], eyeRender[1]);
                     }
                     NativeBridge.Mark(6);
+                    double tMenu = PerfProbe.Start();
                     DrawMenu();
+                    PerfProbe.Part("menú del mod", tMenu);
                     if (captureNext) { captureNext = false; SaveEyeCapture(); }
                     if (burstLeft > 0) BurstStep();
+                    tMenu = PerfProbe.Start();
                     for (int e = 0; e < 2; e++) CopyOut(e);
+                    PerfProbe.Part("copia al casco", tMenu);
                     sw.Stop();
                     renderMsSum += (float)sw.Elapsed.TotalMilliseconds;
                     renderMsCount++;
@@ -731,17 +746,20 @@ namespace SilksongVR
                     // Las cámaras del juego no se dibujaron para el monitor: el monitor enseña el ojo izquierdo.
                     if (monitorMirror) Graphics.Blit(eyeRender[0], (RenderTexture)null);
                 }
+                double tAfter = PerfProbe.Start();
                 GL.IssuePluginEvent(NativeBridge.RenderEvent, NativeBridge.EventSubmit);
                 NativeBridge.Mark(31);
                 submittedPairs++;
                 MotionProbe.Sample();
                 OverlayCanvases.Tick();
+                PerfProbe.Part("bucle tras los ojos", tAfter);
                 loopEnd = Time.realtimeSinceStartupAsDouble;
                 // Tiempo real (con el ritmo del casco, unscaledDeltaTime es el paso que le damos al juego, no lo que tardó).
                 double nowReal = Time.realtimeSinceStartupAsDouble;
                 float dt = lastReal > 0 ? (float)(nowReal - lastReal) : 0f;
                 lastReal = nowReal;
                 if (dt > worstFrame) worstFrame = dt;
+                if (dt > 0f) PerfProbe.Interval(dt * 1000f);
                 if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;
 
                 // El juego vuelve a poner VSync o un límite de FPS en algunos momentos (por ejemplo en las cinemáticas: VSync 4
@@ -765,6 +783,7 @@ namespace SilksongVR
                         (submittedPairs - pairsAtStat) / 5f, frames, layers, skipped, RefreshHz, EyeRenderMs,
                         longFrames, worstFrame * 1000f, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, worldMs, hudMs));
                     Plugin.Log.LogInfo(TimingReport(renderMsCount));
+                    Plugin.Log.LogInfo(PerfProbe.Report(renderMsCount));
                     Plugin.Log.LogInfo(MotionProbe.Report());
                     Plugin.Log.LogInfo(EyeRenderer.ComfortReport());
                     if (EyeRenderer.NearBoost > 0.01f || HudLayers.Relief > 0.01f || EyeRenderer.Shadow > 0.01f) Plugin.Log.LogInfo(DepthCurve.Stats());
