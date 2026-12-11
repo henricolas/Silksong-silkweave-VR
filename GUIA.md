@@ -262,7 +262,7 @@ Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que s
 |---|---|
 | Alejar la cámara | *Experimental.* Ve más escenario alrededor, todo más pequeño, en la misma pantalla. |
 | Pantalla en cinemáticas | La pantalla crece durante las cinemáticas y vuelve al terminar. |
-| Acercar en el inventario | Con el inventario o el mapa abiertos, la pantalla se acerca para leerlos mejor. |
+| Acercar o alejar en el inventario | Con el inventario o el mapa abiertos, la pantalla se acerca (más grande) o, en negativo, se aleja (más pequeña); −100 % la pone al doble de distancia. |
 | Cinemáticas en 2D | Los vídeos se ven planos y centrados. |
 
 ### 3D

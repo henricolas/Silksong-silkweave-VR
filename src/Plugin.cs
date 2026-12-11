@@ -259,9 +259,10 @@ namespace SilksongVR
             Settings.AddFloat(Stage, "CinemaScale", "Pantalla en cinemáticas", 1f, 1f, 2f, 0.05f,
                 "Durante las cinemáticas la pantalla crece hasta este tamaño (y se aleja un poco, como en un cine) y vuelve sola al "
                 + "terminar. 100 % no cambia nada.", phase: 9, format: "0%");
-            Settings.AddFloat(Stage, "InventoryCloser", "Acercar en el inventario", 0f, 0f, 0.5f, 0.05f,
-                "Con el inventario o el mapa (también el rápido) abiertos, la pantalla se acerca esta proporción de la distancia para "
-                + "leerlos mejor, y vuelve al cerrarlos. 0 % no cambia nada.", phase: 9, format: "0%");
+            Settings.AddFloat(Stage, "InventoryCloser", "Acercar o alejar en el inventario", 0f, -1f, 0.5f, 0.05f,
+                "Con el inventario o el mapa (también el rápido) abiertos, la pantalla se acerca esta proporción de la distancia "
+                + "(se ve más grande) y vuelve al cerrarlos. En negativo se aleja y se ve más pequeña: −50 % la pone a 1,5 veces la "
+                + "distancia, −100 % al doble (la mitad de tamaño). 0 % no cambia nada.", phase: 9, format: "0%");
             Settings.AddChoice(Stage, "AutoRecenter", "Recentrado automático", "No", new[] { "No", "Al cargar", "Al alejarte", "Ambos" },
                 "Al cargar: recentra al entrar en una partida desde el menú. Al alejarte: si en modo Lock pasas 3 s a más de 0,6 m "
                 + "del sitio donde recentraste o girado más de 50°, recentra solo.", phase: 9);

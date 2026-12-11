@@ -34,7 +34,7 @@ namespace SilksongVR
             { "Stage.GlowSize", new[] { "Ambient light size", "How far the ambient light reaches from the edge, relative to the screen width." } },
             { "Stage.GlowBlur", new[] { "Ambient light blur", "How much the ambient light colours are blurred: low follows what is at the edge more closely, high is a soft, even light." } },
             { "Stage.CinemaScale", new[] { "Screen during cutscenes", "During cutscenes the screen grows to this size (and moves back a little, like a cinema) and returns by itself when they end. 100% changes nothing." } },
-            { "Stage.InventoryCloser", new[] { "Closer in the inventory", "With the inventory or the map (also the quick map) open, the screen comes this share of the distance closer so they are easier to read, and goes back when they close. 0% changes nothing." } },
+            { "Stage.InventoryCloser", new[] { "Closer or farther in the inventory", "With the inventory or the map (also the quick map) open, the screen comes this share of the distance closer (it looks bigger) and goes back when they close. Negative values move it away so it looks smaller: −50% puts it at 1.5 times the distance, −100% at twice the distance (half the size). 0% changes nothing." } },
             { "Stage.AutoRecenter", new[] { "Automatic recentre", "On load: recentres when you enter a game from the menu. When away: in Lock mode, if you spend 3 s more than 0.6 m from where you recentred or turned more than 50°, it recentres by itself." } },
             { "Stage.Recenter", new[] { "Recentre", "Puts the screen in front of you again and resets head tracking. Shortcuts: Home or keypad 0, LB+RB held for 1 s.", "Recentre" } },
 
