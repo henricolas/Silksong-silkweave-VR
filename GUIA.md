@@ -488,7 +488,6 @@ El orden del plan original (MVP con las Fases 0–5, luego 7 → 8 → 6 → 9 �
 | HUD que se aclara al mirarlo | medio | Seguimiento ocular del Steam Frame; experimental. |
 | Passthrough real | por investigar | Ver si SteamVR ofrece mezcla con transparencia en el Frame. |
 
-
 **Reglas que siguen valiendo:**
 - Cada opción nueva se añade al registro de ajustes, con su texto en inglés (`Loc.cs`), su pestaña (`Settings.Layout`) y su nivel (`Settings.Levels`; sin nivel sale en Avanzado).
 - No mover transforms del mundo durante el render (rompe la interpolación de Rigidbody2D); los de HudCamera y el mapa sí, porque no tienen física.
