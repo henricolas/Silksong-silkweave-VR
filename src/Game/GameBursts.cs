@@ -77,7 +77,7 @@ namespace SilksongVR
             try
             {
                 var pd = PlayerData.instance;
-                var hero = HeroController.instance;
+                var hero = GameRefs.Hero;
                 if (pd == null || hero == null) { lastHealth = -1; return; }
                 int h = pd.health;
                 // Al cargar una sala o una partida la vida puede cambiar de golpe: se espera un momento antes de vigilar.

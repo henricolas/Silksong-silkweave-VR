@@ -39,7 +39,7 @@ namespace SilksongVR
         public static void Sample()
         {
             var gc = GameRefs.Cameras;
-            var hc = HeroController.SilentInstance;
+            var hc = GameRefs.Hero;
             if (gc == null || gc.mainCamera == null) { haveLast = false; return; }
             var c = gc.mainCamera.transform.position;
             var h = hc != null ? hc.transform.position : Vector3.zero;
@@ -57,7 +57,7 @@ namespace SilksongVR
 
         public static string Report()
         {
-            var hc = HeroController.SilentInstance;
+            var hc = GameRefs.Hero;
             string interp = "-";
             try { if (hc != null && hc.Body != null) interp = hc.Body.interpolation.ToString(); } catch (Exception) { }
             string s = string.Format("Movimiento: cámara {0}; personaje {1}; físicas cada {2:F1} ms, interpolación del personaje {3}",

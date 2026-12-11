@@ -50,7 +50,7 @@ namespace SilksongVR
 
             string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             if (scene != lastScene) { lastScene = scene; QuickMapState.Reset(); }
-            bool playing = HeroController.SilentInstance != null && !scene.StartsWith("Menu") && !scene.StartsWith("Pre_Menu");
+            bool playing = GameRefs.Hero != null && !scene.StartsWith("Menu") && !scene.StartsWith("Pre_Menu");
             if (onLoad && playing && !wasPlaying)
             {
                 wasPlaying = true;

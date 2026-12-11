@@ -87,7 +87,7 @@ namespace SilksongVR
         {
             try
             {
-                var gc = GameCameras.SilentInstance;
+                var gc = GameRefs.Cameras;
                 if (gc != null && gc.mainCamera != null) return gc.mainCamera;
             }
             catch (Exception) { }
@@ -204,9 +204,9 @@ namespace SilksongVR
                 sb.AppendFormat(Inv, "  timeScale={0} fixedDeltaTime={1} maxDeltaTime={2} frame={3} time={4:F1} unscaled={5:F1}\n",
                     Time.timeScale, Time.fixedDeltaTime, Time.maximumDeltaTime, Time.frameCount, Time.time, Time.unscaledTime);
                 sb.AppendFormat(Inv, "  vSyncCount={0} targetFrameRate={1}\n", QualitySettings.vSyncCount, Application.targetFrameRate);
-                var gm = GameManager.SilentInstance;
+                var gm = GameRefs.Game;
                 if (gm != null) sb.AppendFormat(Inv, "  GameManager: estado={0} pausado={1}\n", gm.GameState, gm.IsGamePaused());
-                var gc = GameCameras.SilentInstance;
+                var gc = GameRefs.Cameras;
                 if (gc != null) sb.AppendFormat(Inv, "  GameCameras: enCinematica={0} hudVisible={1}\n", gc.IsInCinematic, gc.IsHudVisible);
             });
 

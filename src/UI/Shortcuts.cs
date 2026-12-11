@@ -108,7 +108,7 @@ namespace SilksongVR
         {
             try
             {
-                var gm = GameManager.SilentInstance;
+                var gm = GameRefs.Game;
                 if (gm == null) return false;
                 return gm.IsGamePaused() || gm.GameState.ToString() == "MAIN_MENU";
             }

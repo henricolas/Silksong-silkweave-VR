@@ -199,7 +199,7 @@ namespace SilksongVR
             wasDirection = dir;
             if (!pressed || modMenuOpen) return;  // el menú del mod tiene el mando
             // Solo en los menús del juego (título, pausa, opciones): jugando, no hay nada marcado y es lo normal.
-            var ui = UIManager.instance;
+            var ui = GameRefs.UI;
             if (ui == null) return;
             var state = ui.uiState;
             if (state != GlobalEnums.UIState.MAIN_MENU_HOME && state != GlobalEnums.UIState.PAUSED && state != GlobalEnums.UIState.OPTIONS) return;
