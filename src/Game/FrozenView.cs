@@ -16,6 +16,7 @@ namespace SilksongVR
     {
         static readonly List<DisplayFrozenCamera> found = new List<DisplayFrozenCamera>();
         static float nextSearch;
+        static int searchedEpoch = -1;
         static readonly AccessTools.FieldRef<DisplayFrozenCamera, MeshRenderer> rendererRef =
             AccessTools.FieldRefAccess<DisplayFrozenCamera, MeshRenderer>("renderer");
         static readonly AccessTools.FieldRef<DisplayFrozenCamera, Camera> frozenCameraRef =
@@ -30,11 +31,18 @@ namespace SilksongVR
             plane = null;
             frozen = null;
             blurT = 0f;
-            if (Time.unscaledTime >= nextSearch)
+            // Buscar también los inactivos recorre toda la escena (un tirón): se hace al cambiar de escena, si alguno se destruyó
+            // y cada 5 s (cada 2 s si no hay ninguno). Antes, dos veces por segundo.
+            bool gone = false;
+            foreach (var d in found) if (d == null) { gone = true; break; }
+            if (Time.unscaledTime >= nextSearch || searchedEpoch != RoomDepth.SceneEpoch || gone)
             {
-                nextSearch = Time.unscaledTime + 0.5f;
+                double t0 = PerfProbe.Start();
+                searchedEpoch = RoomDepth.SceneEpoch;
                 found.Clear();
                 found.AddRange(UnityEngine.Object.FindObjectsByType<DisplayFrozenCamera>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+                nextSearch = Time.unscaledTime + (found.Count > 0 ? 5f : 2f);
+                PerfProbe.Part("búsqueda de pantallas congeladas", t0);
             }
             foreach (var d in found)
             {

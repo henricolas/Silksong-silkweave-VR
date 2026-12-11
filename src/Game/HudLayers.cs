@@ -177,7 +177,8 @@ namespace SilksongVR
             nextFocus = Time.unscaledTime + 0.25f;
             if (Time.unscaledTime >= nextRendererScan)
             {
-                nextRendererScan = Time.unscaledTime + 5f;
+                double t0 = PerfProbe.Start();
+                nextRendererScan = Time.unscaledTime + 10f;
                 invRenderers.Clear();
                 hudRenderers.Clear();
                 foreach (var e in entries)
@@ -186,6 +187,7 @@ namespace SilksongVR
                     if (e.corner) hudRenderers.AddRange(e.t.GetComponentsInChildren<Renderer>(true));
                     else if (e.kind == Kind.Menu && e.t.name.ToLowerInvariant().Contains("inventory")) invRenderers.AddRange(e.t.GetComponentsInChildren<Renderer>(true));
                 }
+                PerfProbe.Part("HUD: renderers del relieve", t0);
             }
             var camPos = hud.transform.position;
             var fwd = hud.transform.forward;
@@ -211,11 +213,51 @@ namespace SilksongVR
             return n.Contains("fader") || n.Contains("blackout") || n.Contains("masker") || n.Contains("screenplane") || n.Contains("vignette");
         }
 
+        // Recorrido de los grupos de HudCamera. La parte fija (grupos de In-game con todos sus renderers, también los ocultos
+        // del inventario, y los canvas de _UIManager) cuesta un tirón: se rehace al cambiar de HudCamera o de escena y cada
+        // 10 s. Los carteles del mundo (PromptMarker) aparecen y desaparecen con la sala: esos se buscan cada segundo.
+        static readonly List<Entry> fixedEntries = new List<Entry>();
+        static readonly List<Renderer> fixedDialogBox = new List<Renderer>();
+        static Camera fixedFor;
+        static float nextFixed;
+        static int fixedEpoch = -1;
+
         static void Scan(Camera hud)
         {
+            double t0 = PerfProbe.Start();
+            if (hud != fixedFor || fixedEpoch != RoomDepth.SceneEpoch || Time.unscaledTime >= nextFixed)
+            {
+                ScanFixed(hud);
+                fixedFor = hud;
+                fixedEpoch = RoomDepth.SceneEpoch;
+                nextFixed = Time.unscaledTime + 10f;
+                PerfProbe.Part("HUD: recorrido de grupos", t0);
+                t0 = PerfProbe.Start();
+            }
+            scannedFor = hud;
+            entries.Clear();
+            entries.AddRange(fixedEntries);
+            dialogBox.Clear();
+            dialogBox.AddRange(fixedDialogBox);
+            var ingame = hud.transform.Find("In-game");
+            // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
+            foreach (var pm in Object.FindObjectsByType<PromptMarker>(FindObjectsSortMode.None))
+                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame)))
+                    entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true), prompt = pm });
+            PerfProbe.Part("HUD: carteles del mundo", t0);
+            if (!logged)
+            {
+                logged = true;
+                Plugin.Log.LogInfo("Profundidad de HUD/UI/menús: " + Describe());
+            }
+        }
+
+        static void ScanFixed(Camera hud)
+        {
+            var entries = fixedEntries;
+            var dialogBox = fixedDialogBox;
             entries.Clear();
             dialogBox.Clear();
-            scannedFor = hud;
             var ingame = hud.transform.Find("In-game");
             if (ingame != null)
             {
@@ -244,17 +286,8 @@ namespace SilksongVR
                         if (IsFullScreen(r.name)) entries.Add(new Entry { t = r.transform, kind = kind, pinned = true });
                 }
             }
-            // Carteles del mundo («ASCEND», «LISTEN»...): los dibuja HudCamera pero no cuelgan de In-game.
-            foreach (var pm in Object.FindObjectsOfType<PromptMarker>())
-                if (pm != null && (ingame == null || !pm.transform.IsChildOf(ingame)))
-                    entries.Add(new Entry { t = pm.transform, kind = Kind.Text, texts = pm.GetComponentsInChildren<TMProOld.TMP_Text>(true), prompt = pm });
             AddCanvas("UICanvas", Kind.Menu);
             AddCanvas("GenericMessageCanvas", Kind.Ui);
-            if (!logged)
-            {
-                logged = true;
-                Plugin.Log.LogInfo("Profundidad de HUD/UI/menús: " + Describe());
-            }
         }
 
         static void AddCanvas(string name, Kind kind)
@@ -263,7 +296,7 @@ namespace SilksongVR
             if (go == null) return;
             foreach (Transform c in go.transform)
                 if (!IsFullScreen(c.name))
-                    entries.Add(new Entry { t = c, kind = kind, texts = kind == Kind.Ui ? c.GetComponentsInChildren<TMProOld.TMP_Text>(true) : null });
+                    fixedEntries.Add(new Entry { t = c, kind = kind, texts = kind == Kind.Ui ? c.GetComponentsInChildren<TMProOld.TMP_Text>(true) : null });
         }
 
         // Línea del HUD F10 y del log: cómo se colocan los textos.
@@ -460,7 +493,7 @@ namespace SilksongVR
             bool sceneOn = TextScene && EyeRenderer.SceneDepthReady && ipd > 0.001f;
             if (sceneOn && eye == 0)
             {
-                if (Time.unscaledTime >= nextScene) { nextScene = Time.unscaledTime + 0.2f; UpdateSceneTexts(hud); }
+                if (Time.unscaledTime >= nextScene) { nextScene = Time.unscaledTime + 0.2f; double t0 = PerfProbe.Start(); UpdateSceneTexts(hud); PerfProbe.Part("textos según la escena", t0); }
                 SmoothSceneTexts();
             }
             flatSb.Length = 0;
@@ -527,6 +560,6 @@ namespace SilksongVR
             savedScale.Clear();
         }
 
-        public static void Forget() { entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; sceneTexts.Clear(); sceneInfo = ""; }
+        public static void Forget() { fixedEntries.Clear(); fixedDialogBox.Clear(); fixedFor = null; entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; sceneTexts.Clear(); sceneInfo = ""; }
     }
 }

@@ -37,7 +37,9 @@ namespace SilksongVR
                 if (found != null) return found;
                 if (Time.unscaledTime < nextSearch) return null;
                 nextSearch = Time.unscaledTime + 1f;
+                double t0 = PerfProbe.Start();
                 found = Object.FindAnyObjectByType<T>();
+                PerfProbe.Part("búsqueda de " + typeof(T).Name, t0);
                 return found != null ? found : null;
             }
         }

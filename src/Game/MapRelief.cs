@@ -149,7 +149,9 @@ namespace SilksongVR
             if (!any) { status = "sin mapa a la vista"; nextItemScan = 0f; return; }
             if (eye == 0 && Time.unscaledTime >= nextItemScan)
             {
+                double t0 = PerfProbe.Start();
                 ScanItems();
+                PerfProbe.Part("mapa: recorrido de piezas", t0);
                 nextItemScan = Time.unscaledTime + 1f;
                 status = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0:0%}, {1} cámaras, piezas: salas {2}, nombres {3}, iconos {4}; se mueven {5}",

@@ -69,7 +69,35 @@ namespace SilksongVR
 
         public static double Start() => Now;
         public static void Eye(string camName, double t0) { eyeMs.TryGetValue(camName, out float ms); eyeMs[camName] = ms + (float)(Now - t0); }
-        public static void Part(string name, double t0) { partMs.TryGetValue(name, out float ms); partMs[name] = ms + (float)(Now - t0); }
+        // Lo más largo de cada parte en el intervalo, y qué partes de más de 1 ms caían en los frames largos (los tirones).
+        static readonly Dictionary<string, float> partMax = new Dictionary<string, float>();
+        static readonly List<string> heavyThisFrame = new List<string>();
+        static readonly Dictionary<string, int> longWith = new Dictionary<string, int>();
+        static int gcSeen = -1, longFrames;
+
+        public static void Part(string name, double t0)
+        {
+            float d = (float)(Now - t0);
+            partMs.TryGetValue(name, out float ms);
+            partMs[name] = ms + d;
+            if (!partMax.TryGetValue(name, out float mx) || d > mx) partMax[name] = d;
+            if (d > 1f) heavyThisFrame.Add(name);
+        }
+
+        // Una vez por frame enviado al casco, con lo que tardó: si fue largo, se apunta lo pesado que llevaba.
+        public static void EndFrame(float frameMs, float periodMs)
+        {
+            int gc = System.GC.CollectionCount(0);
+            if (gcSeen >= 0 && gc != gcSeen) heavyThisFrame.Add("recogida de basura (GC)");
+            gcSeen = gc;
+            if (periodMs > 0f && frameMs > periodMs * 1.5f)
+            {
+                longFrames++;
+                if (heavyThisFrame.Count == 0) heavyThisFrame.Add("nada medido");
+                foreach (var n in heavyThisFrame) { longWith.TryGetValue(n, out int k); longWith[n] = k + 1; }
+            }
+            heavyThisFrame.Clear();
+        }
 
         static void Top(StringBuilder sb, Dictionary<string, float> d, int frames, Dictionary<string, int> counts, int max)
         {
@@ -103,6 +131,18 @@ namespace SilksongVR
             sb.Append("; tiempo entre frames: <9 ms ").Append(buckets[0]).Append(", 9-12,5 ").Append(buckets[1]).Append(", 12,5-17,5 ")
               .Append(buckets[2]).Append(", 17,5-25 ").Append(buckets[3]).Append(", más ").Append(buckets[4]);
             System.Array.Clear(buckets, 0, buckets.Length);
+            sb.Append("; lo más largo: ");
+            var mx = new List<KeyValuePair<string, float>>(partMax);
+            mx.Sort((a, b) => b.Value.CompareTo(a.Value));
+            for (int i = 0; i < mx.Count && i < 6; i++)
+                sb.Append(i > 0 ? ", " : "").Append(mx[i].Key).Append(' ').Append(mx[i].Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+            sb.Append("; frames largos ").Append(longFrames).Append(" con: ");
+            if (longWith.Count == 0) sb.Append("-");
+            bool first = true;
+            foreach (var kv in longWith) { sb.Append(first ? "" : ", ").Append(kv.Key).Append(' ').Append(kv.Value); first = false; }
+            partMax.Clear();
+            longWith.Clear();
+            longFrames = 0;
             monitorMs.Clear();
             monitorCount.Clear();
             eyeMs.Clear();

@@ -20,12 +20,15 @@ namespace SilksongVR
         // cada texto (HudLayers). Se rellena en cada medida; lo que aparece después (enemigos, efectos) no está.
         public static readonly List<Renderer> Scenery = new List<Renderer>();
 
+        // Sube con cada carga o cambio de escena: los recorridos de la escena se rehacen entonces y no cada segundo.
+        public static int SceneEpoch;
+
         public static void Hook()
         {
             if (hooked) return;
             hooked = true;
-            SceneManager.activeSceneChanged += (a, b) => Schedule();
-            SceneManager.sceneLoaded += (s, m) => Schedule();
+            SceneManager.activeSceneChanged += (a, b) => { Schedule(); SceneEpoch++; };
+            SceneManager.sceneLoaded += (s, m) => { Schedule(); SceneEpoch++; };
         }
 
         static void Schedule()
@@ -39,7 +42,9 @@ namespace SilksongVR
             if (measuresLeft <= 0 || Time.unscaledTime < measureAt) return;
             measuresLeft--;
             measureAt = Time.unscaledTime + 2f;
+            double t0 = PerfProbe.Start();
             Measure();
+            PerfProbe.Part("medida de la sala", t0);
         }
 
         public static void Measure()

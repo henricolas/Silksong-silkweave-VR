@@ -14,11 +14,21 @@ namespace SilksongVR
 
         public static void Tick()
         {
-            if (Time.unscaledTime < nextScan) return;
-            nextScan = Time.unscaledTime + 1f;
+            // Recorre todos los canvas de la escena: al cambiar de escena y cada 5 s (antes cada segundo, un tirón cada vez).
+            if (Time.unscaledTime < nextScan && scannedEpoch == RoomDepth.SceneEpoch) return;
+            nextScan = Time.unscaledTime + 5f;
+            scannedEpoch = RoomDepth.SceneEpoch;
+            double t0 = PerfProbe.Start();
+            try { Scan(); } finally { PerfProbe.Part("búsqueda de canvas", t0); }
+        }
+
+        static int scannedEpoch = -1;
+
+        static void Scan()
+        {
             var gc = GameRefs.Cameras;
             var hud = gc != null ? gc.hudCamera : null;
-            if (hud == null) return;
+            if (hud == null) { nextScan = Time.unscaledTime + 1f; return; }
             // Los que ya se pasaron pero cuya HudCamera se destruyó (al volver al título) se apuntan a la nueva.
             foreach (var s in changed)
                 if (s.c != null && s.c.renderMode == RenderMode.ScreenSpaceCamera && s.c.worldCamera == null)

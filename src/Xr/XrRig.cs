@@ -759,7 +759,7 @@ namespace SilksongVR
                 float dt = lastReal > 0 ? (float)(nowReal - lastReal) : 0f;
                 lastReal = nowReal;
                 if (dt > worstFrame) worstFrame = dt;
-                if (dt > 0f) PerfProbe.Interval(dt * 1000f);
+                if (dt > 0f) { PerfProbe.Interval(dt * 1000f); PerfProbe.EndFrame(dt * 1000f, info.periodMs); }
                 if (info.periodMs > 0f && dt * 1000f > info.periodMs * 1.5f) longFrames++;
 
                 // El juego vuelve a poner VSync o un límite de FPS en algunos momentos (por ejemplo en las cinemáticas: VSync 4
