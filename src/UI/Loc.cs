@@ -136,7 +136,7 @@ namespace SilksongVR
             { "Menú.PauseGame", new[] { "Pause while open", "Stops the game while the mod menu is open." } },
             { "Menú.OpenKey", new[] { "Menu key", "Key that opens and closes this menu. On a controller, hold L3+R3." } },
             { "Menú.Sounds", new[] { "Sounds", "Sounds of this menu when moving, changing values, opening and closing: 0 off, 1 low, 2 medium, 3 high. A low tone warns that a value is already at its limit." } },
-            { "Menú.Language", new[] { "Language", "Language of this menu." } },
+            { "Menú.Language", new[] { "Language", "Language of this menu. By default, Windows' language." } },
             { "Menú.Reset", new[] { "Reset values", "Puts every option in every tab back to its default value.", "Reset" } },
 
             { "Profundidad.Comfort", new[] { "Background comfort", "How much the farthest background is separated compared with the comfortable limit, live: 100% is the point where your eyes would have to look outwards. Raise the depth until it nears «at the limit» for the most comfortable 3D." } },

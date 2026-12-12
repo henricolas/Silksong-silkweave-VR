@@ -5,12 +5,13 @@ Mod de realidad virtual para **Hollow Knight: Silksong** que combina:
 - **OriVR** (scubasteve2365, licencia MIT): estéreo VR *real* a través de **OpenXR**. Ambos ojos se renderizan desde el mismo tick del juego y el juego se ve como un "diorama" flotante con profundidad de verdad.
 - **Sterallax6DOF v0.3.7** (SadMonsterParty, Nexus 1182): estéreo por paralaje en SteamVR con **head tracking 6DOF**, pantalla virtual configurable, profundidad separada para HUD/UI/menús, cinemáticas, overscan y menús por mando.
 
-## Estado actual *(11 de diciembre de 2026)*
+## Estado actual *(12 de diciembre de 2026)*
 
 - **Fases 0 a 9 terminadas** y ampliadas con varias rondas de ideas (sección 5): el juego es jugable en VR con 3D, head tracking, HUD y menús con profundidad, entorno y partículas. Probado en un **Steam Frame a 120 Hz** con SteamVR y una RTX 3070: 115–120 frames/s en partida y casi ningún frame largo.
 - Funciona con la **actualización grande del juego** (Unity 6000.0.61f1). Lo que esa actualización rompió y cómo se arregló está en la sección 4 (Desarrollo) y en `docs/game-notes.md`.
 - Menú del mod con **niveles** (Fácil, Medio, Avanzado), **asistente de primera vez**, **perfiles propios** y **restablecer** por opción o por pestaña.
-- **Pendiente:** la Fase 10 (instalador, paquete, matriz de pruebas en otros cascos y publicación) y las ideas sin hacer de la sección 7.
+- **Fase 10 en marcha:** versión 1.0.0 con instalador (`install/Instalar SilksongVR.bat`), paquete (`install/make_package.py`), textos para el jugador en español e inglés y matriz de pruebas (`docs/pruebas.md`). El instalador está probado en una carpeta falsa; faltan la prueba en el juego, otros cascos y la publicación.
+- **Pendiente:** el resto de la Fase 10 y las ideas sin hacer de la sección 7.
 
 ---
 
@@ -95,12 +96,18 @@ SilksongVR/
 ├─ native/
 │  ├─ CMakeLists.txt            (x64)
 │  └─ SilksongVRNative.cpp      port de OriVRNative.cpp a 64 bits + vista del casco (entorno, partículas, curva de profundidad)
+├─ install/
+│  ├─ Instalar SilksongVR.bat   instalar, actualizar, desinstalar (desde el de OriVR); español o inglés según Windows
+│  ├─ make_package.py           compila y monta build/package/SilksongVR-<versión>.zip
+│  ├─ LEEME.txt, README.txt     textos para el jugador ({VERSION} se rellena al empaquetar)
+│  ├─ THIRD-PARTY-NOTICES.txt   avisos del paquete
+│  └─ licences/                 OriVR (MIT), OpenXR loader (Apache-2.0), BepInEx (LGPL-2.1)
 ├─ tools/TypeDump/              tipos y miembros de un DLL del juego sin ejecutarlo
 ├─ docs/game-notes.md           lo que sabemos del juego
+├─ docs/pruebas.md              matriz de pruebas del paquete
+├─ README.md, README.en.md      estado, jugar, controles, compilar y empaquetar
 └─ THIRD-PARTY-NOTICES.txt      BepInEx, OpenXR loader, OriVR (MIT)
 ```
-
-El instalador (`install/`) es de la Fase 10 y todavía no existe.
 
 ### Funciones: de dónde viene cada una
 
@@ -246,11 +253,15 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 ### Fase 10: Empaquetado, pruebas y publicación *(3–5 días)*
 
-**Estado:** pendiente; no hay nada hecho todavía.
+**Estado:** en marcha. Hechos los puntos 1, 2 y 4; la matriz (punto 3) está en `docs/pruebas.md`, con el instalador probado en una carpeta falsa; falta probar en el juego y en otros cascos, y publicar.
 
-1. Instalador `.bat` (adaptado de OriVR): localizar Silksong por Steam, instalar BepInEx x64 si falta, copiar el mod, opción de desinstalar. Sin tocar archivos del juego.
-2. `make_package.py` → zip con DLLs, `openxr_loader.dll`, licencias y README.
-3. Matriz de pruebas:
+1. Instalador `.bat` (adaptado de OriVR): localizar Silksong por Steam, instalar BepInEx x64 si falta, copiar el mod, opción de desinstalar. Sin tocar archivos del juego. **Hecho:** `install/Instalar SilksongVR.bat`.
+   - Busca el juego en todas las bibliotecas de Steam (`libraryfolders.vdf`); si no, pide la carpeta. También acepta `install|uninstall|purge [carpeta]`.
+   - BepInEx: si ya hay uno 5, no lo toca; si es BepInEx 6, se para. Si lo pone él, deja la marca `BepInEx\silksongvr-instalo-bepinex.txt`, y solo entonces lo quita al desinstalar, si no queda otro mod en `plugins` ni `patchers`. Al quitarlo borra solo lo que pone BepInEx: la carpeta se queda si hay otros ajustes.
+   - Desinstalar (2) guarda los ajustes y perfiles; (3) los borra junto con `SilksongVR_Debug`.
+   - Comprueba lo copiado (hash del mod), quita la marca de «descargado de Internet», enseña el runtime de OpenXR de 64 bits y avisa de Sterallax6DOF y del Control inteligente de aplicaciones.
+2. `make_package.py` → zip con DLLs, `openxr_loader.dll`, licencias y README. **Hecho:** BepInEx sale de la carpeta del juego (cargador y `core`); el zip se revisa contra una lista de lo que no puede ir.
+3. Matriz de pruebas (la actual, con resultados, en `docs/pruebas.md`):
 
 | Escenario | SteamVR (Index/Pimax) | Virtual Desktop (Quest 3) |
 |---|---|---|
@@ -262,8 +273,8 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 | Cambio de resolución/ventana en caliente | | |
 | Mando Xbox / DualSense con Steam Input | | |
 
-4. README en español e inglés, créditos (OriVR MIT, BepInEx LGPL, OpenXR Apache-2.0; mención a Sterallax6DOF como inspiración), y aviso de mod no oficial (sin archivos del juego).
-5. Publicar en Nexus / GitHub Releases.
+4. README en español e inglés, créditos (OriVR MIT, BepInEx LGPL, OpenXR Apache-2.0; mención a Sterallax6DOF como inspiración), y aviso de mod no oficial (sin archivos del juego). **Hecho:** `install/LEEME.txt` y `install/README.txt` en el zip, `README.md` y `README.en.md` en el repositorio. El idioma del menú sale por defecto del de Windows.
+5. Publicar en Nexus / GitHub Releases. El repositorio aún no tiene remoto.
 
 ---
 
@@ -288,7 +299,7 @@ Las marcadas como *Steady* solo funcionan con el modo de imagen Steady (el que s
 | Modo 2D (F6) | F | Quita el 3D y el head tracking al momento. |
 | Intensidad general | F | Multiplica todas las profundidades (mundo, HUD, textos, UI, menús). |
 | Rendimiento | F | FPS enviados, frames perdidos y tiempo de los ojos, en directo. |
-| Idioma | F | Español o inglés. |
+| Idioma | F | Español o inglés; por defecto, español si Windows está en español e inglés en cualquier otro caso. |
 | Perfil propio / Contenido / Cargar / Guardar | M | Tres huecos para tus ajustes (por ejemplo sentado, tumbado y cine), aparte de los perfiles fijos. Archivos `silksongvr.perfil1.txt`… junto al `.cfg`, una línea `Pestaña.Clave=valor` por opción. Guardan pantalla, profundidad, HUD, cabeza, imagen, entorno, partículas y rendimiento; no el menú, los atajos, las opciones de desarrollo ni «Perfil» (al cargar queda en «Personalizado»). El log dice cuántas opciones se cargaron y cuáles no (si alguna ya no existe). |
 
 ### Pantalla
@@ -474,7 +485,7 @@ Después de la Fase 9 se hicieron varias rondas de ideas para mejorar la inmersi
 
 El orden del plan original (MVP con las Fases 0–5, luego 7 → 8 → 6 → 9 → 10) ya se ha cumplido hasta la Fase 9. Queda:
 
-1. **Fase 10:** instalador, paquete, matriz de pruebas (también en otro casco o con Virtual Desktop) y publicación.
+1. **Fase 10:** probar el paquete en el juego y en otro casco o con Virtual Desktop (`docs/pruebas.md`) y publicar. El instalador y el paquete ya están.
 2. **Ideas pendientes de la última lluvia de ideas**, de menos a más trabajo:
 
 | Idea | Trabajo | Notas |

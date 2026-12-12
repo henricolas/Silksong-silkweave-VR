@@ -27,6 +27,7 @@ OriVR (scubasteve2365) - https://github.com/scubasteve2365/OriVR
 
 native/SilksongVRNative.cpp es una adaptación a 64 bits de native/OriVRNative.cpp de OriVR (licencia MIT, arriba).
 src/UI/MenuSound.cs es una adaptación de src/MenuSound.cs de OriVR (licencia MIT, arriba).
+install/Instalar SilksongVR.bat y install/make_package.py son una adaptación de install/ de OriVR (licencia MIT, arriba).
 
 OpenXR loader 1.1.65 (Khronos Group) - https://github.com/KhronosGroup/OpenXR-SDK-Source
   Apache-2.0. Se distribuye openxr_loader.dll sin modificar.

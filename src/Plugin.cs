@@ -10,7 +10,7 @@ namespace SilksongVR
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "silksongvr.mod";
-        public const string Version = "0.1.0";
+        public const string Version = "1.0.0";
 
         internal static BepInEx.Logging.ManualLogSource Log;
 
@@ -393,8 +393,10 @@ namespace SilksongVR
             Settings.AddInt(Menu, "Sounds", "Sonidos", 2, 0, 3, 1,
                 "Sonidos de este menú al moverte, cambiar valores, abrir y cerrar: 0 apagado, 1 bajo, 2 medio, 3 alto. "
                 + "Un tono grave avisa de que un valor ya está en su límite.", phase: 9);
-            var lang = Settings.AddChoice(Menu, "Language", "Idioma", "Español", new[] { "Español", "English" },
-                "Idioma de este menú.", phase: 9);
+            // Por defecto, el idioma del sistema: español si Windows está en español, inglés en cualquier otro caso.
+            string sysLang = Application.systemLanguage == SystemLanguage.Spanish ? "Español" : "English";
+            var lang = Settings.AddChoice(Menu, "Language", "Idioma", sysLang, new[] { "Español", "English" },
+                "Idioma de este menú. Por defecto, el de Windows.", phase: 9);
             Loc.English = lang.Value == "English";
             lang.Changed += () => Loc.English = lang.Value == "English";
             var level = Settings.AddChoice(Menu, "Level", "Nivel del menú", "Fácil", new[] { "Fácil", "Medio", "Avanzado" },

@@ -1,0 +1,27 @@
+SilksongVR {VERSION} uses or is based on these third-party projects. Their licences are in the licences folder.
+SilksongVR usa o se basa en estos proyectos de terceros. Sus licencias están en la carpeta licences.
+
+OriVR (scubasteve2365) - https://github.com/scubasteve2365/OriVR
+  MIT licence (licences/OriVR-LICENSE.txt). SilksongVR's native OpenXR part, its menu sounds, its sharpening
+  pass and this installer are adapted from OriVR.
+  Licencia MIT. La parte nativa de OpenXR, los sonidos del menú, el filtro de nitidez y este instalador son
+  una adaptación de OriVR.
+
+OpenXR loader 1.1.65 (Khronos Group) - https://github.com/KhronosGroup/OpenXR-SDK-Source
+  Apache-2.0 (licences/OpenXR-loader-LICENSE.txt). openxr_loader.dll is included unmodified.
+  Se incluye openxr_loader.dll sin modificar.
+
+BepInEx {BEPINEX} - https://github.com/BepInEx/BepInEx
+  LGPL-2.1 (licences/BepInEx-LICENSE.txt). Included unmodified, with UnityDoorstop, HarmonyX, MonoMod and
+  Mono.Cecil under their own licences. Source code is available at the link above.
+  Se incluye sin modificar. Su código fuente está en el enlace de arriba.
+
+The sharpening pass follows the idea of AMD FidelityFX Contrast Adaptive Sharpening (MIT). It is OriVR's own
+code, not a copy of AMD's.
+
+Sterallax6DOF (SadMonsterParty) - https://www.nexusmods.com/hollowknightsilksong/mods/1182
+  Inspiration only: SilksongVR contains no Sterallax6DOF code.
+  Solo inspiración: SilksongVR no contiene código de Sterallax6DOF.
+
+Hollow Knight: Silksong belongs to Team Cherry. This mod contains no game files.
+Hollow Knight: Silksong pertenece a Team Cherry. Este mod no contiene archivos del juego.

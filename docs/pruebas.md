@@ -1,0 +1,40 @@
+# Matriz de pruebas del paquete
+
+Para cada versión publicada, con el zip de `install/make_package.py` instalado con «Instalar SilksongVR.bat» (no con el despliegue de `dotnet build`).
+En cada casilla: **ok**, **falla** (y qué), o vacía si no se ha probado. Al lado, la versión, la tarjeta gráfica y la frecuencia.
+
+Lo que se comprueba en el log (`BepInEx\LogOutput.log`): ni avisos ni errores de SilksongVR, «SilksongVR x.y.z cargado», la sesión de OpenXR en estado 5 y el «Desglose de CPU» (frames largos por cada 5 s).
+
+## Instalador (sin casco)
+
+Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
+
+| Caso | Resultado |
+|---|---|
+| Instalar sin BepInEx: pone BepInEx 5.4.23.6, el mod y la marca `BepInEx\silksongvr-instalo-bepinex.txt` | ok |
+| Reinstalar: deja BepInEx como está | ok |
+| Desinstalar (2): quita el mod; los ajustes se quedan; quita BepInEx si lo puso él y no hay otros mods | ok |
+| Desinstalar y borrar (3): también los ajustes, los perfiles y `SilksongVR_Debug` | ok |
+| Con otro mod en `plugins`: BepInEx y su cargador se quedan | ok |
+| BepInEx previo sin la marca: no se toca al desinstalar | ok |
+| Aviso si está Sterallax6DOF | ok |
+| Errores: carpeta sin el juego, BepInEx 6, falta la carpeta `files` (salida 1 y mensaje) | ok |
+| Encuentra el juego en una biblioteca de Steam que no es la principal | ok |
+| Textos en español y en inglés (`SVR_LANG=en`) | ok |
+
+## En el juego
+
+| Escenario | Steam Frame (SteamVR) | Index / Pimax (SteamVR) | Quest 3 (Virtual Desktop) | Quest (Steam Link) |
+|---|---|---|---|---|
+| Instalar desde el zip sobre el juego y jugar | | | | |
+| Desinstalar (2): el juego arranca sin el mod | | | | |
+| Arranque sin SteamVR ni casco: juego en plano, sin errores | | | | |
+| Asistente la primera vez (sin `silksongvr.mod.cfg`): título, entrar en partida, paso 1 a 6 | | | | |
+| Idioma del menú por defecto según Windows | | | | |
+| Título → partida → pausa → inventario → mapa → tienda | | | | |
+| Cinemáticas y créditos | | | | |
+| Combate intenso con partículas a la frecuencia del casco | | | | |
+| Recentrar, follow / lock y modo 2D (F6) | | | | |
+| Cambio de resolución o de ventana con el juego abierto | | | | |
+| Mando Xbox y DualSense con Steam Input | | | | |
+| Salir del juego con la VR activa: sin cuelgues | | | | |

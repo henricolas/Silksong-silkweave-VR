@@ -1,0 +1,53 @@
+SilksongVR {VERSION}
+Mod de realidad virtual para Hollow Knight: Silksong (Steam).
+Estéreo real con head tracking 6DOF: el juego flota delante de ti como una pantalla con profundidad, y el HUD, los textos, el inventario y el mapa tienen su propia profundidad. Se juega con mando.
+(English: README.txt)
+
+Necesitas
+- El juego en Steam, actualizado.
+- Un casco de PC con OpenXR. Probado con SteamVR (Steam Frame a 120 Hz). Otros cascos con SteamVR o con su propio runtime OpenXR deberían funcionar, pero no se han probado.
+- Un mando. Con Steam Input, cualquier mando que Steam presente como de Xbox.
+
+Instalar
+1. Descomprime esta carpeta donde quieras.
+2. Doble clic en "Instalar SilksongVR.bat" y escribe 1.
+   Busca el juego en tus bibliotecas de Steam (si no lo encuentra, te pide la carpeta), instala BepInEx 5 si falta y copia el mod. No cambia ningún archivo del juego.
+   Para actualizar a otra versión, haz lo mismo con la nueva.
+
+Instalar a mano
+1. Si no tienes BepInEx 5 x64 en el juego, copia todo lo que hay dentro de files (menos la carpeta BepInEx\plugins) a la carpeta del juego, la que tiene Hollow Knight Silksong.exe.
+2. Copia files\BepInEx\plugins\SilksongVR a BepInEx\plugins dentro de la carpeta del juego.
+
+Jugar
+1. Arranca SteamVR (o el runtime OpenXR de tu casco).
+2. Arranca Silksong desde Steam. La VR arranca sola.
+3. La primera vez que entres en una partida con el casco puesto se abre un asistente: recentrar, colocar la pantalla, profundidad, HUD y comodidad. Se puede repetir en el menú del mod, General, Asistente.
+
+Menú del mod
+Mantén L3+R3 (pulsar los dos sticks) o pulsa Insert. Con el menú abierto el juego no recibe los botones.
+- Arriba y abajo eligen, izquierda y derecha cambian. A acepta, B cierra.
+- LB y RB (o RePág y AvPág) cambian de pestaña.
+- Y (o Supr) pone la opción marcada en su valor por defecto; otra vez lo deshace.
+- En General, «Nivel del menú» (Fácil, Medio, Avanzado) decide cuántas opciones se ven.
+- En General hay tres perfiles propios para guardar y cargar tus ajustes.
+
+En partida
+- Recentrar: mantén LB+RB 1 s (en pausa o en el título, RT), o Inicio en el teclado.
+- Modo 2D al momento: F6.
+
+Desinstalar
+Doble clic en "Instalar SilksongVR.bat" y escribe 2 (guarda tus ajustes) o 3 (los borra). BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod.
+
+Si algo va mal
+- El juego sale en plano: abre el menú del mod (L3+R3); en General, «Estado de VR» dice si la VR está activa o por qué no arrancó. Comprueba que SteamVR (u otro) es tu runtime de OpenXR: en los ajustes de SteamVR, OpenXR. Después mira BepInEx\LogOutput.log en la carpeta del juego.
+- Sale el juego sin ningún mod: si el Control inteligente de aplicaciones de Windows está activado, puede bloquear los DLL de mods sin firmar, y este no está firmado. Windows no deja volver a activarlo fácilmente, así que decide tú. El mod no tiene forma de evitarlo.
+- Windows avisa al abrir el .bat: el mod no está firmado. Es un archivo de texto; puedes leerlo antes.
+- Te cansa la vista con el fondo lejano: baja «Profundidad 3D» en el asistente o en la pestaña Profundidad.
+- No uses Sterallax6DOF a la vez: los dos mods mueven la cámara. El instalador avisa si lo encuentra.
+
+Notas
+- Los ajustes se guardan en BepInEx\config\silksongvr.mod.cfg, y los perfiles, en silksongvr.perfil1.txt, 2 y 3, en la misma carpeta.
+- Las herramientas de la pestaña Desarrollo guardan capturas y volcados en SilksongVR_Debug, junto al juego.
+
+Créditos y licencias en THIRD-PARTY-NOTICES.txt y en la carpeta licences.
+Mod no oficial de aficionados, no hecho ni aprobado por Team Cherry. No contiene archivos del juego.

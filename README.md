@@ -1,14 +1,18 @@
 # SilksongVR
 
-Mod de realidad virtual para Hollow Knight: Silksong (en desarrollo). El plan completo está en [GUIA.md](GUIA.md) y lo que sabemos del juego, en [docs/game-notes.md](docs/game-notes.md).
+*English: [README.en.md](README.en.md).*
+
+Mod de realidad virtual para Hollow Knight: Silksong. El plan completo está en [GUIA.md](GUIA.md) y lo que sabemos del juego, en [docs/game-notes.md](docs/game-notes.md).
 
 ## Estado
 
-Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Falta la Fase 10: instalador, paquete y pruebas en otros cascos.
+Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Versión 1.0.0, con instalador y paquete; falta probarla en otros cascos ([docs/pruebas.md](docs/pruebas.md)).
 
 ## Jugar
 
-Necesitas BepInEx 5 x64 en la carpeta del juego, el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`) y SteamVR (u otro runtime OpenXR) en marcha. La VR arranca sola al abrir el juego.
+Descomprime el zip del paquete y haz doble clic en «Instalar SilksongVR.bat» (1 instala o actualiza, 2 desinstala guardando tus ajustes, 3 desinstala y los borra). Busca el juego en tus bibliotecas de Steam, pone BepInEx 5 si falta y copia el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`). No cambia archivos del juego, y BepInEx solo se quita al desinstalar si lo puso el instalador y no queda otro mod. Lo que lleva el paquete para el jugador está en `install/LEEME.txt` y `install/README.txt`.
+
+Con SteamVR (u otro runtime OpenXR) en marcha, la VR arranca sola al abrir el juego.
 
 La primera vez que entras en una partida con el casco puesto se abre un **asistente** con unos pasos para colocar la pantalla y ajustar el 3D; se puede repetir en General → Asistente. Todas las opciones están en el menú del mod, explicadas en la sección 4 de [GUIA.md](GUIA.md).
 
@@ -33,6 +37,14 @@ dotnet build SilksongVR.csproj -c Release
 ```
 
 El DLL se copia solo a `BepInEx\plugins\SilksongVR`. Con el juego abierto, la copia falla con un aviso: cierra el juego y vuelve a compilar. Si el juego está en otra carpeta, añade `-p:SilksongDir="ruta del juego"`.
+
+## Empaquetar
+
+```powershell
+python install/make_package.py
+```
+
+Compila en Release (sin copiar al juego), comprueba que el nativo de `build/` no es más antiguo que su código y que `openxr_loader.dll` es el 1.1.65, toma BepInEx 5 de la carpeta del juego (solo el cargador y `BepInEx/core`) y deja `build/package/SilksongVR-<versión>.zip` con el instalador, el mod, BepInEx, los textos y las licencias de `install/licences`. Falla si el zip llevara algo que no debe: archivos del juego, otros mods, ajustes, registros o capturas. La versión sale de `Plugin.Version` en `src/Plugin.cs`. Si no encuentra el juego en Steam, pásale la carpeta como argumento.
 
 ## Controles
 
@@ -68,4 +80,4 @@ Los ajustes se guardan en `BepInEx\config\silksongvr.mod.cfg`, y los tres perfil
 
 ## Licencias
 
-Ver [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Mod no oficial, no afiliado a Team Cherry; no contiene archivos del juego.
+Ver [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (el paquete lleva `install/THIRD-PARTY-NOTICES.txt` y las licencias completas). Mod no oficial, no afiliado a Team Cherry; no contiene archivos del juego.
