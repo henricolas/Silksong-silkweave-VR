@@ -10,7 +10,7 @@ Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DO
 
 Necesitas BepInEx 5 x64 en la carpeta del juego, el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`) y SteamVR (u otro runtime OpenXR) en marcha. La VR arranca sola al abrir el juego.
 
-La primera vez que el casco muestra el juego se abre un **asistente** con unos pasos para colocar la pantalla y ajustar el 3D; se puede repetir en General → Asistente. Todas las opciones están en el menú del mod, explicadas en la sección 4 de [GUIA.md](GUIA.md).
+La primera vez que entras en una partida con el casco puesto se abre un **asistente** con unos pasos para colocar la pantalla y ajustar el 3D; se puede repetir en General → Asistente. Todas las opciones están en el menú del mod, explicadas en la sección 4 de [GUIA.md](GUIA.md).
 
 ## Compilar
 

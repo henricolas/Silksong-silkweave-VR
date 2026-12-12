@@ -23,7 +23,7 @@ namespace SilksongVR
         {
             { "Stage.Preset", new[] { "Preset", "Sets distance, width, depth and pop-out in one go. Diorama: small and close, lots of depth. Big screen: like a large TV. Cinema: a distant cinema screen. Portal: fills almost all your view, with soft edges, like looking through a window (costs more performance since it is bigger). Immersive: a large screen at 2.5 m, fully curved, with slightly soft edges. Changing any of those values by hand goes back to Custom." } },
             { "Menú.ResetTab", new[] { "Reset this tab", "Returns every option in this tab to its default, including those the menu level hides (not the menu level or the language). Asks you to press again to confirm. For a single option: Y on the pad or Del on the keyboard over it (again undoes it)." } },
-            { "Menú.Wizard", new[] { "Setup wizard", "A few guided steps to place the screen and set the 3D, the HUD and comfort. It opens by itself the first time you put the headset on.", "Start" } },
+            { "Menú.Wizard", new[] { "Setup wizard", "A few guided steps to place the screen and set the 3D, the HUD and comfort. It opens by itself the first time you are in a game with the headset on. Outside a game it only has the screen steps; the rest continues once you are in one.", "Start" } },
             { "Menú.ProfileSlot", new[] { "My profile", "Slot that Load and Save work with: three profiles of your own (for example seated, lying down and cinema), besides the fixed presets. They store screen, depth, HUD, head, picture, surroundings, particles and performance; not the menu, shortcuts or developer options." } },
             { "Menú.ProfileInfo", new[] { "Profile contents", "Whether the chosen slot has something saved and when. The files are next to the .cfg (silksongvr.perfil1.txt...)." } },
             { "Menú.ProfileLoad", new[] { "Load my profile", "Applies every option saved in the chosen slot.", "Load" } },
@@ -174,6 +174,9 @@ namespace SilksongVR
             { "No se pudo guardar el perfil", "Could not save the profile" }, { "No se pudo cargar el perfil", "Could not load the profile" },
             { "Asistente", "Wizard" }, { "Bienvenida", "Welcome" }, { "Pantalla", "Screen" }, { "Profundidad", "Depth" }, { "HUD y textos", "HUD and text" },
             { "Confort", "Comfort" }, { "Listo", "Done" },
+            { "El asistente seguirá al entrar en una partida", "The wizard will continue once you are in a game" },
+            { "Los demás pasos (profundidad, HUD y confort) se ajustan viendo el juego: se abren solos al llevar 3 s en una partida.",
+              "The other steps (depth, HUD and comfort) are set while watching the game: they open by themselves after 3 s in a game." },
             { "↑↓ elegir   ←→ cambiar   Enter/A aceptar   LB/RB o RePág/AvPág paso anterior o siguiente   Esc/B cerrar el asistente",
               "↑↓ select   ←→ change   Enter/A accept   LB/RB or PgUp/PgDn previous or next step   Esc/B close the wizard" },
             { "Este asistente te ayuda a colocar la pantalla y ajustar el 3D en unos pasos. ←→ cambia cada valor, LB/RB pasan de paso y B lo cierra. Siéntate cómodo, mira al frente y pulsa «Recentrar».",

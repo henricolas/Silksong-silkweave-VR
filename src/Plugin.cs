@@ -405,7 +405,8 @@ namespace SilksongVR
             level.Changed += () => Settings.MenuLevel = level.Index + 1;
             Settings.AddAction(Menu, "Wizard", "Asistente", "Empezar", () => MenuUI.Instance?.StartWizard(),
                 "Unos pasos guiados para colocar la pantalla, ajustar el 3D y el HUD y el confort. Se abre solo la primera vez que "
-                + "te pones el casco.", phase: 9);
+                + "entras en una partida con el casco puesto. Fuera de una partida solo tiene los pasos de la pantalla; el resto "
+                + "sigue al entrar en una.", phase: 9);
             // Perfiles propios (ver Profiles).
             var slot = Settings.AddChoice(Menu, "ProfileSlot", "Perfil propio", "1", new[] { "1", "2", "3" },
                 "Hueco con el que trabajan «Cargar» y «Guardar»: tres perfiles tuyos (por ejemplo sentado, tumbado y cine), aparte "

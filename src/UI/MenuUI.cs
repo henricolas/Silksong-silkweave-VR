@@ -58,34 +58,64 @@ namespace SilksongVR
         };
         int wizard = -1;
         bool wizardAutoTried;
+        // Fuera de una partida (título, cargas, cinemáticas) solo tienen sentido los dos primeros pasos (recentrar y la
+        // pantalla): la profundidad, el HUD y el confort se ajustan viendo el juego. Si se abre ahí, llega hasta la pantalla
+        // y el resto se abre solo al llevar 3 s en una partida («Terminar» en el paso 2; B lo cancela).
+        const int ScreenSteps = 2;
+        int wizardLast;
+        bool wizardResume;
+        float playingSince = -1f;
+
+        static bool InGameplay()
+        {
+            var gm = GameRefs.Game;
+            if (gm == null || GameRefs.Hero == null || gm.GameState.ToString() != "PLAYING" || gm.IsGamePaused()) return false;
+            var gc = GameRefs.Cameras;
+            return gc == null || !gc.IsInCinematic;
+        }
         readonly List<Setting> wizardRows = new List<Setting>();
         ActionSetting wizNext, wizBack, wizFinish;
         public BepInEx.Configuration.ConfigEntry<bool> WizardDone;
         public bool InWizard => IsOpen && wizard >= 0;
 
-        public void StartWizard()
+        public void StartWizard() => StartWizard(0);
+
+        void StartWizard(int from)
         {
             if (wizNext == null)
             {
                 wizNext = new ActionSetting { Tab = "Asistente", Key = "Next", Label = "Siguiente", ButtonText = "→", Run = () => WizardStepTo(wizard + 1) };
                 wizBack = new ActionSetting { Tab = "Asistente", Key = "Back", Label = "Anterior", ButtonText = "←", Run = () => WizardStepTo(wizard - 1) };
-                wizFinish = new ActionSetting { Tab = "Asistente", Key = "Finish", Label = "Terminar", ButtonText = "OK", Run = () => EndWizard() };
+                wizFinish = new ActionSetting { Tab = "Asistente", Key = "Finish", Label = "Terminar", ButtonText = "OK", Run = () =>
+                {
+                    bool more = wizardLast < wizardSteps.Length - 1;
+                    EndWizard();
+                    if (more)
+                    {
+                        wizardResume = true;
+                        Toast(Loc.T("El asistente seguirá al entrar en una partida"), 3.5f);
+                        Plugin.Log.LogInfo("Asistente: sigue al entrar en una partida");
+                    }
+                } };
             }
+            bool playing = InGameplay();
+            wizardLast = playing ? wizardSteps.Length - 1 : ScreenSteps - 1;
+            wizardResume = false;
             Open();
-            Plugin.Log.LogInfo("Asistente de primera vez abierto");
-            WizardStepTo(0);
+            Plugin.Log.LogInfo("Asistente de primera vez abierto" + (playing ? " en partida" : " fuera de una partida: solo los pasos de la pantalla"));
+            WizardStepTo(Mathf.Min(from, wizardLast));
         }
 
         void WizardStepTo(int step)
         {
-            wizard = Mathf.Clamp(step, 0, wizardSteps.Length - 1);
+            wizard = Mathf.Clamp(step, 0, wizardLast);
             wizardRows.Clear();
             foreach (var k in wizardSteps[wizard].Keys)
             {
                 var s = Settings.Get<Setting>(k);
                 if (s != null) wizardRows.Add(s);
             }
-            wizardRows.Add(wizard < wizardSteps.Length - 1 ? wizNext : wizFinish);
+            wizardRows.Add(wizard < wizardLast ? wizNext : wizFinish);
             if (wizard > 0) wizardRows.Add(wizBack);
             row = 0;
             scroll = 0f;
@@ -175,12 +205,20 @@ namespace SilksongVR
         void Update()
         {
             if (InputBridge.MenuTogglePressed()) { if (wizard >= 0 && IsOpen) EndWizard(); else Toggle(); return; }
-            // Primera vez: cuando el casco lleva 3 s con la imagen del juego, se abre el asistente (una vez por sesión).
-            if (!IsOpen && !wizardAutoTried && WizardDone != null && !WizardDone.Value && Plugin.Rig != null && Plugin.Rig.Active
-                && Plugin.Rig.FocusedSince >= 0f && Time.realtimeSinceStartup - Plugin.Rig.FocusedSince > 3f)
+            // Primera vez: con el casco puesto y 3 s en una partida (no en el título), se abre el asistente (una vez por sesión).
+            // También sigue ahí el que se empezó fuera de una partida.
+            if (!IsOpen)
             {
-                wizardAutoTried = true;
-                StartWizard();
+                if (InGameplay()) { if (playingSince < 0f) playingSince = Time.unscaledTime; }
+                else playingSince = -1f;
+                bool ready = playingSince >= 0f && Time.unscaledTime - playingSince > 3f && Plugin.Rig != null && Plugin.Rig.Active
+                    && Plugin.Rig.FocusedSince >= 0f && Time.realtimeSinceStartup - Plugin.Rig.FocusedSince > 3f;
+                if (ready && wizardResume) StartWizard(ScreenSteps);
+                else if (ready && !wizardAutoTried && WizardDone != null && !WizardDone.Value)
+                {
+                    wizardAutoTried = true;
+                    StartWizard();
+                }
             }
             if (!IsOpen) return;
 
@@ -380,7 +418,7 @@ namespace SilksongVR
 
             // Pestañas: en dos filas si son muchas. En el asistente, una sola con el paso.
             var tabs = wizard >= 0
-                ? new List<string> { Loc.T("Asistente") + " " + (wizard + 1) + "/" + wizardSteps.Length + " · " + Loc.T(wizardSteps[wizard].Title) }
+                ? new List<string> { Loc.T("Asistente") + " " + (wizard + 1) + "/" + (wizardLast + 1) + " · " + Loc.T(wizardSteps[wizard].Title) }
                 : Tabs;
             if (wizard >= 0) tab = 0;
             int n = tabs.Count, perRow = n > 7 ? (n + 1) / 2 : n, tabRows = (n + perRow - 1) / perRow;
@@ -415,6 +453,8 @@ namespace SilksongVR
             {
                 var s = rows[row];
                 string text = wizard >= 0 ? Loc.T(wizardSteps[wizard].Text)
+                    + (wizard == wizardLast && wizardLast < wizardSteps.Length - 1
+                        ? "\n" + Loc.T("Los demás pasos (profundidad, HUD y confort) se ajustan viendo el juego: se abren solos al llevar 3 s en una partida.") : "")
                     : Loc.Desc(s) + (s.Pending ? "\n" + Loc.Pending(s.Phase) : "");
                 GUI.Label(new Rect(r.x + 24, listY + listH + 14, r.width - 48, 110), text, desc);
             }
