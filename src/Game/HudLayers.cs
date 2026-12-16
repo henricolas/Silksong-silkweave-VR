@@ -203,6 +203,22 @@ namespace SilksongVR
 
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
+        static readonly List<bool> touched = new List<bool>();
+        // Fase 10 (Steam Frame sin PC): la separación del grupo HUD (vida, seda, mapa rápido) la pone la proyección de
+        // HudCamera en vez de mover sus objetos, y a los demás grupos solo se les mueve la diferencia. Mover un objeto de un
+        // canvas obliga a Unity a rehacer el lote de ese canvas: dos veces por ojo (mover y devolver). En el Frame el HUD
+        // costaba unos 6 ms por frame. Lo que HudCamera dibuja fuera de los grupos también se desplaza con la proyección
+        // (antes se quedaba en el plano de la pantalla); son fundidos a pantalla completa y similares.
+        public static bool CameraShift = true;
+
+        // Desplazamiento (unidades del mundo, hacia la derecha de HudCamera) que pone la proyección en este ojo.
+        public static float BaseShift(Camera hud, int eye, float ipd, float stageWidth)
+        {
+            if (!CameraShift || hud == null || !hud.orthographic) return 0f;
+            float worldWidth = 2f * hud.orthographicSize * hud.aspect;
+            float sign = eye == 0 ? 1f : -1f;
+            return sign * (ipd * Mathf.Max(-0.95f, Hud) * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
+        }
         static float nextScan;
         static Camera scannedFor;
         static bool logged;
@@ -477,10 +493,11 @@ namespace SilksongVR
         }
 
         // Desplaza las categorías para el ojo eye (0 izquierdo, 1 derecho). ipd y stageWidth en metros.
-        public static void Shift(Camera hud, int eye, float ipd, float stageWidth)
+        public static void Shift(Camera hud, int eye, float ipd, float stageWidth, float baseShift = 0f)
         {
             saved.Clear();
             savedScale.Clear();
+            touched.Clear();
             if (hud == null || !hud.orthographic) return;
             if (hud != scannedFor || Time.unscaledTime >= nextScan) { Scan(hud); nextScan = Time.unscaledTime + 1f; }
             if (Relief > 0.01f && eye == 0) UpdateFocus(hud);  // igual en los dos ojos del mismo frame
@@ -502,7 +519,7 @@ namespace SilksongVR
             flatSb.Length = 0;
             foreach (var e in entries)
             {
-                if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); continue; }
+                if (e.t == null) { saved.Add(Vector3.zero); savedScale.Add(Vector3.one); touched.Add(false); continue; }
                 float v = Mathf.Max(-0.95f, e.kind == Kind.Hud ? Hud : e.kind == Kind.Ui ? Ui : e.kind == Kind.Text ? PlayPlane + Text : Menus);
                 bool textLike = e.kind == Kind.Text || e.kind == Kind.Ui;
                 bool scene = sceneOn && textLike && !e.pinned && sceneTexts.TryGetValue(e.t, out var stx) && stx.seen;
@@ -512,6 +529,13 @@ namespace SilksongVR
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
+                // Lo que la proyección ya desplaza no se mueve; lo fijo se mueve como antes (al revés que su padre).
+                float move = e.pinned ? -shift : shift - baseShift;
+                bool reliefMove = (flat || scene) && ReliefOn;
+                bool touch = Mathf.Abs(move) > 1e-6f || reliefMove || (resize && e.corner) || (dialogResize && e.dialog);
+                touched.Add(touch);
+                if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
+                if (!touch) continue;
                 if (resize && e.corner)
                 {
                     // Escala alrededor de su esquina de la vista y después lo acerca al centro: Inset es la fracción del
@@ -530,10 +554,9 @@ namespace SilksongVR
                     e.t.localScale = e.t.localScale * DialogSize;
                     e.t.position = pivot + (e.t.position - pivot) * DialogSize - up * (2f * hud.orthographicSize * Mathf.Clamp01(DialogLower));
                 }
-                if (e.kind == Kind.Text) { textCount++; lastTextShift = shift; }
                 // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
-                e.t.position += right * (e.pinned ? -shift : shift);
-                if ((flat || scene) && ReliefOn)
+                e.t.position += right * move;
+                if (reliefMove)
                 {
                     // Sin profundidad: los textos se llevan a la profundidad de referencia del relieve, donde la GPU no los
                     // mueve nada (en vista ortográfica no cambia dónde se ven). Con la profundidad de los textos, no la
@@ -554,13 +577,14 @@ namespace SilksongVR
         {
             // En orden inverso: primero lo fijo (hijo) y después su padre.
             for (int i = saved.Count - 1; i >= 0; i--)
-                if (i < entries.Count && entries[i].t != null)
+                if (i < entries.Count && entries[i].t != null && (i >= touched.Count || touched[i]))
                 {
                     entries[i].t.position = saved[i];
                     if (i < savedScale.Count) entries[i].t.localScale = savedScale[i];
                 }
             saved.Clear();
             savedScale.Clear();
+            touched.Clear();
         }
 
         public static void Forget() { fixedEntries.Clear(); fixedDialogBox.Clear(); fixedFor = null; entries.Clear(); invRenderers.Clear(); hudRenderers.Clear(); nextRendererScan = 0f; scannedFor = null; logged = false; sceneTexts.Clear(); sceneInfo = ""; }

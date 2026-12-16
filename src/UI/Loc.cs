@@ -76,7 +76,7 @@ namespace SilksongVR
             { "Profundidad.BackgroundDepth", new[] { "Background depth", "Depth of the far (blurred) background relative to the gameplay plane: 100% is the same, higher pushes it away, lower brings it closer to the screen. With automatic depth the background stays as far and the rest changes: lower (e.g. 80%) gives more 3D to the play area and the foreground." } },
             { "Profundidad.MonoCinematics", new[] { "2D cutscenes", "Shows cutscene videos flat, without 3D, centred on the screen." } },
 
-            { "Head tracking.Scale", new[] { "Head tracking scale", "How many game units the camera moves for each metre you move your head (about 13 is natural with the default screen). 0 leaves only the 3D of the two eyes, without your head moving the scene." } },
+            { "Head tracking.Scale", new[] { "Head tracking scale", "How many game units the camera moves for each metre you move your head (about 7 is natural with the default screen). 0 leaves only the 3D of the two eyes, without your head moving the scene." } },
             { "Head tracking.Smoothing", new[] { "Smoothing", "Smooths the head movements that reach the camera. 0 is immediate; high values add delay." } },
             { "Head tracking.FollowTime", new[] { "Follow time", "In Follow mode, how long the screen takes to move back in front of you (seconds). Lower sticks it to your head and removes parallax." } },
             { "Head tracking.ClampToRoom", new[] { "Keep inside the room", "Stops head tracking from showing what lies beyond the edges of the game room." } },
@@ -146,6 +146,7 @@ namespace SilksongVR
             { "Stage.FollowStyle", new[] { "Follow style", "In Follow mode. Smooth: the screen always drifts back in front of you. In steps: it stays still until you turn more than 25° or move more than 35 cm, and then it moves back in front of you." } },
             { "Imagen.SpeedTest", new[] { "Speed test", "Compares 10 s of game time with the real clock: with headset pacing it should read 100%. Close the menu and play normally meanwhile (without pausing).", "Test" } },
             { "Desarrollo.Platform", new[] { "System", "Where the game runs: Windows, or Proton/Wine on Linux (Steam Deck, Steam Frame without a PC). The CPU and GPU are also in BepInEx/LogOutput.log." } },
+            { "Imagen.CostTest", new[] { "Measure what costs most", "During a game, with the menu closed and standing still in a room: tries each expensive option for about 5 s (shadow, near depth, HUD relief, HUD, shared background, 2D) and writes the frames per second of each to BepInEx/LogOutput.log. It only changes values while measuring; your settings are not touched.", "Measure" } },
             { "Imagen.ShareLayers", new[] { "Background shared between eyes", "Draws the far blurred background and the darkness once for both eyes instead of once per eye, and shifts it for each eye by its depth. Saves CPU (a lot on the headset without a PC); the background becomes a flat sheet at its distance instead of having its own relief, which is barely noticeable since it is blurred." } },
             { "Imagen.LowPower", new[] { "Low power (headset without PC)", "For playing on the headset itself (Steam Frame without a PC) or on a modest PC: resolution at 75 %, 72 Hz, no sharpening, no surroundings, ambient light, haze or particles, and the background shared between eyes. Screen, depth and HUD stay as they are. Save your settings to a profile first if you want to go back to them.", "Apply" } },
             { "Desarrollo.Conflicts", new[] { "Conflicting mods", "Other mods that also move the camera (Sterallax6DOF, DebugMod) and can break the stereo. If any shows up, disable it to play in VR." } },
@@ -205,6 +206,16 @@ namespace SilksongVR
             { "Igualdad de ojos: no se dibujó el juego", "Eye equality: the game was not drawn" }, { "Igualdad de ojos", "Eye equality" },
             { "de píxeles distintos", "of pixels differ" }, { "Mods en conflicto", "Conflicting mods" }, { "Proton: sin PC, prueba Rendimiento → Bajo consumo", "Proton: without a PC, try Performance → Low power" }, { "Bajo consumo aplicado", "Low power applied" },
             { "Prueba de velocidad: el juego está en pausa", "Speed test: the game is paused" },
+            { "La medición ya está en marcha", "The measurement is already running" },
+            { "Medición: entra en una partida con la VR activa", "Measurement: start a game with VR on" },
+            { "Medición: cierra el menú y quédate quieto en la sala", "Measurement: close the menu and stand still in the room" },
+            { "Midiendo", "Measuring" }, { "Medición terminada: resultados en el registro", "Measurement finished: results in the log" },
+            { "como lo tienes", "as you have it" }, { "como lo tienes (otra vez)", "as you have it (again)" },
+            { "sin sombra de profundidad", "without depth shadow" }, { "sin profundidad de lo cercano", "without near depth" },
+            { "sin relieve del HUD", "without HUD relief" }, { "HUD movido pieza a pieza (como antes)", "HUD moved piece by piece (as before)" }, { "sin HUD (solo para medir)", "without HUD (only to measure)" },
+            { "fondo dibujado por ojo", "background drawn per eye" }, { "fondo compartido entre ojos", "background shared between eyes" },
+            { "en 2D (un solo ojo)", "in 2D (one eye)" },
+            { "sin sombra, profundidad de lo cercano ni relieve", "without shadow, near depth or relief" },
             { "Prueba de velocidad: 10 s… (cierra el menú)", "Speed test: 10 s… (close the menu)" }, { "Velocidad del juego", "Game speed" },
         };
 

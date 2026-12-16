@@ -66,7 +66,7 @@ namespace SilksongVR
         bool wizardResume;
         float playingSince = -1f;
 
-        static bool InGameplay()
+        internal static bool InGameplay()
         {
             var gm = GameRefs.Game;
             if (gm == null || GameRefs.Hero == null || gm.GameState.ToString() != "PLAYING" || gm.IsGamePaused()) return false;

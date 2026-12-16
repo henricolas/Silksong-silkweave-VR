@@ -170,6 +170,8 @@ namespace SilksongVR
 
         // Tiempo de CPU acumulado (ms) en las cámaras del mundo y en el HUD; XrRig los lee y los pone a cero.
         public static float WorldMs, HudMs;
+        public static float CostWorld, CostHud;  // lo mismo para CostTest, que los vacía a su ritmo
+        public static bool SkipHud;              // CostTest: sin HUD, para medir cuánto cuesta
 
         // Geometría del último frame, para el informe de profundidad de F11.
         static readonly float[] lastEyeX = new float[2], lastEyeDist = new float[2];
@@ -507,10 +509,10 @@ namespace SilksongVR
                     if (FloatingWindow > 0f && !lastFlat) DrawFloatingWindow(rt, i);
                     if (vignetteShown > 0.005f) DrawVignette(rt, vignetteShown);
                     PerfProbe.Part("ventana y viñeta", tWin);
-                    WorldMs += Lap();
+                    { float ms = Lap(); WorldMs += ms; CostWorld += ms; }
                     NativeBridge.Mark(2 + 2 * i);  // GPU: fin del mundo de este ojo
 
-                    if (hud != null && hud.isActiveAndEnabled)
+                    if (hud != null && hud.isActiveAndEnabled && !SkipHud)
                     {
                         // Profundidad del plano jugable (z = 0) en la escala de HudLayers: separación cruzada / IPD.
                         HudLayers.PlayPlane = hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0]
@@ -534,7 +536,14 @@ namespace SilksongVR
                         MapRelief.Render(hud, i, lastFlat ? 0f : hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
                         PerfProbe.Part("HUD mapa", tPart);
                         tPart = PerfProbe.Start();
-                        HudLayers.Shift(hud, i, hudIpd, stageWidth);
+                        float hudBase = frozen ? 0f : HudLayers.BaseShift(hud, i, hudIpd, stageWidth);
+                        HudLayers.Shift(hud, i, hudIpd, stageWidth, hudBase);
+                        if (hudBase != 0f)
+                        {
+                            var hp = hud.projectionMatrix;
+                            hp.m03 += hp.m00 * hudBase;  // ortográfica: desplaza todo lo que dibuja hudBase unidades a la derecha
+                            hud.projectionMatrix = hp;
+                        }
                         PerfProbe.Part("HUD capas", tPart);
                         tPart = PerfProbe.Start();
                         if (relief)
@@ -545,14 +554,18 @@ namespace SilksongVR
                             DepthCurve.BeginOrtho(k, HudLayers.FocusDepth, HudLayers.FocusRange, -1f / m22, gpu.m23 / m22, 1.6f);
                         }
                         try { hud.Render(); }
-                        finally { PerfProbe.Part("HUD dibujo", tPart); tPart = PerfProbe.Start(); HudLayers.Restore(); if (relief) DepthCurve.End(); }
+                        finally
+                        {
+                            PerfProbe.Part("HUD dibujo", tPart); tPart = PerfProbe.Start(); HudLayers.Restore(); if (relief) DepthCurve.End();
+                            if (hudBase != 0f) hud.ResetProjectionMatrix();
+                        }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
                         Graphics.Blit(big, rt);
                         RenderTexture.ReleaseTemporary(big);
                         PerfProbe.Part("HUD restaurar y devolver", tPart);
                     }
-                    HudMs += Lap();
+                    { float ms = Lap(); HudMs += ms; CostHud += ms; }
                     NativeBridge.Mark(3 + 2 * i);  // GPU: fin del HUD de este ojo
                     // En 2D los dos ojos salen iguales (sin separación, sin cabeza, HUD sin profundidad): se copia el primero.
                     if (i == 0 && Flat && !frozen)
