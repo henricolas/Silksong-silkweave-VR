@@ -10,9 +10,10 @@ You need
 
 Install
 1. Unzip this folder anywhere.
-2. Double click "Instalar SilksongVR.bat" and type 1. It shows English text when Windows is not in Spanish.
-   It looks for the game in your Steam libraries (and asks for the folder if it cannot find it), installs BepInEx 5 if it is missing, and copies the mod. No game file is changed.
-   To update to a new version, do the same with the new one.
+2. Double click "Instalar SilksongVR.bat". The installer opens (in English when Windows is not in Spanish): it looks for the game in your Steam libraries (if it cannot find it, press "Change…" and choose Hollow Knight Silksong.exe) and shows what is installed.
+3. Press "Install". It adds BepInEx 5 if it is missing and copies the mod. No game file is changed.
+   To update to a new version, do the same with the new one ("Update").
+   Without the window: "Instalar SilksongVR.bat" menu opens a text menu in the console.
 
 Install by hand
 1. If the game has no BepInEx 5 x64, copy everything inside files (except the BepInEx\plugins folder) into the game folder, the one holding Hollow Knight Silksong.exe.
@@ -36,7 +37,7 @@ In game
 - Instant 2D mode: F6.
 
 Uninstall
-Double click "Instalar SilksongVR.bat" and type 2 (keeps your settings) or 3 (deletes them). BepInEx is removed only if this installer added it and no other mod is left.
+Double click "Instalar SilksongVR.bat" and press "Uninstall". Your settings are kept unless you tick "When uninstalling, also delete my settings". BepInEx is removed only if this installer added it and no other mod is left.
 
 If something goes wrong
 - The game runs flat: open the mod menu (L3+R3); in General, "VR status" says whether VR is on or why it did not start. Check that SteamVR (or another) is your OpenXR runtime: SteamVR settings, OpenXR. Then look at BepInEx\LogOutput.log in the game folder.

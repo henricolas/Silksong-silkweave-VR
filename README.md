@@ -10,7 +10,7 @@ Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DO
 
 ## Jugar
 
-Descomprime el zip del paquete y haz doble clic en «Instalar SilksongVR.bat» (1 instala o actualiza, 2 desinstala guardando tus ajustes, 3 desinstala y los borra). Busca el juego en tus bibliotecas de Steam, pone BepInEx 5 si falta y copia el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`). No cambia archivos del juego, y BepInEx solo se quita al desinstalar si lo puso el instalador y no queda otro mod. Lo que lleva el paquete para el jugador está en `install/LEEME.txt` y `install/README.txt`.
+Descomprime el zip del paquete y haz doble clic en «Instalar SilksongVR.bat»: se abre una ventana con la carpeta del juego, lo que ya hay instalado y los botones Instalar (o Actualizar) y Desinstalar, con una casilla para borrar también los ajustes. Sin ventana, `menu` abre el menú de texto de siempre, e `install`, `uninstall` y `purge` [carpeta] lo hacen sin preguntar. Busca el juego en tus bibliotecas de Steam, pone BepInEx 5 si falta y copia el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`). No cambia archivos del juego, y BepInEx solo se quita al desinstalar si lo puso el instalador y no queda otro mod. Lo que lleva el paquete para el jugador está en `install/LEEME.txt` y `install/README.txt`.
 
 Con SteamVR (u otro runtime OpenXR) en marcha, la VR arranca sola al abrir el juego.
 

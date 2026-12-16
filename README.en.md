@@ -10,7 +10,7 @@ Version 1.0.0. Tested on a Steam Frame at 120 Hz through SteamVR (115–120 fram
 
 ## Play
 
-1. Unzip the release package and double click "Instalar SilksongVR.bat": 1 installs or updates, 2 uninstalls and keeps your settings, 3 uninstalls and deletes them. It finds the game in your Steam libraries, adds BepInEx 5 if it is missing and copies the mod to `BepInEx\plugins\SilksongVR`. No game file is changed.
+1. Unzip the release package and double click "Instalar SilksongVR.bat": a window shows the game folder, what is installed, and Install (or Update) and Uninstall buttons, with a box to also delete your settings. It finds the game in your Steam libraries, adds BepInEx 5 if it is missing and copies the mod to `BepInEx\plugins\SilksongVR`. No game file is changed.
 2. Start SteamVR (or your headset's OpenXR runtime), then the game. VR starts by itself.
 3. The first time you enter a game with the headset on, a setup wizard places the screen and sets the 3D, the HUD and comfort.
 
