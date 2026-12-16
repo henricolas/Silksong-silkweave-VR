@@ -72,6 +72,15 @@ Steam Frame con SteamOS 0.5.11, Proton 11.0 (ARM64), GPU Adreno 750 (Turnip):
 |---|---|---|
 | Sin Bajo consumo (monitor dibujado aparte, fondo por ojo) | ~26 fps | — |
 | Bajo consumo (monitor como copia, fondo compartido) | 38–43 fps | 55–57 fps |
+| Bajo consumo y HUD compartido entre ojos | 54–63 fps | — |
+
+Con «Medir qué cuesta más» en Songclave (HUD y fondo compartidos): dibujar en 2D (un ojo) da unos +12 fps; quitar la
+profundidad de lo cercano, unos +4 a +8; el HUD y el fondo por ojo cuestan 6 a 9 fps cada uno; la sombra y el relieve del
+HUD, casi nada. En salas sencillas el juego llega a 70–72 fps.
+
+Probado y descartado: fijar hilos al núcleo rápido del Snapdragon (el 7; Proton ARM64 se lo pasa a Wine como
+`WINE_CPU_TOPOLOGY=5:3,4,5,6,7`, así que para el juego es el procesador 4). Con el hilo de render o con el hilo
+principal en ese núcleo, el resultado quedó dentro del ruido de la medición (unos ±4 fps).
 
 Lo que limita es la CPU: el juego emulado (unos 7–13 ms por frame) más dibujar los dos ojos (unos 12 ms). La GPU va sobrada.
 En el Frame la sesión de OpenXR se queda en «visible» y no pasa a «con foco»; el mod lo tiene en cuenta (recentrado y asistente).

@@ -101,7 +101,7 @@ namespace SilksongVR
             Rig.Diag = diagnostics;
             foreach (var s in new Setting[] { Rig.Distance, Rig.Width, Rig.Sharpen, Rig.Picture, Rig.Surround, Rig.Depth, Rig.PopOut, Rig.Intensity, Rig.Resolution, Rig.HeadScale, Rig.LimitDivergence, Rig.ClampToRoom, Rig.HudDepth, Rig.UiDepth, Rig.MenuDepth, Rig.MonoCinematics, Rig.RefreshRate,
                 Rig.Tilt, Rig.SoftEdge, Rig.Brightness, Rig.Contrast, Rig.Saturation, Rig.HudSize, Rig.HudInset, Rig.TextDepth, Rig.DialogSize, Rig.DialogLower, Rig.Curve, Rig.Glow, Rig.GlowSize, Rig.GlowBlur,
-                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight, Rig.RoomSharpness })
+                Rig.Height, Rig.Flat, Rig.BackgroundDepth, Rig.CameraZoom, Rig.Room, Rig.RoomReflection, Rig.FloorEyeHeight, Rig.RoomSharpness, Rig.ShareLayers, Rig.SharedHud })
                 s.Changed += Rig.ApplyStage;
 
             SetUpPresets();
