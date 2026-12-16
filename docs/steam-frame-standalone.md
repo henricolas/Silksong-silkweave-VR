@@ -1,5 +1,8 @@
 # Silkweave VR en el Steam Frame sin PC (experimental)
 
+> **Aparcada (diciembre de 2026):** fuera del README y del zip de la versión. El script `install/instalar-steamos.sh`
+> y esta guía se quedan para retomarla; para volver a meter el script en el zip, ponlo en `SCRIPTS` de `install/make_package.py`.
+
 Esta guía es para probar si Silkweave VR funciona con Silksong corriendo **en el propio Steam Frame**, sin un PC que le mande la imagen. No está probado todavía: el objetivo de la primera prueba es saber hasta dónde llega y traer los registros.
 
 ## Cómo funcionaría

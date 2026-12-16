@@ -25,8 +25,9 @@ GAME_EXE = "Hollow Knight Silksong.exe"
 PLUGIN_FILES = ("SilksongVR.dll", "SilksongVRNative.dll", "openxr_loader.dll")
 LOADER_FILES = ("winhttp.dll", "doorstop_config.ini", ".doorstop_version")
 TEXTS = ("Instalar Silkweave VR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NOTICES.txt")
-# Para SteamOS y Linux: finales de línea de Linux y permiso de ejecución en el zip.
-SCRIPTS = ("instalar-steamos.sh",)
+# Para SteamOS y Linux: finales de línea de Linux y permiso de ejecución en el zip. Vacío mientras la versión sin PC
+# del Steam Frame esté aparcada (install/instalar-steamos.sh se queda en el repositorio para retomarla).
+SCRIPTS = ()
 # Nada de esto puede ir en el paquete: archivos del juego, otros mods, ajustes, registros ni capturas.
 FORBIDDEN = re.compile(r"(?i)(Assembly-CSharp|UnityEngine|_Data[/\\]|unityexplorer|sterallax|SilksongVR_Debug|"
                        r"\.cfg$|\.log$|silksongvr\.perfil|[/\\]cache[/\\]|\.pdb$|Hollow Knight Silksong\.exe)")
