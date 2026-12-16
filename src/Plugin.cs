@@ -469,10 +469,11 @@ namespace SilksongVR
             Settings.AddInfo(Dev, "Platform", "Sistema", () => Platform.Short,
                 "Dónde corre el juego: Windows, o Proton/Wine en Linux (Steam Deck, Steam Frame sin PC). La CPU y la GPU van "
                 + "también en BepInEx/LogOutput.log.", phase: 9);
-            Settings.AddBool(Img, "ShareLayers", "Fondo compartido entre ojos", false,
+            Settings.AddBool(Img, "ShareLayers", "Fondo compartido entre ojos", Platform.IsProton,  // activado de serie sin PC (Proton)
                 "Dibuja el fondo lejano difuminado y la oscuridad una sola vez para los dos ojos, en vez de una por ojo, y a cada "
                 + "ojo le llega desplazado según su profundidad. Ahorra CPU (mucho en el casco sin PC); el fondo queda como una "
-                + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota.", phase: 9);
+                + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota. Viene activado en Linux "
+                + "(Steam Frame sin PC, Steam Deck) y apagado en Windows.", phase: 9);
             Settings.AddAction(Img, "LowPower", "Bajo consumo (casco sin PC)", "Aplicar", ApplyLowPower,
                 "Para jugar en el propio casco (Steam Frame sin PC) o en un PC justo: resolución al 75 %, 72 Hz, sin nitidez, sin "
                 + "entorno, luz ambiental, neblina ni partículas, y con el fondo compartido entre ojos. La pantalla, la profundidad y el HUD no cambian. Guarda antes tus "
