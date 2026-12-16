@@ -15,25 +15,20 @@ Its internal name (project, plugin, folder and settings files) is still Silksong
 
 ## What it looks like
 
+A normal screenshot cannot show VR: in the headset each eye gets a different image, drawn from its own position, and your brain fuses them into one with depth. These animations alternate the two images of the same moment (left eye, right eye). What slides between them is the depth: the foreground, Hornet, the HUD and the background each sit at their own distance.
+
 <table>
   <tr>
-    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet in a moss meadow"></td>
-    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet on a bridge over lava"></td>
+    <td><img src="docs/images/3d-songclave.gif" alt="Songclave in 3D: the foreground tree and the HUD shift against the background"></td>
+    <td><img src="docs/images/3d-tienda.gif" alt="A shop in 3D: the purchase box and the HUD have their own depth"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/juego-hablar.jpg" alt="Hornet next to a character with the SPEAK prompt"></td>
-    <td><img src="docs/images/juego-songclave.jpg" alt="Hornet in Songclave"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/juego-inventario.jpg" alt="The inventory"></td>
-    <td><img src="docs/images/juego-mapa.jpg" alt="The map"></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/juego-combate.jpg" alt="A silk attack mid-fight"></td>
+    <td><img src="docs/images/3d-fuego.gif" alt="A bridge over lava in 3D"></td>
+    <td><img src="docs/images/3d-musgo.gif" alt="A moss meadow in 3D"></td>
   </tr>
 </table>
 
-<sub>Left-eye captures as the headset receives them (F11 in game). Prompts like "SPEAK" and area names sit slightly in front of what is under them, so they read without eye strain; the inventory and the map float at their own depth.</sub>
+<sub>Both eyes captured with F11 on a Steam Frame. In the headset the picture does not wobble: this only shows on a flat screen what each eye sees on its own.</sub>
 
 ## Status
 

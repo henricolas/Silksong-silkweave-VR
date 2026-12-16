@@ -15,25 +15,20 @@ Su nombre interno (proyecto, plugin, carpeta y archivos de ajustes) sigue siendo
 
 ## Cómo se ve
 
+Una captura normal no puede enseñar la VR: con el casco, cada ojo recibe una imagen distinta, dibujada desde su propia posición, y el cerebro las junta en una sola con relieve. Estas animaciones alternan las dos imágenes de un mismo instante (ojo izquierdo, ojo derecho). Lo que se desliza entre una y otra es la profundidad: el primer plano, Hornet, el HUD y el fondo están cada uno a su distancia.
+
 <table>
   <tr>
-    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet en un prado de musgo"></td>
-    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet en un puente sobre la lava"></td>
+    <td><img src="docs/images/3d-songclave.gif" alt="Songclave en 3D: el árbol del primer plano y el HUD se desplazan respecto al fondo"></td>
+    <td><img src="docs/images/3d-tienda.gif" alt="Una tienda en 3D: el cuadro de compra y el HUD tienen su propia profundidad"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/juego-hablar.jpg" alt="Hornet junto a un personaje con el aviso SPEAK"></td>
-    <td><img src="docs/images/juego-songclave.jpg" alt="Hornet en Songclave"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/juego-inventario.jpg" alt="El inventario"></td>
-    <td><img src="docs/images/juego-mapa.jpg" alt="El mapa"></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/juego-combate.jpg" alt="Un golpe de seda en pleno combate"></td>
+    <td><img src="docs/images/3d-fuego.gif" alt="Un puente sobre la lava en 3D"></td>
+    <td><img src="docs/images/3d-musgo.gif" alt="Un prado de musgo en 3D"></td>
   </tr>
 </table>
 
-<sub>Capturas del ojo izquierdo tal como las recibe el casco (F11 en el juego). Avisos como «SPEAK» y los nombres de zona se colocan un poco por delante de lo que tienen debajo, para que se lean sin cansar la vista; el inventario y el mapa flotan a su propia profundidad.</sub>
+<sub>Los dos ojos capturados con F11 en un Steam Frame. En el casco la imagen no tiembla: esto solo enseña en una pantalla plana lo que cada ojo ve por separado.</sub>
 
 ## Estado
 
