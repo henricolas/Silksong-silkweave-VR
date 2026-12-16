@@ -105,7 +105,7 @@ SilksongVR/
 ├─ tools/TypeDump/              tipos y miembros de un DLL del juego sin ejecutarlo
 ├─ docs/game-notes.md           lo que sabemos del juego
 ├─ docs/pruebas.md              matriz de pruebas del paquete
-├─ README.md, README.en.md      estado, jugar, controles, compilar y empaquetar
+├─ README.md, README.es.md      estado, jugar, controles, compilar y empaquetar
 └─ THIRD-PARTY-NOTICES.txt      BepInEx, OpenXR loader, OriVR (MIT)
 ```
 
@@ -274,7 +274,7 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 | Cambio de resolución/ventana en caliente | | |
 | Mando Xbox / DualSense con Steam Input | | |
 
-4. README en español e inglés, créditos (OriVR MIT, BepInEx LGPL, OpenXR Apache-2.0; mención a Sterallax6DOF como inspiración), y aviso de mod no oficial (sin archivos del juego). **Hecho:** `install/LEEME.txt` y `install/README.txt` en el zip, `README.md` y `README.en.md` en el repositorio. El idioma del menú sale por defecto del de Windows.
+4. README en español e inglés, créditos (OriVR MIT, BepInEx LGPL, OpenXR Apache-2.0; mención a Sterallax6DOF como inspiración), y aviso de mod no oficial (sin archivos del juego). **Hecho:** `install/LEEME.txt` y `install/README.txt` en el zip, `README.md` (inglés, la portada) y `README.es.md` en el repositorio. El idioma del menú sale por defecto del de Windows.
 5. Publicar en Nexus / GitHub Releases. El repositorio aún no tiene remoto.
 
 ---
