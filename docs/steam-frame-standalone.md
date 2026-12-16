@@ -1,0 +1,93 @@
+# Silkweave VR en el Steam Frame sin PC (experimental)
+
+Esta guía es para probar si Silkweave VR funciona con Silksong corriendo **en el propio Steam Frame**, sin un PC que le mande la imagen. No está probado todavía: el objetivo de la primera prueba es saber hasta dónde llega y traer los registros.
+
+## Cómo funcionaría
+
+El Frame lleva un chip ARM (Snapdragon 8 Gen 3) con SteamOS. Silksong y el mod son de Windows y x86, así que corren a través de dos capas:
+
+- **Proton** traduce Windows a Linux. Direct3D 11 pasa a Vulkan con DXVK, y OpenXR pasa al runtime del casco con el puente de Proton (wineopenxr).
+- **FEX** traduce las instrucciones x86 a ARM.
+
+El mod no cambia nada para esto: es el mismo zip que en Windows. Lo que puede fallar está en esas capas, sobre todo en tres sitios:
+
+1. **BepInEx no carga**: faltan las opciones de lanzamiento. El juego arranca, pero el mod no.
+2. **OpenXR no arranca dentro de Proton**: el juego y el mod cargan, pero la VR no empieza. El registro lo dice en las líneas `OpenXR runtime:`, `runtime ...` y `headset ...`.
+3. **La imagen de los ojos no llega bien o va lenta**: el mod dibuja cada ojo enganchándose a Direct3D 11, que en Proton es DXVK.
+
+## Lo que necesitas
+
+- Silksong instalado **en el Frame**.
+- El zip de Silkweave VR (`SilkweaveVR-<versión>.zip`) copiado al Frame.
+- El modo escritorio del Frame (o una terminal) para ejecutar un script. Para pasar archivos entre el PC y el Frame vale una memoria USB, una carpeta compartida o cualquier forma de copiar archivos que uses con SteamOS.
+
+## Paso 1: que Silksong funcione en plano
+
+Antes del mod, comprueba que Silksong arranca y se juega en el Frame sin nada.
+
+1. En Steam, en el Frame: Silksong → **Propiedades → Compatibilidad** → marca «Forzar el uso de una herramienta de compatibilidad de Steam Play» y elige **Proton** (el más nuevo, o Proton Experimental). Silksong tiene versión de Linux, y Steam usaría esa: el mod necesita la de Windows. Steam descargará la versión de Windows.
+2. Abre Silksong, entra en una partida y sal.
+
+Si en plano ya no funciona o va muy lento, el mod no lo va a arreglar: para aquí y apúntalo.
+
+## Paso 2: instalar el mod
+
+1. Descomprime el zip en el Frame (por ejemplo en `~/Descargas`).
+2. Abre una terminal en esa carpeta y ejecuta:
+
+```bash
+bash SilkweaveVR/instalar-steamos.sh
+```
+
+El script busca el juego en tus bibliotecas de Steam (también en la tarjeta SD), pone BepInEx 5 si falta y copia el mod en `BepInEx/plugins/SilksongVR`. Si te dice que el juego está en su versión de Linux, vuelve al paso 1.
+
+3. En Steam: Silksong → **Propiedades → General → Opciones de lanzamiento**, y pega:
+
+```
+PROTON_LOG=1 WINEDLLOVERRIDES="winhttp=n,b" %command%
+```
+
+`WINEDLLOVERRIDES` hace que Proton cargue BepInEx; sin eso el juego arranca sin el mod. `PROTON_LOG=1` guarda el registro de Proton en `~/steam-<número del juego>.log`, que es muy útil la primera vez (cuando todo vaya bien se puede quitar).
+
+## Paso 3: probar
+
+1. Abre Silksong desde la biblioteca del Frame.
+2. Si el mod ha cargado, a los pocos segundos sale un aviso abajo: «Proton: sin PC, prueba Rendimiento → Bajo consumo».
+3. Abre el menú del mod (mantén **L3+R3**). En **Desarrollo → Sistema** debe poner «Proton/Wine …». En **General → Estado de VR** se ve si OpenXR ha arrancado.
+4. Pulsa **Rendimiento → Bajo consumo (casco sin PC) → Aplicar**: resolución al 75 %, 72 Hz y sin entorno ni partículas.
+5. Entra en una partida, juega un par de minutos y mira **General → Rendimiento**: frames por segundo, frames perdidos y cuánto tarda en dibujar los ojos.
+
+Apunta lo que veas:
+
+- ¿Sale el aviso de Proton? (si no, BepInEx no ha cargado)
+- ¿Qué pone en Estado de VR?
+- ¿Se ve el juego en 3D en el casco? ¿Se ven bien los dos ojos?
+- ¿Cuántos fps y frames perdidos con Bajo consumo?
+
+## Paso 4: traer los registros
+
+Cierra el juego y ejecuta:
+
+```bash
+bash SilkweaveVR/instalar-steamos.sh logs
+```
+
+Crea `silkweavevr-logs-<fecha>.tar.gz` junto al script, con el registro de BepInEx, el de Proton, tus ajustes y un resumen del sistema. Pásalo al PC y con eso se ve en qué punto se para.
+
+## Quitarlo
+
+```bash
+bash SilkweaveVR/instalar-steamos.sh uninstall
+```
+
+Deja tus ajustes por si vuelves; `purge` en vez de `uninstall` también los borra. Quita además las opciones de lanzamiento en Steam y, si quieres, vuelve a la versión de Linux en Compatibilidad.
+
+## Qué haremos según el resultado
+
+| Resultado | Siguiente paso |
+|---|---|
+| Funciona y va fluido | Ajustar el perfil de Bajo consumo con lo que se vea en Rendimiento y documentarlo como compatible. |
+| Funciona pero va lento | Medir qué cuesta más (dibujar los ojos, la CPU emulada) y recortar: menos resolución, menos Hz, quitar pases. |
+| OpenXR no arranca | Mirar en el registro dónde falla. Puede depender de una versión más nueva de Proton o de una capa de OpenXR para el Frame. |
+| No carga BepInEx | Revisar las opciones de lanzamiento y `doorstop_config.ini` en el registro de Proton. |
+| Nada de lo anterior sirve | Estudiar un port a la versión de Linux del juego (Vulkan en vez de Direct3D 11): varias semanas de trabajo. |

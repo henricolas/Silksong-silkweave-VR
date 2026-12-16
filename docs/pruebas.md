@@ -23,6 +23,8 @@ Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
 | Textos en español y en inglés (`SVR_LANG=en`) | ok |
 | Ventana: doble clic abre la ventana sin consola; estados antes de instalar, instalado, desinstalado, sin juego y con Sterallax (capturas con `SVR_SNAPSHOT`) | ok |
 | Consola: `menu` (con respuesta), `install`, `uninstall`, `purge` | ok |
+| `instalar-steamos.sh` (en Git Bash, con una biblioteca de Steam falsa como la de SteamOS): encuentra el juego en la segunda biblioteca de `libraryfolders.vdf`, avisa si está la versión de Linux, instala, reinstala, aviso de Sterallax, `logs` (con el registro de Proton por el appmanifest), `uninstall` con ajustes, `purge` con y sin otros mods, sin juego, en inglés | ok |
+| Zip: `instalar-steamos.sh` con finales de línea de Linux y permiso de ejecución | ok |
 
 ## En el juego
 
@@ -40,3 +42,18 @@ Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
 | Cambio de resolución o de ventana con el juego abierto | | | | |
 | Mando Xbox y DualSense con Steam Input | | | | |
 | Salir del juego con la VR activa: sin cuelgues | | | | |
+
+## Steam Frame sin PC (experimental)
+
+Pasos en [steam-frame-standalone.md](steam-frame-standalone.md).
+
+| Caso | Resultado |
+|---|---|
+| Silksong en plano con Proton en el Frame, sin mod | |
+| `instalar-steamos.sh` en el Frame | |
+| BepInEx carga con `WINEDLLOVERRIDES="winhttp=n,b"` (sale el aviso de Proton) | |
+| Desarrollo → Sistema dice Proton/Wine | |
+| OpenXR arranca (Estado de VR) | |
+| Los dos ojos se ven bien en el casco | |
+| Bajo consumo: fps y frames perdidos | |
+| `instalar-steamos.sh logs` crea el archivo | |

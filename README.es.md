@@ -44,6 +44,10 @@ Jugable en VR y probado en un **Steam Frame a 120 Hz con SteamVR** (115–120 fr
 
 Para desinstalar, el mismo botón **Desinstalar**: tus ajustes se guardan salvo que marques la casilla, y BepInEx solo se quita si lo puso el instalador y no queda otro mod. Sin ventana, `"Instalar Silkweave VR.bat" menu` abre un menú de texto, e `install`, `uninstall` y `purge` [carpeta] lo hacen sin preguntar. Lo que lee el jugador está en [install/LEEME.txt](install/LEEME.txt).
 
+## Steam Frame sin PC (experimental)
+
+El zip también lleva `instalar-steamos.sh`, para probar Silkweave VR con Silksong corriendo en el propio Steam Frame (Proton y FEX), en una Steam Deck o en Linux. Aún no está probado. Los pasos, lo que puede fallar y cómo sacar los registros están en [docs/steam-frame-standalone.md](docs/steam-frame-standalone.md). En resumen: forzar Proton para Silksong, ejecutar el script, poner `WINEDLLOVERRIDES="winhttp=n,b" %command%` en las opciones de lanzamiento y usar Rendimiento → Bajo consumo en el menú del mod.
+
 ## Jugar
 
 1. Arranca SteamVR (o el runtime OpenXR de tu casco) y después Silksong desde Steam. La VR arranca sola.

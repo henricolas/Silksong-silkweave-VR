@@ -1,2 +1,5 @@
 # El instalador lo ejecuta cmd: necesita finales de línea de Windows.
 *.bat text eol=crlf
+
+# Los scripts de SteamOS y Linux los ejecuta bash: necesitan finales de línea de Linux.
+*.sh text eol=lf

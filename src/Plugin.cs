@@ -122,6 +122,28 @@ namespace SilksongVR
             Settings.SaveNow(force: true);
             Log.LogInfo(DisplayName + " " + Version + " cargado. Unity " + Application.unityVersion + ", " + IntPtr.Size * 8 + " bits. "
                 + "Insert o L3+R3 abre el menú, F10 HUD de depuración, F12 volcado.");
+            Log.LogInfo("Sistema: " + Platform.Describe());
+        }
+
+        // Fase 10: lo que más cuesta dibujar, apagado o al mínimo, para el Steam Frame sin PC (Proton y FEX en un chip de móvil).
+        static void ApplyLowPower()
+        {
+            void F(string k, float v) { var s = Settings.Get<FloatSetting>(k); if (s != null) s.Value = v; }
+            void C(string k, string v) { var s = Settings.Get<ChoiceSetting>(k); int i = s == null ? -1 : Array.IndexOf(s.Options, v); if (i >= 0) s.Index = i; }
+            F("Imagen.Resolution", 0.75f);
+            C("Imagen.RefreshRate", "72");
+            F("Imagen.Sharpen", 0f);
+            C("Sala.Room", "Ninguno");
+            F("Stage.Glow", 0f);
+            F("Sala.Haze", 0f);
+            F("Sala.Mood", 0f);
+            F("Sala.Particles", 0f);
+            F("Partículas.Sparks", 0f);
+            F("Partículas.Bursts", 0f);
+            var mirror = Settings.Get<BoolSetting>("Imagen.MonitorMirror");
+            if (mirror != null) mirror.Value = true;
+            Log.LogInfo("Bajo consumo aplicado.");
+            MenuUI.Toast(Loc.T("Bajo consumo aplicado"), 3f);
         }
 
         static void ApplyMenuKey(ChoiceSetting key)
@@ -133,6 +155,10 @@ namespace SilksongVR
         System.Collections.IEnumerator Start()
         {
             Checks.WarnConflictsOnce();
+            // Con Proton (Steam Frame sin PC, Steam Deck, Linux) recuerda el bajo consumo mientras no se haya bajado la resolución.
+            var res = Settings.Get<FloatSetting>("Imagen.Resolution");
+            if (Platform.IsProton && (res == null || res.Value > 0.76f))
+                MenuUI.Toast(Loc.T("Proton: sin PC, prueba Rendimiento → Bajo consumo"), 8f);
             var auto = Settings.Get<BoolSetting>("Desarrollo.AutoStart");
             if (auto == null || !auto.Value) yield break;
             // Un momento para que el juego termine de arrancar (dispositivo gráfico y primeras escenas).
@@ -432,6 +458,13 @@ namespace SilksongVR
             Settings.AddAction(Img, "SpeedTest", "Prueba de velocidad", "Probar", Checks.StartSpeedTest,
                 "Compara 10 s del tiempo del juego con el reloj real: con el ritmo del casco debe dar 100 %. Cierra el menú y "
                 + "juega con normalidad mientras tanto (sin pausar).", phase: 9);
+            Settings.AddInfo(Dev, "Platform", "Sistema", () => Platform.Short,
+                "Dónde corre el juego: Windows, o Proton/Wine en Linux (Steam Deck, Steam Frame sin PC). La CPU y la GPU van "
+                + "también en BepInEx/LogOutput.log.", phase: 9);
+            Settings.AddAction(Img, "LowPower", "Bajo consumo (casco sin PC)", "Aplicar", ApplyLowPower,
+                "Para jugar en el propio casco (Steam Frame sin PC) o en un PC justo: resolución al 75 %, 72 Hz, sin nitidez, sin "
+                + "entorno, luz ambiental, neblina ni partículas. La pantalla, la profundidad y el HUD no cambian. Guarda antes tus "
+                + "ajustes en un perfil propio si quieres volver a ellos.", phase: 9);
             Settings.AddInfo(Dev, "Conflicts", "Mods en conflicto", () => { var c = Checks.Conflicts; return c == "" ? Loc.T("Ninguno") : c; },
                 "Otros mods que también mueven la cámara (Sterallax6DOF, DebugMod) y pueden estropear el estéreo. Si sale alguno, "
                 + "desactívalo para jugar en VR.", phase: 9);
@@ -710,12 +743,12 @@ namespace SilksongVR
             Settings.Layout("Partículas", "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts",
                 "Partículas.BurstTest",
                 "Partículas.Speed", "Partículas.Spread", "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact");
-            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.MonitorMirror", "Imagen.SpeedTest",
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.LowPower", "Imagen.MonitorMirror", "Imagen.SpeedTest",
                 "Imagen.CatchUp");
             Settings.Layout("Menú y atajos", "Menú.Size", "Menú.PauseGame",
                 "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
                 "Atajos.KeyDistance", "Atajos.KeyWidth", "Atajos.KeyScale", "Atajos.KeyDepth", "Atajos.KeyHud", "Atajos.KeyMenus");
-            Settings.Layout("Desarrollo", "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump",
+            Settings.Layout("Desarrollo", "Desarrollo.AutoStart", "Desarrollo.Platform", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump",
                 "Desarrollo.Burst", "Desarrollo.DebugHud", "Desarrollo.EyeEquality", "Desarrollo.TestPattern", "Desarrollo.FlipY",
                 "Desarrollo.MenuFlip", "Desarrollo.ParallaxTest", "Desarrollo.ParallaxWobble", "Desarrollo.VerboseLog");
 
@@ -727,7 +760,7 @@ namespace SilksongVR
                 "Profundidad.Hud", "Profundidad.HudSize", "Profundidad.DialogSize",
                 "Profundidad.Punch", "Head tracking.Vignette",
                 "Imagen.Resolution", "Imagen.Brightness",
-                "Sala.Room", "Stage.Glow", "Sala.Particles",
+                "Sala.Room", "Stage.Glow", "Sala.Particles", "Imagen.LowPower",
                 "Menú.Size", "Menú.PauseGame");
             Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
                 "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
@@ -740,7 +773,7 @@ namespace SilksongVR
                 "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts", "Partículas.BurstTest",
                 "Imagen.RefreshRate", "Imagen.MonitorMirror", "Imagen.SpeedTest",
                 "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
-                "Desarrollo.AutoStart", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump");
+                "Desarrollo.AutoStart", "Desarrollo.Platform", "Desarrollo.Conflicts", "Desarrollo.EyeCapture", "Desarrollo.Dump");
             Settings.FinishLayout();
         }
     }

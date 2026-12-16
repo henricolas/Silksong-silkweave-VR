@@ -39,6 +39,9 @@ En partida
 Desinstalar
 Doble clic en "Instalar Silkweave VR.bat" y pulsa «Desinstalar». Tus ajustes se guardan, salvo que marques «Al desinstalar, borrar también mis ajustes». BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod.
 
+Steam Frame sin PC (experimental, sin probar todavía)
+Con Silksong instalado en el propio casco y forzado a Proton (Propiedades → Compatibilidad): bash instalar-steamos.sh en una terminal, y en las opciones de lanzamiento de Silksong: WINEDLLOVERRIDES="winhttp=n,b" %command%. Después, en el menú del mod, Rendimiento → «Bajo consumo». Si falla, bash instalar-steamos.sh logs junta los registros. Funciona igual en Steam Deck y en Linux con Proton.
+
 Si algo va mal
 - El juego sale en plano: abre el menú del mod (L3+R3); en General, «Estado de VR» dice si la VR está activa o por qué no arrancó. Comprueba que SteamVR (u otro) es tu runtime de OpenXR: en los ajustes de SteamVR, OpenXR. Después mira BepInEx\LogOutput.log en la carpeta del juego.
 - Sale el juego sin ningún mod: si el Control inteligente de aplicaciones de Windows está activado, puede bloquear los DLL de mods sin firmar, y este no está firmado. Windows no deja volver a activarlo fácilmente, así que decide tú. El mod no tiene forma de evitarlo.

@@ -25,6 +25,8 @@ GAME_EXE = "Hollow Knight Silksong.exe"
 PLUGIN_FILES = ("SilksongVR.dll", "SilksongVRNative.dll", "openxr_loader.dll")
 LOADER_FILES = ("winhttp.dll", "doorstop_config.ini", ".doorstop_version")
 TEXTS = ("Instalar Silkweave VR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NOTICES.txt")
+# Para SteamOS y Linux: finales de línea de Linux y permiso de ejecución en el zip.
+SCRIPTS = ("instalar-steamos.sh",)
 # Nada de esto puede ir en el paquete: archivos del juego, otros mods, ajustes, registros ni capturas.
 FORBIDDEN = re.compile(r"(?i)(Assembly-CSharp|UnityEngine|_Data[/\\]|unityexplorer|sterallax|SilksongVR_Debug|"
                        r"\.cfg$|\.log$|silksongvr\.perfil|[/\\]cache[/\\]|\.pdb$|Hollow Knight Silksong\.exe)")
@@ -72,12 +74,12 @@ def file_version(path):
     return out.stdout.strip()
 
 
-def copy_text(src, dst, version, bep_version):
+def copy_text(src, dst, version, bep_version, eol=b"\r\n"):
     with open(src, "rb") as f:
         text = f.read().replace(b"\r\n", b"\n")
     text = text.replace(b"{VERSION}", version.encode("ascii")).replace(b"{BEPINEX}", bep_version.encode("ascii"))
     with open(dst, "wb") as f:
-        f.write(text.replace(b"\n", b"\r\n"))  # finales de línea de Windows, haga lo que haga git
+        f.write(text.replace(b"\n", eol))  # finales de línea de Windows (o de Linux para los .sh), haga lo que haga git
 
 
 def main():
@@ -134,6 +136,8 @@ def main():
 
     for name in TEXTS:
         copy_text(os.path.join(HERE, name), os.path.join(pkg, name), version, bep_version)
+    for name in SCRIPTS:
+        copy_text(os.path.join(HERE, name), os.path.join(pkg, name), version, bep_version, eol=b"\n")
     shutil.copytree(os.path.join(HERE, "licences"), os.path.join(pkg, "licences"))
 
     zip_path = os.path.join(BUILD, "package", "SilkweaveVR-" + version + ".zip")
@@ -143,7 +147,14 @@ def main():
             for n in sorted(names):
                 full = os.path.join(root, n)
                 arc = os.path.join("SilkweaveVR", os.path.relpath(full, pkg)).replace("\\", "/")
-                z.write(full, arc)
+                if n in SCRIPTS:
+                    info = zipfile.ZipInfo.from_file(full, arc)
+                    info.external_attr = (0o100755 << 16)  # ejecutable al descomprimir en Linux
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    with open(full, "rb") as f:
+                        z.writestr(info, f.read())
+                else:
+                    z.write(full, arc)
                 entries.append((arc, os.path.getsize(full)))
 
     bad = [a for a, _ in entries if FORBIDDEN.search(a)]

@@ -145,6 +145,8 @@ namespace SilksongVR
             { "Profundidad.FloatingWindow", new[] { "Floating window", "Experimental. As in 3D cinema: masks a strip of the left edge in the left eye and of the right edge in the right eye, as wide as the separation of the nearest foreground. Things that pop out of the screen and are cut by the edge no longer clash with the frame, and the edge looks as close. 100% is the exact width; the HUD is not masked." } },
             { "Stage.FollowStyle", new[] { "Follow style", "In Follow mode. Smooth: the screen always drifts back in front of you. In steps: it stays still until you turn more than 25° or move more than 35 cm, and then it moves back in front of you." } },
             { "Imagen.SpeedTest", new[] { "Speed test", "Compares 10 s of game time with the real clock: with headset pacing it should read 100%. Close the menu and play normally meanwhile (without pausing).", "Test" } },
+            { "Desarrollo.Platform", new[] { "System", "Where the game runs: Windows, or Proton/Wine on Linux (Steam Deck, Steam Frame without a PC). The CPU and GPU are also in BepInEx/LogOutput.log." } },
+            { "Imagen.LowPower", new[] { "Low power (headset without PC)", "For playing on the headset itself (Steam Frame without a PC) or on a modest PC: resolution at 75 %, 72 Hz, no sharpening, no surroundings, ambient light, haze or particles. Screen, depth and HUD stay as they are. Save your settings to a profile first if you want to go back to them.", "Apply" } },
             { "Desarrollo.Conflicts", new[] { "Conflicting mods", "Other mods that also move the camera (Sterallax6DOF, DebugMod) and can break the stereo. If any shows up, disable it to play in VR." } },
             { "Desarrollo.EyeEquality", new[] { "Eye equality test", "With VR active, draws one frame with both eyes at the same point and compares the pictures. They should match; if not, something in the game changes between one eye's render and the other's.", "Test" } },
             { "Atajos.Keyboard", new[] { "Keyboard shortcuts", "Quick keys to change options without opening the menu (Sterallax style). Each press is one step and shows the new value. Keys are changed in the .cfg, Atajos section." } },
@@ -200,7 +202,7 @@ namespace SilksongVR
             { "perdidos", "missed" }, { "ojos", "eyes" }, { "casco", "headset" },
             { "Recentrado", "Recentred" }, { "Ráfaga de prueba", "Test burst" }, { "Prueba de empujón y viñeta", "Punch and vignette test" }, { "cómodo", "comfortable" }, { "al límite", "at the limit" }, { "los ojos divergen", "eyes diverge" }, { "recentrar", "recentre" }, { "Ninguno", "None" }, { "La VR no está activa", "VR is not active" },
             { "Igualdad de ojos: no se dibujó el juego", "Eye equality: the game was not drawn" }, { "Igualdad de ojos", "Eye equality" },
-            { "de píxeles distintos", "of pixels differ" }, { "Mods en conflicto", "Conflicting mods" },
+            { "de píxeles distintos", "of pixels differ" }, { "Mods en conflicto", "Conflicting mods" }, { "Proton: sin PC, prueba Rendimiento → Bajo consumo", "Proton: without a PC, try Performance → Low power" }, { "Bajo consumo aplicado", "Low power applied" },
             { "Prueba de velocidad: el juego está en pausa", "Speed test: the game is paused" },
             { "Prueba de velocidad: 10 s… (cierra el menú)", "Speed test: 10 s… (close the menu)" }, { "Velocidad del juego", "Game speed" },
         };
