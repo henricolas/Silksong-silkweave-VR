@@ -17,16 +17,23 @@ Su nombre interno (proyecto, plugin, carpeta y archivos de ajustes) sigue siendo
 
 <table>
   <tr>
-    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet en una cueva de musgo"></td>
-    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet ante un horizonte en llamas"></td>
+    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet en un prado de musgo"></td>
+    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet en un puente sobre la lava"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/juego-banco.jpg" alt="Hornet junto a un banco con el cartel REST"></td>
-    <td><img src="docs/images/juego-ascend.jpg" alt="Hornet bajo un haz de luz con el cartel ASCEND"></td>
+    <td><img src="docs/images/juego-hablar.jpg" alt="Hornet junto a un personaje con el aviso SPEAK"></td>
+    <td><img src="docs/images/juego-songclave.jpg" alt="Hornet en Songclave"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/juego-inventario.jpg" alt="El inventario"></td>
+    <td><img src="docs/images/juego-mapa.jpg" alt="El mapa"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/juego-combate.jpg" alt="Un golpe de seda en pleno combate"></td>
   </tr>
 </table>
 
-<sub>Capturas del ojo izquierdo tal como las recibe el casco (F11 en el juego). Los carteles como «REST» o «ASCEND» se colocan un poco por delante de lo que tienen debajo, para que se lean sin cansar la vista.</sub>
+<sub>Capturas del ojo izquierdo tal como las recibe el casco (F11 en el juego). Avisos como «SPEAK» y los nombres de zona se colocan un poco por delante de lo que tienen debajo, para que se lean sin cansar la vista; el inventario y el mapa flotan a su propia profundidad.</sub>
 
 ## Estado
 
@@ -53,7 +60,14 @@ Para desinstalar, el mismo botón **Desinstalar**: tus ajustes se guardan salvo 
 
 Mantén **L3+R3** (o pulsa Insert) para abrirlo en el casco. Tiene once pestañas y tres niveles (Fácil, Medio y Avanzado) que deciden cuántas opciones se ven; cada opción explica lo que hace abajo. Y (o Supr) pone una opción en su valor por defecto, y tres perfiles propios guardan tus ajustes. Sale en inglés salvo que Windows esté en español.
 
-<p align="center"><img src="docs/images/menu.jpg" alt="Menú del mod, pestaña Cabeza y confort, nivel Avanzado" width="640"></p>
+<table>
+  <tr>
+    <td><img src="docs/images/menu.jpg" alt="Menú del mod, pestaña General, nivel Avanzado"></td>
+    <td><img src="docs/images/menu-pantalla.jpg" alt="Menú del mod, pestaña Pantalla, nivel Fácil"></td>
+  </tr>
+</table>
+
+<sub>A la izquierda, la pestaña General en el nivel Avanzado (con el estado de la VR y el rendimiento en directo); a la derecha, la pestaña Pantalla en el nivel Fácil.</sub>
 
 Todas las opciones están explicadas en la sección 4 de [GUIA.md](GUIA.md).
 

@@ -17,16 +17,23 @@ Its internal name (project, plugin, folder and settings files) is still Silksong
 
 <table>
   <tr>
-    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet in a moss cave"></td>
-    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet before a burning horizon"></td>
+    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet in a moss meadow"></td>
+    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet on a bridge over lava"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/juego-banco.jpg" alt="Hornet by a bench with the REST prompt"></td>
-    <td><img src="docs/images/juego-ascend.jpg" alt="Hornet under a beam of light with the ASCEND prompt"></td>
+    <td><img src="docs/images/juego-hablar.jpg" alt="Hornet next to a character with the SPEAK prompt"></td>
+    <td><img src="docs/images/juego-songclave.jpg" alt="Hornet in Songclave"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/juego-inventario.jpg" alt="The inventory"></td>
+    <td><img src="docs/images/juego-mapa.jpg" alt="The map"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/juego-combate.jpg" alt="A silk attack mid-fight"></td>
   </tr>
 </table>
 
-<sub>Left-eye captures as the headset receives them (F11 in game). Prompts like "REST" and "ASCEND" sit slightly in front of what is under them, so they read without eye strain.</sub>
+<sub>Left-eye captures as the headset receives them (F11 in game). Prompts like "SPEAK" and area names sit slightly in front of what is under them, so they read without eye strain; the inventory and the map float at their own depth.</sub>
 
 ## Status
 
@@ -53,7 +60,14 @@ To uninstall, press **Uninstall**: your settings are kept unless you tick the bo
 
 Hold **L3+R3** (or press Insert) to open it in the headset. It has eleven tabs and three levels (Easy, Medium and Advanced) that set how many options show; each option explains itself at the bottom. Y (or Delete) puts an option back to its default, and three profiles of your own keep your settings. It is in English unless Windows is in Spanish.
 
-<p align="center"><img src="docs/images/menu.jpg" alt="Mod menu, Head and comfort tab, Advanced level" width="640"></p>
+<table>
+  <tr>
+    <td><img src="docs/images/menu.jpg" alt="Mod menu, General tab, Advanced level"></td>
+    <td><img src="docs/images/menu-pantalla.jpg" alt="Mod menu, Screen tab, Easy level"></td>
+  </tr>
+</table>
+
+<sub>Left, the General tab at the Advanced level (with live VR status and performance); right, the Screen tab at the Easy level.</sub>
 
 ## Controls
 
