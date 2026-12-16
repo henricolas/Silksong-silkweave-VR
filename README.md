@@ -1,50 +1,61 @@
-# Silkweave VR
+<p align="center">
+  <img src="docs/images/titulo.jpg" alt="Silkweave VR: realidad virtual para Hollow Knight: Silksong" width="100%">
+</p>
 
-*English: [README.en.md](README.en.md).*
+<p align="center">
+  <b>Versión 1.0.0</b> · Windows · SteamVR u otro runtime OpenXR · mando<br>
+  <a href="README.en.md">English</a> · <a href="#instalar">Instalar</a> · <a href="#controles">Controles</a> · <a href="#compilar">Compilar</a> · <a href="#agradecimientos">Agradecimientos</a>
+</p>
 
-Mod de realidad virtual para Hollow Knight: Silksong. Su nombre interno (proyecto, plugin, carpeta y archivos de ajustes) sigue siendo SilksongVR. El plan completo está en [GUIA.md](GUIA.md) y lo que sabemos del juego, en [docs/game-notes.md](docs/game-notes.md).
+---
+
+**Silkweave VR** convierte Hollow Knight: Silksong en un diorama que flota delante de ti. Cada ojo se dibuja por separado desde el mismo instante del juego (estéreo real con OpenXR, no un efecto de profundidad), y tu cabeza mueve la cámara con 6 grados de libertad. El HUD, los textos, el inventario y el mapa tienen su propia profundidad, y alrededor de la pantalla hay un entorno con partículas que reacciona al juego.
+
+Su nombre interno (proyecto, plugin, carpeta y archivos de ajustes) sigue siendo SilksongVR.
+
+## Cómo se ve
+
+<table>
+  <tr>
+    <td><img src="docs/images/juego-musgo.jpg" alt="Hornet en una cueva de musgo"></td>
+    <td><img src="docs/images/juego-fuego.jpg" alt="Hornet ante un horizonte en llamas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/juego-banco.jpg" alt="Hornet junto a un banco con el cartel REST"></td>
+    <td><img src="docs/images/juego-ascend.jpg" alt="Hornet bajo un haz de luz con el cartel ASCEND"></td>
+  </tr>
+</table>
+
+<sub>Capturas del ojo izquierdo tal como las recibe el casco (F11 en el juego). Los carteles como «REST» o «ASCEND» se colocan un poco por delante de lo que tienen debajo, para que se lean sin cansar la vista.</sub>
 
 ## Estado
 
-Jugable en VR: estéreo real desde un tick del juego (OpenXR), head tracking 6DOF, HUD, textos, inventario y mapa con profundidad, entorno virtual y partículas. Probado en un Steam Frame a 120 Hz con SteamVR (115–120 frames/s con una RTX 3070) y con la actualización grande del juego (Unity 6000.0.61f1). Versión 1.0.0, con instalador y paquete; falta probarla en otros cascos ([docs/pruebas.md](docs/pruebas.md)).
+Jugable en VR y probado en un **Steam Frame a 120 Hz con SteamVR** (115–120 frames/s con una RTX 3070), con la actualización grande del juego (Unity 6000.0.61f1). Otros cascos deberían funcionar con OpenXR, pero aún no se han probado: la matriz de pruebas está en [docs/pruebas.md](docs/pruebas.md).
+
+## Instalar
+
+<p align="center"><img src="docs/images/instalador.png" alt="Ventana del instalador" width="620"></p>
+
+1. Descomprime el zip de la versión (`SilkweaveVR-1.0.0.zip`) donde quieras.
+2. Doble clic en **«Instalar Silkweave VR.bat»**. Se abre esta ventana: encuentra el juego en tus bibliotecas de Steam (si no, «Cambiar…» y eliges `Hollow Knight Silksong.exe`) y te dice qué hay instalado.
+3. Pulsa **Instalar**. Pone BepInEx 5 si falta y copia el mod en `BepInEx\plugins\SilksongVR`. No cambia ningún archivo del juego.
+
+Para desinstalar, el mismo botón **Desinstalar**: tus ajustes se guardan salvo que marques la casilla, y BepInEx solo se quita si lo puso el instalador y no queda otro mod. Sin ventana, `"Instalar Silkweave VR.bat" menu` abre un menú de texto, e `install`, `uninstall` y `purge` [carpeta] lo hacen sin preguntar. Lo que lee el jugador está en [install/LEEME.txt](install/LEEME.txt).
 
 ## Jugar
 
-Descomprime el zip del paquete y haz doble clic en «Instalar Silkweave VR.bat»: se abre una ventana con la carpeta del juego, lo que ya hay instalado y los botones Instalar (o Actualizar) y Desinstalar, con una casilla para borrar también los ajustes. Sin ventana, `menu` abre el menú de texto de siempre, e `install`, `uninstall` y `purge` [carpeta] lo hacen sin preguntar. Busca el juego en tus bibliotecas de Steam, pone BepInEx 5 si falta y copia el mod en `BepInEx\plugins\SilksongVR` (`SilksongVR.dll`, `SilksongVRNative.dll` y `openxr_loader.dll`). No cambia archivos del juego, y BepInEx solo se quita al desinstalar si lo puso el instalador y no queda otro mod. Lo que lleva el paquete para el jugador está en `install/LEEME.txt` y `install/README.txt`.
+1. Arranca SteamVR (o el runtime OpenXR de tu casco) y después Silksong desde Steam. La VR arranca sola.
+2. La primera vez que entras en una partida con el casco puesto se abre el **asistente**: recentrar, colocar la pantalla, profundidad, HUD y comodidad, con una explicación en cada paso. Se repite cuando quieras en General → Asistente.
 
-Con SteamVR (u otro runtime OpenXR) en marcha, la VR arranca sola al abrir el juego.
+<p align="center"><img src="docs/images/asistente.jpg" alt="Asistente de primera vez, paso de comodidad" width="560"></p>
 
-La primera vez que entras en una partida con el casco puesto se abre un **asistente** con unos pasos para colocar la pantalla y ajustar el 3D; se puede repetir en General → Asistente. Todas las opciones están en el menú del mod, explicadas en la sección 4 de [GUIA.md](GUIA.md).
+## El menú del mod
 
-## Compilar
+Mantén **L3+R3** (o pulsa Insert) para abrirlo en el casco. Tiene once pestañas y tres niveles (Fácil, Medio y Avanzado) que deciden cuántas opciones se ven; cada opción explica lo que hace abajo. Y (o Supr) pone una opción en su valor por defecto, y tres perfiles propios guardan tus ajustes. Sale en inglés salvo que Windows esté en español.
 
-Requisitos: .NET SDK 8, Visual Studio 2022 Build Tools con C++ (incluye CMake), el [loader de OpenXR](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases) 1.1.65 descomprimido en `external/openxr_loader_1.1.65`, y BepInEx 5 x64 instalado en la carpeta del juego (el proyecto usa sus DLL como referencia).
+<p align="center"><img src="docs/images/menu.jpg" alt="Menú del mod, pestaña Cabeza y confort, nivel Avanzado" width="640"></p>
 
-1. DLL nativo (solo cuando cambia `native/`). Desde una consola donde `cmake` esté en el PATH (por ejemplo, la "Developer PowerShell for VS 2022"):
-
-```powershell
-cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
-```
-
-```powershell
-cmake --build native/build --config Release
-```
-
-2. Plugin de C# (copia también el nativo y `openxr_loader.dll` si están en `build/`):
-
-```powershell
-dotnet build SilksongVR.csproj -c Release
-```
-
-El DLL se copia solo a `BepInEx\plugins\SilksongVR`. Con el juego abierto, la copia falla con un aviso: cierra el juego y vuelve a compilar. Si el juego está en otra carpeta, añade `-p:SilksongDir="ruta del juego"`.
-
-## Empaquetar
-
-```powershell
-python install/make_package.py
-```
-
-Compila en Release (sin copiar al juego), comprueba que el nativo de `build/` no es más antiguo que su código y que `openxr_loader.dll` es el 1.1.65, toma BepInEx 5 de la carpeta del juego (solo el cargador y `BepInEx/core`) y deja `build/package/SilkweaveVR-<versión>.zip` con el instalador, el mod, BepInEx, los textos y las licencias de `install/licences`. Falla si el zip llevara algo que no debe: archivos del juego, otros mods, ajustes, registros o capturas. La versión sale de `Plugin.Version` en `src/Plugin.cs`. Si no encuentra el juego en Steam, pásale la carpeta como argumento.
+Todas las opciones están explicadas en la sección 4 de [GUIA.md](GUIA.md).
 
 ## Controles
 
@@ -69,15 +80,80 @@ En partida:
 | Modo 2D | F6 | |
 | Ráfaga de capturas / HUD de depuración / captura de los ojos / volcado | F9 / F10 / F11 / F12 (a `SilksongVR_Debug/` junto al juego) | |
 
-Los atajos se cambian en el `.cfg` (sección `Atajos`) o en la pestaña «Menú y atajos».
+Los atajos se cambian en el `.cfg` (sección `Atajos`) o en la pestaña «Menú y atajos». Los ajustes se guardan en `BepInEx\config\silksongvr.mod.cfg`, y los tres perfiles propios, en `silksongvr.perfil1.txt`… en la misma carpeta.
 
-Los ajustes se guardan en `BepInEx\config\silksongvr.mod.cfg`, y los tres perfiles propios, en `silksongvr.perfil1.txt`… en la misma carpeta.
+## Compilar
+
+El mod tiene dos partes que se compilan por separado y acaban juntas en `build/`:
+
+| Parte | Archivo | Con qué se compila | Cuándo hace falta |
+|---|---|---|---|
+| Plugin (C#): menú, cámaras, HUD, profundidad, todo lo que toca el juego | `SilksongVR.dll` | `dotnet build` | Cada vez que cambias algo en `src/` |
+| Nativo (C++): la sesión de OpenXR con el casco y el dibujo en Direct3D 11 | `SilksongVRNative.dll` | CMake + Visual Studio | Solo cuando cambias `native/` |
+| Loader de OpenXR de Khronos | `openxr_loader.dll` | No se compila: CMake lo copia del SDK | Lo copia el paso del nativo |
+
+### 1. Lo que necesitas una sola vez
+
+- **[.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0)** para el plugin.
+- **[Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)** con la carga de trabajo «Desarrollo para el escritorio con C++». Trae el compilador y CMake.
+- **El loader de OpenXR 1.1.65**: de las [versiones de OpenXR-SDK-Source](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases/tag/release-1.1.65), descarga `openxr_loader_windows-1.1.65.zip` y descomprímelo en `external/openxr_loader_1.1.65` (tiene que quedar `external/openxr_loader_1.1.65/x64/bin/openxr_loader.dll` y la carpeta `include`).
+- **El juego con BepInEx 5 x64 instalado.** El proyecto no trae copias de los DLL del juego ni de BepInEx: los lee de la carpeta del juego (`Hollow Knight Silksong_Data\Managed` y `BepInEx\core`). La forma más fácil de tener BepInEx es instalar el mod una vez con el instalador.
+- **Python 3**, solo para montar el zip.
+
+`external/`, `build/` y `native/build/` no se suben al repositorio.
+
+### 2. El nativo (solo si cambias `native/`)
+
+Abre la «Developer PowerShell for VS 2022» (así `cmake` y el compilador están a mano), ve a la carpeta del repositorio y ejecuta:
+
+```powershell
+cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
+```
+
+```powershell
+cmake --build native/build --config Release
+```
+
+El primero prepara el proyecto (solo la primera vez o si cambias `CMakeLists.txt`); el segundo compila. Deja `SilksongVRNative.dll` y `openxr_loader.dll` en `build/`. Tiene que ser `-A x64`: el juego es de 64 bits y CMake se para si no.
+
+### 3. El plugin
+
+Desde cualquier consola, en la carpeta del repositorio:
+
+```powershell
+dotnet build SilksongVR.csproj -c Release
+```
+
+Deja `SilksongVR.dll` en `build/` y, al terminar, copia los tres DLL de `build/` a `BepInEx\plugins\SilksongVR` del juego, así que basta con abrir el juego para probar el cambio.
+
+- **El juego está abierto:** Windows bloquea el DLL y la copia falla con un aviso (la compilación sí sale bien). Cierra el juego y vuelve a compilar.
+- **El juego está en otra carpeta:** el proyecto lo busca por defecto en `E:\SteamLibrary\steamapps\common\Hollow Knight Silksong`. Añade `-p:SilksongDir="ruta del juego"`.
+- **Sin copiar al juego:** añade `-p:Deploy=false`.
+- **Errores de que no encuentra tipos de BepInEx, Unity o el juego (`Assembly-CSharp`):** falta BepInEx en el juego o la ruta del juego no es la buena.
+
+### 4. El zip para jugadores
+
+```powershell
+python install/make_package.py
+```
+
+Compila el plugin en Release (sin copiarlo al juego) y monta `build/package/SilkweaveVR-<versión>.zip` con el instalador, los tres DLL, BepInEx (copiado de tu juego: solo su cargador y `BepInEx/core`), los textos para el jugador y las licencias. Antes comprueba que el nativo de `build/` no es más antiguo que su código y que el loader es el 1.1.65, y después revisa el zip: falla si llevara archivos del juego, otros mods, ajustes, registros o capturas. La versión sale de `Plugin.Version` en `src/Plugin.cs`. Si no encuentra el juego en Steam, pásale la carpeta como argumento.
 
 ## Herramientas
 
 - `tools/TypeDump`: lista los tipos y miembros de un DLL del juego sin ejecutarlo.
   `dotnet run --project tools/TypeDump -- "<Managed>\Assembly-CSharp.dll" "^GameCameras$" --members`
+- [GUIA.md](GUIA.md): el plan, las fases, cada opción explicada y lo que se probó y no funcionó.
+- [docs/game-notes.md](docs/game-notes.md): lo que sabemos del juego (cámaras, capas, la actualización grande).
+
+## Agradecimientos
+
+- **[Sterallax6DOF](https://www.nexusmods.com/hollowknightsilksong/mods/1182)**, de **SadMonsterParty**. Un mod de VR con head tracking 6DOF para Silksong y la inspiración de este proyecto: su pantalla virtual, la profundidad separada del HUD y los menús y el control por mando marcaron qué tenía que hacer Silkweave VR. Gracias. Silkweave VR no contiene código suyo; si te gusta jugar Silksong en VR, pruébalo también (no los instales a la vez: los dos mueven la cámara).
+- **[OriVR](https://github.com/scubasteve2365/OriVR)**, de **scubasteve2365**: la base de la parte de OpenXR, el menú en el casco y el instalador (licencia MIT).
+- **[BepInEx](https://github.com/BepInEx/BepInEx)** y **HarmonyX**, que hacen posible cargar y parchear el juego.
+- **Khronos Group**, por el [loader de OpenXR](https://github.com/KhronosGroup/OpenXR-SDK-Source).
+- **Team Cherry**, por Hollow Knight: Silksong.
 
 ## Licencias
 
-Ver [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (el paquete lleva `install/THIRD-PARTY-NOTICES.txt` y las licencias completas). Mod no oficial, no afiliado a Team Cherry; no contiene archivos del juego.
+Ver [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (el paquete lleva `install/THIRD-PARTY-NOTICES.txt` y las licencias completas). Mod no oficial de aficionados, no hecho ni aprobado por Team Cherry; no contiene archivos del juego. Las capturas son del juego con el mod y pertenecen a sus autores.
