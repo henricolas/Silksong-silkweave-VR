@@ -204,21 +204,9 @@ namespace SilksongVR
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<Vector3> saved = new List<Vector3>(), savedScale = new List<Vector3>();
         static readonly List<bool> touched = new List<bool>();
-        // Fase 10 (Steam Frame sin PC): la separación del grupo HUD (vida, seda, mapa rápido) la pone la proyección de
-        // HudCamera en vez de mover sus objetos, y a los demás grupos solo se les mueve la diferencia. Mover un objeto de un
-        // canvas obliga a Unity a rehacer el lote de ese canvas: dos veces por ojo (mover y devolver). En el Frame el HUD
-        // costaba unos 6 ms por frame. Lo que HudCamera dibuja fuera de los grupos también se desplaza con la proyección
-        // (antes se quedaba en el plano de la pantalla); son fundidos a pantalla completa y similares.
-        public static bool CameraShift = true;
-
-        // Desplazamiento (unidades del mundo, hacia la derecha de HudCamera) que pone la proyección en este ojo.
-        public static float BaseShift(Camera hud, int eye, float ipd, float stageWidth)
-        {
-            if (!CameraShift || hud == null || !hud.orthographic) return 0f;
-            float worldWidth = 2f * hud.orthographicSize * hud.aspect;
-            float sign = eye == 0 ? 1f : -1f;
-            return sign * (ipd * Mathf.Max(-0.95f, Hud) * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
-        }
+        // Fase 10: solo se mueven (y se devuelven) los grupos que cambian; mover un objeto de un canvas obliga a Unity a
+        // rehacer su lote. (Se probó desplazar el grupo HUD con la proyección de HudCamera: los canvas «Screen Space -
+        // Camera» de UICanvas, con los menús de pausa y de título, dejaban de verse, y en el Frame no ahorraba nada.)
         static float nextScan;
         static Camera scannedFor;
         static bool logged;
@@ -493,7 +481,7 @@ namespace SilksongVR
         }
 
         // Desplaza las categorías para el ojo eye (0 izquierdo, 1 derecho). ipd y stageWidth en metros.
-        public static void Shift(Camera hud, int eye, float ipd, float stageWidth, float baseShift = 0f)
+        public static void Shift(Camera hud, int eye, float ipd, float stageWidth)
         {
             saved.Clear();
             savedScale.Clear();
@@ -529,8 +517,8 @@ namespace SilksongVR
                 float shift = sign * (ipd * v * 0.5f) / Mathf.Max(0.1f, stageWidth) * worldWidth;
                 saved.Add(e.t.position);
                 savedScale.Add(e.t.localScale);
-                // Lo que la proyección ya desplaza no se mueve; lo fijo se mueve como antes (al revés que su padre).
-                float move = e.pinned ? -shift : shift - baseShift;
+                // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
+                float move = e.pinned ? -shift : shift;
                 bool reliefMove = (flat || scene) && ReliefOn;
                 bool touch = Mathf.Abs(move) > 1e-6f || reliefMove || (resize && e.corner) || (dialogResize && e.dialog);
                 touched.Add(touch);
@@ -554,7 +542,6 @@ namespace SilksongVR
                     e.t.localScale = e.t.localScale * DialogSize;
                     e.t.position = pivot + (e.t.position - pivot) * DialogSize - up * (2f * hud.orthographicSize * Mathf.Clamp01(DialogLower));
                 }
-                // Lo fijo se mueve al revés que su padre, que ya se ha desplazado antes (va después en la lista).
                 e.t.position += right * move;
                 if (reliefMove)
                 {

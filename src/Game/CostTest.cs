@@ -44,7 +44,6 @@ namespace SilksongVR
             if (shadow > 0.01f) Add("sin sombra de profundidad", () => EyeRenderer.Shadow = 0f);
             if (near > 0.01f) Add("sin profundidad de lo cercano", () => EyeRenderer.NearBoost = 0f);
             if (relief > 0.01f) Add("sin relieve del HUD", () => HudLayers.Relief = 0f);
-            Add("HUD movido pieza a pieza (como antes)", () => HudLayers.CameraShift = false);
             Add("sin HUD (solo para medir)", () => EyeRenderer.SkipHud = true);
             Add(share ? "fondo dibujado por ojo" : "fondo compartido entre ojos", () => EyeRenderer.ShareFarLayers = !share);
             if (!flat) Add("en 2D (un solo ojo)", () => EyeRenderer.Flat = true);
@@ -73,7 +72,6 @@ namespace SilksongVR
         static void Restore()
         {
             EyeRenderer.SkipHud = false;
-            HudLayers.CameraShift = true;
             var s = Settings.Get<FloatSetting>("Profundidad.Shadow");
             if (s != null) EyeRenderer.Shadow = s.Value;
             var n = Settings.Get<FloatSetting>("Profundidad.NearBoost");

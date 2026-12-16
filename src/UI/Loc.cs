@@ -212,7 +212,7 @@ namespace SilksongVR
             { "Midiendo", "Measuring" }, { "Medición terminada: resultados en el registro", "Measurement finished: results in the log" },
             { "como lo tienes", "as you have it" }, { "como lo tienes (otra vez)", "as you have it (again)" },
             { "sin sombra de profundidad", "without depth shadow" }, { "sin profundidad de lo cercano", "without near depth" },
-            { "sin relieve del HUD", "without HUD relief" }, { "HUD movido pieza a pieza (como antes)", "HUD moved piece by piece (as before)" }, { "sin HUD (solo para medir)", "without HUD (only to measure)" },
+            { "sin relieve del HUD", "without HUD relief" }, { "sin HUD (solo para medir)", "without HUD (only to measure)" },
             { "fondo dibujado por ojo", "background drawn per eye" }, { "fondo compartido entre ojos", "background shared between eyes" },
             { "en 2D (un solo ojo)", "in 2D (one eye)" },
             { "sin sombra, profundidad de lo cercano ni relieve", "without shadow, near depth or relief" },

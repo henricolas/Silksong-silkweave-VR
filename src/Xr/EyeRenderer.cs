@@ -536,14 +536,7 @@ namespace SilksongVR
                         MapRelief.Render(hud, i, lastFlat ? 0f : hudIpd, stageWidth);  // el mapa va en una textura que HudCamera enseña
                         PerfProbe.Part("HUD mapa", tPart);
                         tPart = PerfProbe.Start();
-                        float hudBase = frozen ? 0f : HudLayers.BaseShift(hud, i, hudIpd, stageWidth);
-                        HudLayers.Shift(hud, i, hudIpd, stageWidth, hudBase);
-                        if (hudBase != 0f)
-                        {
-                            var hp = hud.projectionMatrix;
-                            hp.m03 += hp.m00 * hudBase;  // ortográfica: desplaza todo lo que dibuja hudBase unidades a la derecha
-                            hud.projectionMatrix = hp;
-                        }
+                        HudLayers.Shift(hud, i, hudIpd, stageWidth);
                         PerfProbe.Part("HUD capas", tPart);
                         tPart = PerfProbe.Start();
                         if (relief)
@@ -557,7 +550,6 @@ namespace SilksongVR
                         finally
                         {
                             PerfProbe.Part("HUD dibujo", tPart); tPart = PerfProbe.Start(); HudLayers.Restore(); if (relief) DepthCurve.End();
-                            if (hudBase != 0f) hud.ResetProjectionMatrix();
                         }
                         hud.targetTexture = savedTarget;
                         if (frozen) FrozenView.Restore(frozenPlane, frozenTex);
