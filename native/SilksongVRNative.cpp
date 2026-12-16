@@ -52,7 +52,8 @@ struct FrameInfo {
 
 // The eye textures travel with each frame, each holding a reference: Unity can recreate its textures at any time,
 // for example when the game changes resolution, so a pointer saved earlier can go stale.
-struct PendingFrame { XrTime displayTime; XrDuration period; bool shouldRender; ID3D11Texture2D* src[2]; bool viewsValid; XrPosef pose[2]; XrFovf fov[2]; };
+struct PendingFrame { XrTime displayTime; XrDuration period; bool shouldRender; ID3D11Texture2D* src[2]; bool viewsValid; XrPosef pose[2]; XrFovf fov[2];
+                      ID3D11Texture2D* hud; float hudOff[2]; bool hudFlip; };  // Phase 10: the shared HUD (once per frame) and its shift per eye
 
 static std::mutex g_logLock;
 static std::deque<std::string> g_log;
@@ -93,6 +94,8 @@ static volatile float g_glow = 0, g_glowSize = 0.5f, g_glowBlur = 0.5f;  // blur
 static ID3D11PixelShader* g_glowPs;
 static ID3D11BlendState* g_blendOver;   // the stage over the glow and the surround (soft edges)
 static ID3D11BlendState* g_blendAdd;    // the glow over the surround
+static ID3D11BlendState* g_blendPremul; // the shared HUD (premultiplied alpha) over the stage
+static ID3D11PixelShader* g_hudPs;
 static ID3D11Texture2D* g_glowTex[2];   // copy of the eye image with all its mip levels (the small ones are the blur)
 static ID3D11ShaderResourceView* g_glowSrv[2];
 static int g_glowMips;
@@ -114,7 +117,7 @@ static volatile float g_haze = 0;        // low mist over the floor, 0 off .. 1
 static volatile bool g_sparksPending;     // bursts alive or queued: the picture copy is needed for their light
 static ID3D11PixelShader* g_hazePs;
 static const int kParts = 400, kPartsPerDraw = 20;
-static const int kExtra = 11;
+static const int kExtra = 12;
 static volatile float g_mood[4] = {1, 1, 1, 1};  // the room reacting to the game (see SVR_SetMood)           // float4 values after vert[] in the stage constant buffer
 static const float kFloorW = 16, kFloorBack = 8;                 // floor width, and how far it goes behind the stage
 static const int kCols = 64;                             // columns of the stage mesh (straight lines when flat)
@@ -453,6 +456,7 @@ cbuffer Stage : register(b0) {
     float4 wu;         // the wall's horizontal side (corner to corner)
     float4 wv;         // the wall's vertical side (floor to top)
     float4 mood;       // the room reacting to the game: tint of its light (rgb), extra strength of the ambient light (w)
+    float4 hud;        // the shared HUD: horizontal shift in stage u for this eye, 1 to read it upside down
 };
 cbuffer Parts : register(b1) {
     float4 pvert[120]; // 20 dust motes, 6 corners each, in clip space
@@ -567,21 +571,39 @@ float4 pps(float4 pos : SV_Position, float3 t : TEXCOORD0) : SV_Target {
     return float4(col * k * 2, k);
 }
 
-float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    float3 c = src.Sample(linearClamp, uv).rgb;
+float3 Look(float3 c) {
     if (size.z > 0.5) c = pow(max(c, 0), 1.0 / 2.2);
     c *= look.x;
     c = (c - 0.5) * look.y + 0.5;
     float l = dot(c, float3(0.299, 0.587, 0.114));
     c = saturate(lerp(l.xxx, c, look.z));
     if (size.z > 0.5) c = pow(c, 2.2);
+    return c;
+}
+float EdgeAlpha(float2 uv) {
     float a = 1;
     if (look.w > 0) {
         float2 e = min(uv, 1 - uv) * size.xy;
         a = saturate(1 - length(max(look.w - e, 0)) / look.w);
         a = a * a * (3 - 2 * a);
     }
-    return float4(c, a);  // blended over the surround (and the glow) by the blend state
+    return a;
+}
+float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float3 c = Look(src.Sample(linearClamp, uv).rgb);
+    return float4(c, EdgeAlpha(uv));  // blended over the surround (and the glow) by the blend state
+}
+// Phase 10: the HUD drawn once per frame (premultiplied alpha, over transparent black), shifted sideways for each eye to
+// put it at its depth, with the same picture options and soft edges as the stage.
+Texture2D hudTex : register(t3);
+float4 hudps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
+    float2 h = float2(uv.x - hud.x, hud.y > 0.5 ? 1 - uv.y : uv.y);  // the eyes arrive flipped (FlipY), the HUD not
+    if (h.x < 0 || h.x > 1) return 0;
+    float4 c = hudTex.Sample(linearClamp, h);
+    if (c.a < 0.002) return 0;
+    float3 straight = Look(saturate(c.rgb / c.a));
+    float k = EdgeAlpha(uv);
+    return float4(straight * c.a * k, c.a * k);
 }
 )";
 
@@ -637,6 +659,14 @@ static bool CreateStagePass() {
     bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
     bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
     g_dev->CreateBlendState(&bd, &g_blendAdd);
+    bd.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+    bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    g_dev->CreateBlendState(&bd, &g_blendPremul);
+    ID3DBlob* hudBlob = nullptr;
+    if (SUCCEEDED(g_compile(g_stageShader, len, "stage", nullptr, nullptr, "hudps", "ps_5_0", 0, 0, &hudBlob, &err)))
+        g_dev->CreatePixelShader(hudBlob->GetBufferPointer(), hudBlob->GetBufferSize(), nullptr, &g_hudPs);
+    else Log("shared HUD off: shader error %s", err ? (const char*)err->GetBufferPointer() : "unknown");
     D3D11_BUFFER_DESC cb{};
     cb.ByteWidth = sizeof(float) * 4 * (2 * (kCols + 1) + kExtra);
     cb.Usage = D3D11_USAGE_DEFAULT;
@@ -1292,6 +1322,25 @@ static bool DrawEye(int e, ID3D11Texture2D* src, const PendingFrame& f, XrCompos
         g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
         g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
         g_ctx->Draw(2 * (kCols + 1), 0);
+        if (f.hud && g_hudPs && g_blendPremul) {
+            // The shared HUD over the stage, shifted for this eye (same mesh, so it follows the curve and the soft edges).
+            ID3D11ShaderResourceView* hsrv = nullptr;
+            if (SUCCEEDED(MakeSrv(f.hud, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, &hsrv))) {
+                extra[44] = f.hudOff[e];
+                extra[45] = f.hudFlip ? 1.0f : 0.0f;
+                g_ctx->UpdateSubresource(g_stageCb, 0, nullptr, cb, 0, 0);
+                g_ctx->PSSetShader(g_hudPs, nullptr, 0);
+                g_ctx->PSSetShaderResources(3, 1, &hsrv);
+                g_ctx->OMSetBlendState(g_blendPremul, nullptr, 0xffffffff);
+                g_ctx->Draw(2 * (kCols + 1), 0);
+                ID3D11ShaderResourceView* none = nullptr;
+                g_ctx->PSSetShaderResources(3, 1, &none);
+                g_ctx->PSSetShader(g_stagePs, nullptr, 0);
+                g_ctx->OMSetBlendState(g_blendOver, nullptr, 0xffffffff);
+                extra[44] = extra[45] = 0;
+                hsrv->Release();
+            }
+        }
         GpuMark(mk + 6);
         if (haze) drawHaze(true);
         GpuMark(mk + 7);
@@ -1739,6 +1788,7 @@ static void DoInit() {
 
 static void ReleaseFrame(PendingFrame& f) {
     for (auto& t : f.src) { if (t) t->Release(); t = nullptr; }
+    if (f.hud) { f.hud->Release(); f.hud = nullptr; }
 }
 
 static bool CopyEye(int e, ID3D11Texture2D* src, XrCompositionLayerQuad& quad) {
@@ -2835,6 +2885,22 @@ API int SVR_BeginFrame(FrameInfo* out, void* left, void* right) {
     }
     return 1;
 }
+
+// Phase 10: the shared HUD of the frame begun last (call after rendering it, before the submit event). Only the in-eye
+// (projection) pass draws it; with the floating panels it is ignored. Returns 0 if there is no frame waiting.
+API int SVR_SetFrameHud(void* texture, float offsetLeft, float offsetRight, int flipY) {
+    std::lock_guard<std::mutex> l(g_frameLock);
+    if (g_frames.empty()) return 0;
+    PendingFrame& f = g_frames.back();
+    if (f.hud) f.hud->Release();
+    f.hud = (ID3D11Texture2D*)texture;
+    if (f.hud) f.hud->AddRef();
+    f.hudOff[0] = offsetLeft;
+    f.hudOff[1] = offsetRight;
+    f.hudFlip = flipY != 0;
+    return 1;
+}
+API int SVR_CanShareHud() { return g_hudPs && g_blendPremul ? 1 : 0; }
 
 API int SVR_PopLog(char* buffer, int size) {
     std::lock_guard<std::mutex> l(g_logLock);

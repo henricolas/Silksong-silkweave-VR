@@ -93,6 +93,7 @@ namespace SilksongVR
             Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
             Rig.Flat = Settings.Get<BoolSetting>("Profundidad.Flat");
             Rig.ShareLayers = Settings.Get<BoolSetting>("Imagen.ShareLayers");
+            Rig.SharedHud = Settings.Get<BoolSetting>("Imagen.SharedHud");
             Rig.BackgroundDepth = Settings.Get<FloatSetting>("Profundidad.BackgroundDepth");
             Rig.GlowBlur = Settings.Get<FloatSetting>("Stage.GlowBlur");
             Rig.InventoryCloser = Settings.Get<FloatSetting>("Stage.InventoryCloser");
@@ -145,6 +146,8 @@ namespace SilksongVR
             if (mirror != null) mirror.Value = true;
             var share = Settings.Get<BoolSetting>("Imagen.ShareLayers");
             if (share != null) share.Value = true;
+            var sharedHud = Settings.Get<BoolSetting>("Imagen.SharedHud");
+            if (sharedHud != null) sharedHud.Value = true;
             Log.LogInfo("Bajo consumo aplicado.");
             MenuUI.Toast(Loc.T("Bajo consumo aplicado"), 3f);
         }
@@ -474,9 +477,14 @@ namespace SilksongVR
                 + "ojo le llega desplazado según su profundidad. Ahorra CPU (mucho en el casco sin PC); el fondo queda como una "
                 + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota. Viene activado en Linux "
                 + "(Steam Frame sin PC, Steam Deck) y apagado en Windows.", phase: 9);
+            Settings.AddBool(Img, "SharedHud", "HUD compartido entre ojos", Platform.IsProton,  // activado de serie sin PC (Proton)
+                "En partida, el HUD (vida, seda, textos) se dibuja una sola vez y el casco lo pone en cada ojo a la profundidad del "
+                + "HUD. Ahorra mucha CPU (en el casco sin PC, de 5 a 9 ms por frame). A cambio todo el HUD va a una sola profundidad, "
+                + "sin capas ni relieve, y con «Monitor: copia del casco» el monitor lo enseña sin HUD. Los menús, el inventario y el "
+                + "mapa siguen como siempre. Necesita el modo de imagen Steady (el de serie). Viene activado en Linux y apagado en Windows.", phase: 9);
             Settings.AddAction(Img, "LowPower", "Bajo consumo (casco sin PC)", "Aplicar", ApplyLowPower,
                 "Para jugar en el propio casco (Steam Frame sin PC) o en un PC justo: resolución al 75 %, 72 Hz, sin nitidez, sin "
-                + "entorno, luz ambiental, neblina ni partículas, y con el fondo compartido entre ojos. La pantalla, la profundidad y el HUD no cambian. Guarda antes tus "
+                + "entorno, luz ambiental, neblina ni partículas, y con el fondo y el HUD compartidos entre ojos. La pantalla y la profundidad no cambian. Guarda antes tus "
                 + "ajustes en un perfil propio si quieres volver a ellos.", phase: 9);
             Settings.AddInfo(Dev, "Conflicts", "Mods en conflicto", () => { var c = Checks.Conflicts; return c == "" ? Loc.T("Ninguno") : c; },
                 "Otros mods que también mueven la cámara (Sterallax6DOF, DebugMod) y pueden estropear el estéreo. Si sale alguno, "
@@ -756,7 +764,7 @@ namespace SilksongVR
             Settings.Layout("Partículas", "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts",
                 "Partículas.BurstTest",
                 "Partículas.Speed", "Partículas.Spread", "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact");
-            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.LowPower", "Imagen.MonitorMirror", "Imagen.ShareLayers", "Imagen.SpeedTest", "Imagen.CostTest",
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.LowPower", "Imagen.MonitorMirror", "Imagen.ShareLayers", "Imagen.SharedHud", "Imagen.SpeedTest", "Imagen.CostTest",
                 "Imagen.CatchUp");
             Settings.Layout("Menú y atajos", "Menú.Size", "Menú.PauseGame",
                 "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
@@ -775,7 +783,7 @@ namespace SilksongVR
                 "Imagen.Resolution", "Imagen.Brightness",
                 "Sala.Room", "Stage.Glow", "Sala.Particles", "Imagen.LowPower",
                 "Menú.Size", "Menú.PauseGame");
-            Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Imagen.ShareLayers", "Imagen.CostTest", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
+            Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Imagen.ShareLayers", "Imagen.SharedHud", "Imagen.CostTest", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
                 "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
                 "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Shadow",
                 "Profundidad.HudInset", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus",

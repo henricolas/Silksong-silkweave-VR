@@ -97,6 +97,8 @@ namespace SilksongVR
         public static void Mark(int k) { if (GpuStats != null) UnityEngine.GL.IssuePluginEvent(RenderEvent, EventMark + k); }
 
         public static bool Loaded { get; private set; }
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int SetFrameHudFn(IntPtr texture, float offsetLeft, float offsetRight, int flipY);
+        public static SetFrameHudFn SetFrameHud;  // Fase 10: HUD compartido del frame (null con un DLL nativo antiguo)
         public static string LoadProblem { get; private set; }
         public static IntPtr RenderEvent { get; private set; }
 
@@ -189,12 +191,23 @@ namespace SilksongVR
             if (pg != IntPtr.Zero) GpuStats = (GpuStatsFn)Marshal.GetDelegateForFunctionPointer(pg, typeof(GpuStatsFn));
             var pc = GetProcAddress(module, "SVR_SubmitCpu");
             if (pc != IntPtr.Zero) SubmitCpu = (SubmitCpuFn)Marshal.GetDelegateForFunctionPointer(pc, typeof(SubmitCpuFn));
+            var ph = GetProcAddress(module, "SVR_SetFrameHud");
+            var pch = GetProcAddress(module, "SVR_CanShareHud");
+            if (ph != IntPtr.Zero && pch != IntPtr.Zero)
+            {
+                SetFrameHud = (SetFrameHudFn)Marshal.GetDelegateForFunctionPointer(ph, typeof(SetFrameHudFn));
+                canShareHudFn = (IntFn)Marshal.GetDelegateForFunctionPointer(pch, typeof(IntFn));
+            }
             RenderEvent = GetRenderEvent();
             Loaded = true;
             LoadProblem = null;
             Plugin.Log.LogInfo("DLL nativo cargado: " + path);
             return true;
         }
+
+        static IntFn canShareHudFn;
+        // El sombreador del HUD compartido se compila al crear el paso en los ojos (con la sesión ya en marcha).
+        public static bool HudShareReady => canShareHudFn != null && SetFrameHud != null && canShareHudFn() != 0;
 
         static readonly StringBuilder logBuf = new StringBuilder(512);
 

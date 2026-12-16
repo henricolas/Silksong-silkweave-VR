@@ -58,6 +58,15 @@ namespace SilksongVR
         // oscuridad). Ahorra dos renders de cámara por frame; el fondo pierde el relieve interno (queda como una lámina a su
         // profundidad), que difuminado apenas se nota. En 2D (F6) los dos ojos son iguales: se dibuja uno y se copia.
         public static bool ShareFarLayers;
+        // Fase 10: HUD compartido. En partida (sin menús, inventario ni mapa) HudCamera dibuja una sola vez por frame, sin
+        // mover nada, en una textura transparente, y el nativo la pega sobre cada ojo desplazada a la profundidad del HUD.
+        // En el Frame el HUD por ojo costaba 5-9 ms por frame (dos dibujos y mover y devolver sus piezas en cada ojo).
+        // Todo el HUD queda a una profundidad (sin capas ni relieve) y el monitor, si copia el casco, lo enseña sin HUD.
+        public static bool SharedHud;
+        public static bool SharedHudUsed;
+        public static float SharedHudOffL, SharedHudOffR;  // desplazamiento en u del stage, ojo izquierdo y derecho
+        public static System.IntPtr SharedHudTex;
+        static RenderTexture sharedHudRt;
         const float ShareWiden = 1.12f;  // margen para poder desplazar la imagen compartida sin que falten bordes
         static readonly Dictionary<Camera, RenderTexture> sharedRt = new Dictionary<Camera, RenderTexture>();
         public static int SharedRenders, CopiedEyes;  // para el registro
@@ -374,8 +383,18 @@ namespace SilksongVR
             var cLocal = midEye * (sep * unitsPerMetre) + headUnits;
             var cBg = midEye * (sep * BackgroundDepth * unitsPerMetre) + headUnits;
             float halfWPlane = halfH * (dist + planeZ) / dist * aspect;  // media anchura de la pantalla en unidades del juego
+            SharedHudUsed = false;
+            bool shareHud = SharedHud && !SkipHud && !frozen && !lastFlat && hud != null && hud.isActiveAndEnabled
+                && NativeBridge.HudShareReady && NativeBridge.ActiveLayer != null && NativeBridge.ActiveLayer() == 1
+                && !QuickMapState.Open && !(Plugin.Rig != null && Plugin.Rig.Menu != null && Plugin.Rig.Menu.IsOpen)
+                && MenuUI.InGameplay();
             try
             {
+                if (shareHud)
+                {
+                    RenderSharedHud(hud, rt0, stageWidth, hudIpd);
+                    float ms = Lap(); HudMs += ms; CostHud += ms;
+                }
                 for (int i = 0; i < 2; i++)
                 {
                     var rt = i == 0 ? rt0 : rt1;
@@ -512,7 +531,7 @@ namespace SilksongVR
                     { float ms = Lap(); WorldMs += ms; CostWorld += ms; }
                     NativeBridge.Mark(2 + 2 * i);  // GPU: fin del mundo de este ojo
 
-                    if (hud != null && hud.isActiveAndEnabled && !SkipHud)
+                    if (hud != null && hud.isActiveAndEnabled && !SkipHud && !SharedHudUsed)
                     {
                         // Profundidad del plano jugable (z = 0) en la escala de HudLayers: separación cruzada / IPD.
                         HudLayers.PlayPlane = hudIpd > 0.001f && lastEyeX[1] != lastEyeX[0]
@@ -579,6 +598,41 @@ namespace SilksongVR
                 sharedRt.Clear();
             }
             return true;
+        }
+
+        // Fase 10: el HUD una sola vez, sobre negro transparente (el nativo lo mezcla con alfa premultiplicado). HudLayers sin
+        // separación: solo el tamaño y la posición del HUD y de los diálogos (ojo 1: así no recalcula el relieve).
+        static void RenderSharedHud(Camera hud, RenderTexture like, float stageWidth, float ipd)
+        {
+            double t = PerfProbe.Start();
+            int w = Mathf.Max(16, Screen.width), h = Mathf.Max(16, Screen.height);
+            if (sharedHudRt == null || !sharedHudRt.IsCreated() || sharedHudRt.width != w || sharedHudRt.height != h
+                || sharedHudRt.format != like.format || sharedHudRt.sRGB != like.sRGB)
+            {
+                if (sharedHudRt != null) { sharedHudRt.Release(); Object.Destroy(sharedHudRt); }
+                var d = like.descriptor;
+                d.width = w; d.height = h; d.msaaSamples = 1; d.depthBufferBits = 24; d.useMipMap = false; d.autoGenerateMips = false;
+                sharedHudRt = new RenderTexture(d) { name = "SilksongVR shared HUD", hideFlags = HideFlags.HideAndDontSave };
+                sharedHudRt.Create();
+                SharedHudTex = sharedHudRt.GetNativeTexturePtr();
+                Plugin.Log.LogInfo("HUD compartido: textura " + w + "x" + h + " " + like.format + (like.sRGB ? " sRGB" : ""));
+            }
+            var old = RenderTexture.active;
+            RenderTexture.active = sharedHudRt;
+            GL.Clear(true, true, new Color(0f, 0f, 0f, 0f));
+            RenderTexture.active = old;
+            HudLayers.PlayPlane = 0f;
+            HudLayers.ReliefOn = false;
+            HudLayers.Shift(hud, 1, 0f, stageWidth);
+            var saved = hud.targetTexture;
+            hud.targetTexture = sharedHudRt;
+            try { hud.Render(); }
+            finally { hud.targetTexture = saved; HudLayers.Restore(); }
+            float off = ipd * Mathf.Max(-0.95f, HudLayers.Hud) * 0.5f / Mathf.Max(0.1f, stageWidth);
+            SharedHudOffL = off;
+            SharedHudOffR = -off;
+            SharedHudUsed = true;
+            PerfProbe.Part("HUD compartido", t);
         }
 
         // Fase 10: dibuja una cámara del mundo una vez, desde el punto medio entre los ojos (cx, cy, cz en unidades del juego,

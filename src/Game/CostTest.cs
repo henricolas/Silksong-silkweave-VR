@@ -44,6 +44,8 @@ namespace SilksongVR
             if (shadow > 0.01f) Add("sin sombra de profundidad", () => EyeRenderer.Shadow = 0f);
             if (near > 0.01f) Add("sin profundidad de lo cercano", () => EyeRenderer.NearBoost = 0f);
             if (relief > 0.01f) Add("sin relieve del HUD", () => HudLayers.Relief = 0f);
+            bool sharedHud = EyeRenderer.SharedHud;
+            Add(sharedHud ? "HUD por ojo" : "HUD compartido entre ojos", () => EyeRenderer.SharedHud = !sharedHud);
             Add("sin HUD (solo para medir)", () => EyeRenderer.SkipHud = true);
             Add(share ? "fondo dibujado por ojo" : "fondo compartido entre ojos", () => EyeRenderer.ShareFarLayers = !share);
             if (!flat) Add("en 2D (un solo ojo)", () => EyeRenderer.Flat = true);

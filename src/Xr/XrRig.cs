@@ -26,7 +26,7 @@ namespace SilksongVR
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize, TextDepth, DialogSize, DialogLower;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
         public BoolSetting Flat;
-        public BoolSetting ShareLayers;
+        public BoolSetting ShareLayers, SharedHud;
         public FloatSetting CameraZoom, RoomReflection, FloorEyeHeight, RoomSharpness;
         public ChoiceSetting Room;
         public ChoiceSetting AutoRecenter;
@@ -336,6 +336,7 @@ namespace SilksongVR
             EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
             EyeRenderer.Flat = Flat != null && Flat.Value;
             EyeRenderer.ShareFarLayers = ShareLayers != null && ShareLayers.Value;
+            EyeRenderer.SharedHud = SharedHud != null && SharedHud.Value;
             EyeRenderer.Zoom = CameraZoom != null ? CameraZoom.Value : 1f;
             EyeRenderer.StageDistance = Distance.Value;
             EyeRenderer.BackgroundDepth = BackgroundDepth != null ? BackgroundDepth.Value : 1f;
@@ -737,6 +738,10 @@ namespace SilksongVR
                     try { drewGame = !TestPattern.Value && RenderGame(info); }
                     finally { EyeRenderer.SameEyes = false; }
                     if (sameTest) CompareEyes(drewGame);
+                    // HUD compartido: viaja con este frame (el nativo lo pega sobre cada ojo al componer).
+                    if (drewGame && EyeRenderer.SharedHudUsed && NativeBridge.SetFrameHud != null)
+                        NativeBridge.SetFrameHud(EyeRenderer.SharedHudTex, EyeRenderer.SharedHudOffL, EyeRenderer.SharedHudOffR,
+                            FlipY == null || FlipY.Value ? 1 : 0);  // CopyOut voltea los ojos; el HUD hay que voltearlo igual al leerlo
                     if (!drewGame)
                     {
                         if (TestPattern.Value) for (int e = 0; e < 2; e++) Graphics.Blit(pattern[e], eyeRender[e]);
