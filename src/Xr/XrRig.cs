@@ -26,6 +26,7 @@ namespace SilksongVR
         public FloatSetting Tilt, Brightness, Contrast, Saturation, SoftEdge, Curve, HudSize, HudInset, Glow, GlowSize, TextDepth, DialogSize, DialogLower;
         public FloatSetting CinemaScale, InventoryCloser, GlowBlur, Height, BackgroundDepth;
         public BoolSetting Flat;
+        public BoolSetting ShareLayers;
         public FloatSetting CameraZoom, RoomReflection, FloorEyeHeight, RoomSharpness;
         public ChoiceSetting Room;
         public ChoiceSetting AutoRecenter;
@@ -170,6 +171,7 @@ namespace SilksongVR
             try { CameraRenderScaled.AddForceFullResolution(this); } catch (Exception e) { Plugin.Log.LogWarning("CameraRenderScaled: " + e.Message); }
 
             wantRecenter = true;
+            recenterNow = false;
             firstValidView = -1f;
             lastState = -1;
             submittedPairs = renderedPairs = 0;
@@ -238,7 +240,11 @@ namespace SilksongVR
             }
         }
 
-        public void Recenter() { wantRecenter = true; firstValidView = -1f; haveSmoothed = false; }
+        // Recentrado pedido (atajo, menú o automático) con la sesión ya en marcha: se hace en el siguiente frame con vistas
+        // válidas, sin esperar al foco. En el Steam Frame sin PC la sesión se queda en VISIBLE (4) y nunca llega a FOCUSED (5):
+        // antes el recentrado tardaba 20 s y parecía que el atajo no funcionaba.
+        public void Recenter() { wantRecenter = true; recenterNow = true; firstValidView = -1f; haveSmoothed = false; }
+        bool recenterNow;
 
         // Envía al nativo solo la posición del stage (para Follow, cada frame).
         void PushStage() { SendStage(); }
@@ -329,6 +335,7 @@ namespace SilksongVR
             EyeRenderer.ClampToRoom = ClampToRoom == null || ClampToRoom.Value;
             EyeRenderer.MonoCinematics = MonoCinematics == null || MonoCinematics.Value;
             EyeRenderer.Flat = Flat != null && Flat.Value;
+            EyeRenderer.ShareFarLayers = ShareLayers != null && ShareLayers.Value;
             EyeRenderer.Zoom = CameraZoom != null ? CameraZoom.Value : 1f;
             EyeRenderer.StageDistance = Distance.Value;
             EyeRenderer.BackgroundDepth = BackgroundDepth != null ? BackgroundDepth.Value : 1f;
@@ -699,15 +706,17 @@ namespace SilksongVR
                 }
                 double tBefore = PerfProbe.Start();
                 if (info.periodMs > 0f) RefreshHz = 1000f / info.periodMs;
-                if (info.sessionState == 5) { if (FocusedSince < 0f) FocusedSince = Time.realtimeSinceStartup; }
+                // VISIBLE (4) cuenta también: en el Steam Frame sin PC la sesión no pasa de ahí aunque tengas el casco puesto.
+                if (info.sessionState == 5 || info.sessionState == 4) { if (FocusedSince < 0f) FocusedSince = Time.realtimeSinceStartup; }
                 else FocusedSince = -1f;
                 Pace(info);
 
                 // El stage se coloca cuando la sesión tiene el foco (estado 5). Antes, Virtual Desktop da una pose provisional.
                 if (info.viewsValid != 0 && wantRecenter && firstValidView < 0f) firstValidView = Time.realtimeSinceStartup;
-                if (info.viewsValid != 0 && wantRecenter && (info.sessionState == 5 || Time.realtimeSinceStartup - firstValidView > 20f))
+                if (info.viewsValid != 0 && wantRecenter && (info.sessionState == 5 || recenterNow || Time.realtimeSinceStartup - firstValidView > 20f))
                 {
                     wantRecenter = false;
+                    recenterNow = false;
                     TakeView(info);
                     MenuUI.Toast(Loc.T("Recentrado"), 1.5f);
                 }

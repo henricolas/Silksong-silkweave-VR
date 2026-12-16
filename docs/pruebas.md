@@ -49,11 +49,12 @@ Pasos en [steam-frame-standalone.md](steam-frame-standalone.md).
 
 | Caso | Resultado |
 |---|---|
-| Silksong en plano con Proton en el Frame, sin mod | |
-| `instalar-steamos.sh` en el Frame | |
-| BepInEx carga con `WINEDLLOVERRIDES="winhttp=n,b"` (sale el aviso de Proton) | |
-| Desarrollo → Sistema dice Proton/Wine | |
-| OpenXR arranca (Estado de VR) | |
-| Los dos ojos se ven bien en el casco | |
-| Bajo consumo: fps y frames perdidos | |
+| Silksong en plano con Proton en el Frame, sin mod | ok |
+| `instalar-steamos.sh` en el Frame | ok |
+| BepInEx carga con `WINEDLLOVERRIDES="winhttp=n,b"` (sale el aviso de Proton) | ok |
+| Desarrollo → Sistema dice Proton/Wine | ok (Proton/Wine 11.0, Adreno 750) |
+| OpenXR arranca (Estado de VR) | ok; solo 120 Hz, la sesión se queda en VISIBLE |
+| Los dos ojos se ven bien en el casco | ok, también con el fondo compartido |
+| Bajo consumo: fps y frames perdidos | 38–43 fps en Songclave, 55–57 en Bonetown (antes ~26); limita la CPU |
 | `instalar-steamos.sh logs` crea el archivo | |
+| Recentrar con LB+RB | antes tardaba 20 s (sesión sin foco); arreglado, falta probarlo |

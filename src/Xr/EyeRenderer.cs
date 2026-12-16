@@ -52,6 +52,15 @@ namespace SilksongVR
         // Fase 9: modo 2D (sin 3D ni head tracking, atajo F6) y profundidad del fondo lejano (BlurCamera) respecto al resto.
         public static bool Flat;
         public static bool SameEyes;
+        // Fase 10 (Steam Frame sin PC, donde manda la CPU): el fondo difuminado (BlurCamera) y la oscuridad (Darkness Camera)
+        // se dibujan una sola vez, desde el punto medio entre los ojos y un poco más anchos, y a cada ojo se le pega desplazado
+        // lo que le toca por su paralaje a una profundidad representativa (la del fondo lejano, o la del plano jugable para la
+        // oscuridad). Ahorra dos renders de cámara por frame; el fondo pierde el relieve interno (queda como una lámina a su
+        // profundidad), que difuminado apenas se nota. En 2D (F6) los dos ojos son iguales: se dibuja uno y se copia.
+        public static bool ShareFarLayers;
+        const float ShareWiden = 1.12f;  // margen para poder desplazar la imagen compartida sin que falten bordes
+        static readonly Dictionary<Camera, RenderTexture> sharedRt = new Dictionary<Camera, RenderTexture>();
+        public static int SharedRenders, CopiedEyes;  // para el registro
         // Ideas 3, tanda B
         public static bool AutoDepth;          // profundidad automática por sala
         public static float FloatingWindow;    // 0: sin ventana flotante; 1: tapa la separación del primer plano más cercano
@@ -358,6 +367,11 @@ namespace SilksongVR
             float hudIpd = Flat ? 0f : (eyeLocal1 - eyeLocal0).magnitude;
             InEyeRender = true;
             lap.Restart();
+            bool share = ShareFarLayers && !frozen && !lastFlat && sep > 0.001f;
+            var midEye = (eyeLocal0 + eyeLocal1) * 0.5f - headLocal;
+            var cLocal = midEye * (sep * unitsPerMetre) + headUnits;
+            var cBg = midEye * (sep * BackgroundDepth * unitsPerMetre) + headUnits;
+            float halfWPlane = halfH * (dist + planeZ) / dist * aspect;  // media anchura de la pantalla en unidades del juego
             try
             {
                 for (int i = 0; i < 2; i++)
@@ -392,6 +406,36 @@ namespace SilksongVR
                     foreach (var cam in worldCams)
                     {
                         if (!cam.isActiveAndEnabled && !(frozen && cam == frozenCam && cam.gameObject.activeInHierarchy)) continue;
+                        if (share && cam != main && cam.targetTexture != null)
+                        {
+                            bool isBlur = cam.name.IndexOf("Blur", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                            bool isDark = cam.name.IndexOf("Darkness", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (isBlur || isDark)
+                            {
+                                double tS = PerfProbe.Start();
+                                try
+                                {
+                                    var c = isBlur ? cBg : cLocal;
+                                    if (!sharedRt.TryGetValue(cam, out var tex) || tex == null)
+                                    {
+                                        tex = RenderCentered(cam, c.x, c.y, c.z, camDist, dist, halfH, aspect, planeZ);
+                                        sharedRt[cam] = tex;
+                                        SharedRenders++;
+                                    }
+                                    // Paralaje de este ojo respecto al centro a la profundidad z (respecto al plano jugable).
+                                    float Fac(float z) => 1f - (eyeDist + planeZ) / Mathf.Max(0.01f, eyeDist + z);
+                                    float cut = lastCut, far = Mathf.Max(Far, cut + 1f);
+                                    float fac = isBlur ? 0.5f * (Fac(cut) + Fac(far)) : Fac(0f);
+                                    float ex = isBlur ? bgLocal.x : x;
+                                    float sUv = (ex - c.x) * fac / (2f * halfWPlane);
+                                    float inv = 1f / ShareWiden;
+                                    Graphics.Blit(tex, cam.targetTexture, new Vector2(inv, inv),
+                                        new Vector2(0.5f - 0.5f * inv - sUv * inv, 0.5f - 0.5f * inv));
+                                }
+                                finally { PerfProbe.Eye(cam.name, tS); }
+                                continue;
+                            }
+                        }
                         var view = cam.worldToCameraMatrix;
                         float savedNear = cam.nearClipPlane, savedFar = cam.farClipPlane;
                         float n = Mathf.Max(savedNear + dz, 0.05f);
@@ -510,10 +554,63 @@ namespace SilksongVR
                     }
                     HudMs += Lap();
                     NativeBridge.Mark(3 + 2 * i);  // GPU: fin del HUD de este ojo
+                    // En 2D los dos ojos salen iguales (sin separación, sin cabeza, HUD sin profundidad): se copia el primero.
+                    if (i == 0 && Flat && !frozen)
+                    {
+                        Graphics.Blit(rt0, rt1);
+                        lastEyeX[1] = lastEyeX[0];
+                        lastEyeDist[1] = lastEyeDist[0];
+                        CopiedEyes++;
+                        NativeBridge.Mark(4);
+                        NativeBridge.Mark(5);
+                        break;
+                    }
                 }
             }
-            finally { InEyeRender = false; }
+            finally
+            {
+                InEyeRender = false;
+                foreach (var tex in sharedRt.Values) if (tex != null) RenderTexture.ReleaseTemporary(tex);
+                sharedRt.Clear();
+            }
             return true;
+        }
+
+        // Fase 10: dibuja una cámara del mundo una vez, desde el punto medio entre los ojos (cx, cy, cz en unidades del juego,
+        // como los de cada ojo) y un ShareWiden más ancha, en una RT temporal del mismo tamaño que la suya.
+        static RenderTexture RenderCentered(Camera cam, float cx, float cy, float cz, float camDist, float dist, float halfH, float aspect, float planeZ)
+        {
+            var target = cam.targetTexture;
+            var tex = RenderTexture.GetTemporary(target.descriptor);
+            float eyeDist = Mathf.Max(dist - cz, dist * 0.25f);
+            float dz = eyeDist - camDist;
+            var view = cam.worldToCameraMatrix;
+            float savedNear = cam.nearClipPlane, savedFar = cam.farClipPlane;
+            float n = Mathf.Max(savedNear + dz, 0.05f);
+            float f = Mathf.Max(savedFar + dz, n + 0.01f);
+            cam.nearClipPlane = n;
+            cam.farClipPlane = f;
+            var eyeView = Matrix4x4.TRS(new Vector3(-cx, -cy, -dz), Quaternion.identity, Vector3.one) * view;
+            var proj = EyeProjection(n, f, halfH, aspect, dist, cx, cy, eyeDist, planeZ);
+            // Más ancha y más alta por igual: x e y de recorte entre ShareWiden (filas 0 y 1 de la matriz).
+            float inv = 1f / ShareWiden;
+            proj.m00 *= inv; proj.m01 *= inv; proj.m02 *= inv; proj.m03 *= inv;
+            proj.m10 *= inv; proj.m11 *= inv; proj.m12 *= inv; proj.m13 *= inv;
+            cam.worldToCameraMatrix = eyeView;
+            cam.projectionMatrix = proj;
+            cam.cullingMatrix = proj * eyeView;
+            cam.targetTexture = tex;
+            try { cam.Render(); }
+            finally
+            {
+                cam.targetTexture = target;
+                cam.ResetCullingMatrix();
+                cam.ResetWorldToCameraMatrix();
+                cam.ResetProjectionMatrix();
+                cam.nearClipPlane = savedNear;
+                cam.farClipPlane = savedFar;
+            }
+            return tex;
         }
 
         // Ventana flotante (como en el cine 3D): lo que sale de la pantalla hacia ti y queda cortado por el borde confunde al

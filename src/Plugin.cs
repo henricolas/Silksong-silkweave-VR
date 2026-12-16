@@ -92,6 +92,7 @@ namespace SilksongVR
             Rig.CameraZoom = Settings.Get<FloatSetting>("Stage.CameraZoom");
             Rig.AutoRecenter = Settings.Get<ChoiceSetting>("Stage.AutoRecenter");
             Rig.Flat = Settings.Get<BoolSetting>("Profundidad.Flat");
+            Rig.ShareLayers = Settings.Get<BoolSetting>("Imagen.ShareLayers");
             Rig.BackgroundDepth = Settings.Get<FloatSetting>("Profundidad.BackgroundDepth");
             Rig.GlowBlur = Settings.Get<FloatSetting>("Stage.GlowBlur");
             Rig.InventoryCloser = Settings.Get<FloatSetting>("Stage.InventoryCloser");
@@ -142,6 +143,8 @@ namespace SilksongVR
             F("Partículas.Bursts", 0f);
             var mirror = Settings.Get<BoolSetting>("Imagen.MonitorMirror");
             if (mirror != null) mirror.Value = true;
+            var share = Settings.Get<BoolSetting>("Imagen.ShareLayers");
+            if (share != null) share.Value = true;
             Log.LogInfo("Bajo consumo aplicado.");
             MenuUI.Toast(Loc.T("Bajo consumo aplicado"), 3f);
         }
@@ -461,9 +464,13 @@ namespace SilksongVR
             Settings.AddInfo(Dev, "Platform", "Sistema", () => Platform.Short,
                 "Dónde corre el juego: Windows, o Proton/Wine en Linux (Steam Deck, Steam Frame sin PC). La CPU y la GPU van "
                 + "también en BepInEx/LogOutput.log.", phase: 9);
+            Settings.AddBool(Img, "ShareLayers", "Fondo compartido entre ojos", false,
+                "Dibuja el fondo lejano difuminado y la oscuridad una sola vez para los dos ojos, en vez de una por ojo, y a cada "
+                + "ojo le llega desplazado según su profundidad. Ahorra CPU (mucho en el casco sin PC); el fondo queda como una "
+                + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota.", phase: 9);
             Settings.AddAction(Img, "LowPower", "Bajo consumo (casco sin PC)", "Aplicar", ApplyLowPower,
                 "Para jugar en el propio casco (Steam Frame sin PC) o en un PC justo: resolución al 75 %, 72 Hz, sin nitidez, sin "
-                + "entorno, luz ambiental, neblina ni partículas. La pantalla, la profundidad y el HUD no cambian. Guarda antes tus "
+                + "entorno, luz ambiental, neblina ni partículas, y con el fondo compartido entre ojos. La pantalla, la profundidad y el HUD no cambian. Guarda antes tus "
                 + "ajustes en un perfil propio si quieres volver a ellos.", phase: 9);
             Settings.AddInfo(Dev, "Conflicts", "Mods en conflicto", () => { var c = Checks.Conflicts; return c == "" ? Loc.T("Ninguno") : c; },
                 "Otros mods que también mueven la cámara (Sterallax6DOF, DebugMod) y pueden estropear el estéreo. Si sale alguno, "
@@ -743,7 +750,7 @@ namespace SilksongVR
             Settings.Layout("Partículas", "Partículas.Count", "Partículas.Size", "Partículas.Themed", "Partículas.Sparks", "Partículas.Bursts",
                 "Partículas.BurstTest",
                 "Partículas.Speed", "Partículas.Spread", "Partículas.Bokeh", "Partículas.Flash", "Partículas.HeadReact");
-            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.LowPower", "Imagen.MonitorMirror", "Imagen.SpeedTest",
+            Settings.Layout("Rendimiento", "Imagen.RefreshRate", "Imagen.LowPower", "Imagen.MonitorMirror", "Imagen.ShareLayers", "Imagen.SpeedTest",
                 "Imagen.CatchUp");
             Settings.Layout("Menú y atajos", "Menú.Size", "Menú.PauseGame",
                 "Menú.Height", "Menú.OpenKey", "Menú.Sounds", "Menú.Reset", "Atajos.Keyboard", "Atajos.Pad", "Atajos.KeyOthers",
@@ -762,7 +769,7 @@ namespace SilksongVR
                 "Imagen.Resolution", "Imagen.Brightness",
                 "Sala.Room", "Stage.Glow", "Sala.Particles", "Imagen.LowPower",
                 "Menú.Size", "Menú.PauseGame");
-            Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
+            Settings.Levels(2, "Menú.ProfileSlot", "Menú.ProfileInfo", "Menú.ProfileLoad", "Menú.ProfileSave", "Imagen.ShareLayers", "Stage.Tilt", "Stage.SoftEdge", "Stage.FollowStyle", "Head tracking.FollowTime", "Stage.CinemaScale",
                 "Stage.PopOut", "Profundidad.Perspective", "Profundidad.NearBoost", "Profundidad.BackgroundDepth", "Profundidad.AutoDepth",
                 "Profundidad.LimitDivergence", "Profundidad.Comfort", "Profundidad.Shadow",
                 "Profundidad.HudInset", "Profundidad.HudRelief", "Profundidad.MapRelief", "Profundidad.Ui", "Profundidad.Menus",

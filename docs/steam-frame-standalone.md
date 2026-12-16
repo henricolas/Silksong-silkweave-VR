@@ -54,7 +54,7 @@ PROTON_LOG=1 WINEDLLOVERRIDES="winhttp=n,b" %command%
 1. Abre Silksong desde la biblioteca del Frame.
 2. Si el mod ha cargado, a los pocos segundos sale un aviso abajo: «Proton: sin PC, prueba Rendimiento → Bajo consumo».
 3. Abre el menú del mod (mantén **L3+R3**). En **Desarrollo → Sistema** debe poner «Proton/Wine …». En **General → Estado de VR** se ve si OpenXR ha arrancado.
-4. Pulsa **Rendimiento → Bajo consumo (casco sin PC) → Aplicar**: resolución al 75 %, 72 Hz y sin entorno ni partículas.
+4. Pulsa **Rendimiento → Bajo consumo (casco sin PC) → Aplicar**: resolución al 75 %, sin entorno ni partículas, el monitor como copia del casco y el fondo compartido entre ojos. (El Frame solo ofrece 120 Hz: si el juego no llega, SteamVR baja a 60 y rellena los frames que faltan.)
 5. Entra en una partida, juega un par de minutos y mira **General → Rendimiento**: frames por segundo, frames perdidos y cuánto tarda en dibujar los ojos.
 
 Apunta lo que veas:
@@ -63,6 +63,18 @@ Apunta lo que veas:
 - ¿Qué pone en Estado de VR?
 - ¿Se ve el juego en 3D en el casco? ¿Se ven bien los dos ojos?
 - ¿Cuántos fps y frames perdidos con Bajo consumo?
+
+### Lo que se ha medido (diciembre de 2026)
+
+Steam Frame con SteamOS 0.5.11, Proton 11.0 (ARM64), GPU Adreno 750 (Turnip):
+
+| Ajustes | Songclave | Bonetown |
+|---|---|---|
+| Sin Bajo consumo (monitor dibujado aparte, fondo por ojo) | ~26 fps | — |
+| Bajo consumo (monitor como copia, fondo compartido) | 38–43 fps | 55–57 fps |
+
+Lo que limita es la CPU: el juego emulado (unos 7–13 ms por frame) más dibujar los dos ojos (unos 12 ms). La GPU va sobrada.
+En el Frame la sesión de OpenXR se queda en «visible» y no pasa a «con foco»; el mod lo tiene en cuenta (recentrado y asistente).
 
 ## Paso 4: traer los registros
 
