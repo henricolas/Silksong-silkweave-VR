@@ -103,7 +103,7 @@ namespace SilksongVR
                 hudStyle = new GUIStyle { fontSize = 16, normal = { textColor = Color.white, background = SolidTex(new Color(0, 0, 0, 0.6f)) }, padding = new RectOffset(8, 8, 6, 6) };
             var cam = MainGameCamera();
             var sb = new StringBuilder();
-            sb.AppendFormat(Inv, "SilksongVR  FPS {0:F0}  vSync {1}  target {2}\n", fps, QualitySettings.vSyncCount, Application.targetFrameRate);
+            sb.AppendFormat(Inv, Plugin.DisplayName + "  FPS {0:F0}  vSync {1}  target {2}\n", fps, QualitySettings.vSyncCount, Application.targetFrameRate);
             sb.AppendFormat(Inv, "Escena: {0}  timeScale {1:F2}  fixedDt {2:F4}\n", SceneManager.GetActiveScene().name, Time.timeScale, Time.fixedDeltaTime);
             if (cam != null)
                 sb.AppendFormat(Inv, "Cámara: {0}  {1}  fov {2:F1}  pos ({3:F2}, {4:F2}, {5:F2})\n", cam.name, cam.orthographic ? "orto " + cam.orthographicSize.ToString("F2", Inv) : "persp",
@@ -192,7 +192,7 @@ namespace SilksongVR
         static string BuildDump()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("SilksongVR " + Plugin.Version + " — volcado de diagnóstico " + DateTime.Now.ToString("u", Inv));
+            sb.AppendLine(Plugin.DisplayName + " " + Plugin.Version + " — volcado de diagnóstico " + DateTime.Now.ToString("u", Inv));
 
             Section(sb, "Escena y tiempo", () =>
             {

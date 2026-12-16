@@ -412,7 +412,7 @@ namespace SilksongVR
         void DrawPanel(Rect r)
         {
             GUI.Box(r, GUIContent.none, panel);
-            GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), "SilksongVR " + Version, title);
+            GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), Plugin.DisplayName + " " + Version, title);
             if (Level != null)
                 GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 30), Loc.Label(Level) + ": " + Loc.Value(Level), levelStyle);
 

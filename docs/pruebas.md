@@ -1,9 +1,9 @@
 # Matriz de pruebas del paquete
 
-Para cada versión publicada, con el zip de `install/make_package.py` instalado con «Instalar SilksongVR.bat» (no con el despliegue de `dotnet build`).
+Para cada versión publicada, con el zip de `install/make_package.py` instalado con «Instalar Silkweave VR.bat» (no con el despliegue de `dotnet build`).
 En cada casilla: **ok**, **falla** (y qué), o vacía si no se ha probado. Al lado, la versión, la tarjeta gráfica y la frecuencia.
 
-Lo que se comprueba en el log (`BepInEx\LogOutput.log`): ni avisos ni errores de SilksongVR, «SilksongVR x.y.z cargado», la sesión de OpenXR en estado 5 y el «Desglose de CPU» (frames largos por cada 5 s).
+Lo que se comprueba en el log (`BepInEx\LogOutput.log`): ni avisos ni errores de Silkweave VR, «Silkweave VR x.y.z cargado», la sesión de OpenXR en estado 5 y el «Desglose de CPU» (frames largos por cada 5 s).
 
 ## Instalador (sin casco)
 

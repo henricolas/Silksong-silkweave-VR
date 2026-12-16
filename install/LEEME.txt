@@ -1,4 +1,4 @@
-SilksongVR {VERSION}
+Silkweave VR {VERSION}
 Mod de realidad virtual para Hollow Knight: Silksong (Steam).
 Estéreo real con head tracking 6DOF: el juego flota delante de ti como una pantalla con profundidad, y el HUD, los textos, el inventario y el mapa tienen su propia profundidad. Se juega con mando.
 (English: README.txt)
@@ -10,10 +10,10 @@ Necesitas
 
 Instalar
 1. Descomprime esta carpeta donde quieras.
-2. Doble clic en "Instalar SilksongVR.bat". Se abre el instalador: busca el juego en tus bibliotecas de Steam (si no lo encuentra, pulsa «Cambiar…» y elige Hollow Knight Silksong.exe) y te dice qué hay instalado.
+2. Doble clic en "Instalar Silkweave VR.bat". Se abre el instalador: busca el juego en tus bibliotecas de Steam (si no lo encuentra, pulsa «Cambiar…» y elige Hollow Knight Silksong.exe) y te dice qué hay instalado.
 3. Pulsa «Instalar». Pone BepInEx 5 si falta y copia el mod. No cambia ningún archivo del juego.
    Para actualizar a otra versión, haz lo mismo con la nueva («Actualizar»).
-   Sin ventana: "Instalar SilksongVR.bat" menu abre un menú de texto en la consola.
+   Sin ventana: "Instalar Silkweave VR.bat" menu abre un menú de texto en la consola.
 
 Instalar a mano
 1. Si no tienes BepInEx 5 x64 en el juego, copia todo lo que hay dentro de files (menos la carpeta BepInEx\plugins) a la carpeta del juego, la que tiene Hollow Knight Silksong.exe.
@@ -37,7 +37,7 @@ En partida
 - Modo 2D al momento: F6.
 
 Desinstalar
-Doble clic en "Instalar SilksongVR.bat" y pulsa «Desinstalar». Tus ajustes se guardan, salvo que marques «Al desinstalar, borrar también mis ajustes». BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod.
+Doble clic en "Instalar Silkweave VR.bat" y pulsa «Desinstalar». Tus ajustes se guardan, salvo que marques «Al desinstalar, borrar también mis ajustes». BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod.
 
 Si algo va mal
 - El juego sale en plano: abre el menú del mod (L3+R3); en General, «Estado de VR» dice si la VR está activa o por qué no arrancó. Comprueba que SteamVR (u otro) es tu runtime de OpenXR: en los ajustes de SteamVR, OpenXR. Después mira BepInEx\LogOutput.log en la carpeta del juego.

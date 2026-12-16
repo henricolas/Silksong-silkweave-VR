@@ -1,4 +1,4 @@
-"""Monta el paquete de SilksongVR en build/package a partir de lo compilado. Se ejecuta con Python 3:
+"""Monta el paquete de Silkweave VR en build/package a partir de lo compilado. Se ejecuta con Python 3:
 
     python install/make_package.py [carpeta del juego]
 
@@ -24,7 +24,7 @@ BUILD = os.path.join(ROOT, "build")
 GAME_EXE = "Hollow Knight Silksong.exe"
 PLUGIN_FILES = ("SilksongVR.dll", "SilksongVRNative.dll", "openxr_loader.dll")
 LOADER_FILES = ("winhttp.dll", "doorstop_config.ini", ".doorstop_version")
-TEXTS = ("Instalar SilksongVR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NOTICES.txt")
+TEXTS = ("Instalar Silkweave VR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NOTICES.txt")
 # Nada de esto puede ir en el paquete: archivos del juego, otros mods, ajustes, registros ni capturas.
 FORBIDDEN = re.compile(r"(?i)(Assembly-CSharp|UnityEngine|_Data[/\\]|unityexplorer|sterallax|SilksongVR_Debug|"
                        r"\.cfg$|\.log$|silksongvr\.perfil|[/\\]cache[/\\]|\.pdb$|Hollow Knight Silksong\.exe)")
@@ -119,7 +119,7 @@ def main():
     if not re.search(r"(?m)^enabled\s*=\s*true", ini) or "BepInEx\\core\\BepInEx.Preloader.dll" not in ini:
         fail("doorstop_config.ini del juego no es el de BepInEx sin cambios.")
 
-    pkg = os.path.join(BUILD, "package", "SilksongVR")
+    pkg = os.path.join(BUILD, "package", "SilkweaveVR")
     if os.path.isdir(pkg):
         shutil.rmtree(pkg)
     files = os.path.join(pkg, "files")
@@ -136,13 +136,13 @@ def main():
         copy_text(os.path.join(HERE, name), os.path.join(pkg, name), version, bep_version)
     shutil.copytree(os.path.join(HERE, "licences"), os.path.join(pkg, "licences"))
 
-    zip_path = os.path.join(BUILD, "package", "SilksongVR-" + version + ".zip")
+    zip_path = os.path.join(BUILD, "package", "SilkweaveVR-" + version + ".zip")
     entries = []
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, names in os.walk(pkg):
             for n in sorted(names):
                 full = os.path.join(root, n)
-                arc = os.path.join("SilksongVR", os.path.relpath(full, pkg)).replace("\\", "/")
+                arc = os.path.join("SilkweaveVR", os.path.relpath(full, pkg)).replace("\\", "/")
                 z.write(full, arc)
                 entries.append((arc, os.path.getsize(full)))
 
@@ -155,7 +155,7 @@ def main():
     for arc, size in entries:
         print("  {:>9,}  {}".format(size, arc))
     print()
-    print("BepInEx {} del juego, SilksongVR {}.".format(bep_version, version))
+    print("BepInEx {} del juego, Silkweave VR {}.".format(bep_version, version))
     for name in PLUGIN_FILES:
         print("  {}  {}".format(md5(os.path.join(plugin, name)), name))
     print(zip_path, os.path.getsize(zip_path) // 1024, "KB")

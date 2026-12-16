@@ -1,7 +1,7 @@
-SilksongVR usa o se basa en estos proyectos de terceros.
+Silkweave VR (SilksongVR) usa o se basa en estos proyectos de terceros.
 
 OriVR (scubasteve2365) - https://github.com/scubasteve2365/OriVR
-  Licencia MIT. Las partes de SilksongVR basadas en OriVR conservan su aviso:
+  Licencia MIT. Las partes de Silkweave VR basadas en OriVR conservan su aviso:
 
   MIT License
 
@@ -27,7 +27,7 @@ OriVR (scubasteve2365) - https://github.com/scubasteve2365/OriVR
 
 native/SilksongVRNative.cpp es una adaptación a 64 bits de native/OriVRNative.cpp de OriVR (licencia MIT, arriba).
 src/UI/MenuSound.cs es una adaptación de src/MenuSound.cs de OriVR (licencia MIT, arriba).
-install/Instalar SilksongVR.bat y install/make_package.py son una adaptación de install/ de OriVR (licencia MIT, arriba).
+install/Instalar Silkweave VR.bat y install/make_package.py son una adaptación de install/ de OriVR (licencia MIT, arriba).
 
 OpenXR loader 1.1.65 (Khronos Group) - https://github.com/KhronosGroup/OpenXR-SDK-Source
   Apache-2.0. Se distribuye openxr_loader.dll sin modificar.
@@ -38,6 +38,6 @@ BepInEx 5.4.23.6 - https://github.com/BepInEx/BepInEx
   LGPL-2.1. Incluye HarmonyX, MonoMod y Mono.Cecil con sus propias licencias.
 
 Sterallax6DOF (SadMonsterParty) - https://www.nexusmods.com/hollowknightsilksong/mods/1182
-  Solo inspiración funcional. SilksongVR no contiene código de Sterallax6DOF.
+  Solo inspiración funcional. Silkweave VR no contiene código de Sterallax6DOF.
 
 Hollow Knight: Silksong pertenece a Team Cherry. Este mod no contiene archivos del juego.

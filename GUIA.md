@@ -1,4 +1,4 @@
-# SilksongVR: guía y fases de desarrollo
+# Silkweave VR (SilksongVR): guía y fases de desarrollo
 
 Mod de realidad virtual para **Hollow Knight: Silksong** que combina:
 
@@ -10,7 +10,7 @@ Mod de realidad virtual para **Hollow Knight: Silksong** que combina:
 - **Fases 0 a 9 terminadas** y ampliadas con varias rondas de ideas (sección 5): el juego es jugable en VR con 3D, head tracking, HUD y menús con profundidad, entorno y partículas. Probado en un **Steam Frame a 120 Hz** con SteamVR y una RTX 3070: 115–120 frames/s en partida y casi ningún frame largo.
 - Funciona con la **actualización grande del juego** (Unity 6000.0.61f1). Lo que esa actualización rompió y cómo se arregló está en la sección 4 (Desarrollo) y en `docs/game-notes.md`.
 - Menú del mod con **niveles** (Fácil, Medio, Avanzado), **asistente de primera vez**, **perfiles propios** y **restablecer** por opción o por pestaña.
-- **Fase 10 en marcha:** versión 1.0.0 con instalador (`install/Instalar SilksongVR.bat`), paquete (`install/make_package.py`), textos para el jugador en español e inglés y matriz de pruebas (`docs/pruebas.md`). El instalador está probado en una carpeta falsa; faltan la prueba en el juego, otros cascos y la publicación.
+- **Fase 10 en marcha:** versión 1.0.0 con instalador (`install/Instalar Silkweave VR.bat`), paquete (`install/make_package.py`), textos para el jugador en español e inglés y matriz de pruebas (`docs/pruebas.md`). El instalador está probado en una carpeta falsa; faltan la prueba en el juego, otros cascos y la publicación.
 - **Pendiente:** el resto de la Fase 10 y las ideas sin hacer de la sección 7.
 
 ---
@@ -97,8 +97,8 @@ SilksongVR/
 │  ├─ CMakeLists.txt            (x64)
 │  └─ SilksongVRNative.cpp      port de OriVRNative.cpp a 64 bits + vista del casco (entorno, partículas, curva de profundidad)
 ├─ install/
-│  ├─ Instalar SilksongVR.bat   instalar, actualizar, desinstalar (desde el de OriVR); español o inglés según Windows
-│  ├─ make_package.py           compila y monta build/package/SilksongVR-<versión>.zip
+│  ├─ Instalar Silkweave VR.bat   instalar, actualizar, desinstalar (desde el de OriVR); español o inglés según Windows
+│  ├─ make_package.py           compila y monta build/package/SilkweaveVR-<versión>.zip
 │  ├─ LEEME.txt, README.txt     textos para el jugador ({VERSION} se rellena al empaquetar)
 │  ├─ THIRD-PARTY-NOTICES.txt   avisos del paquete
 │  └─ licences/                 OriVR (MIT), OpenXR loader (Apache-2.0), BepInEx (LGPL-2.1)
@@ -255,7 +255,7 @@ Objetivo: mapear lo que Sterallax ya descubrió, pero con nuestras propias herra
 
 **Estado:** en marcha. Hechos los puntos 1, 2 y 4; la matriz (punto 3) está en `docs/pruebas.md`, con el instalador probado en una carpeta falsa; falta probar en el juego y en otros cascos, y publicar.
 
-1. Instalador `.bat` (adaptado de OriVR): localizar Silksong por Steam, instalar BepInEx x64 si falta, copiar el mod, opción de desinstalar. Sin tocar archivos del juego. **Hecho:** `install/Instalar SilksongVR.bat`.
+1. Instalador `.bat` (adaptado de OriVR): localizar Silksong por Steam, instalar BepInEx x64 si falta, copiar el mod, opción de desinstalar. Sin tocar archivos del juego. **Hecho:** `install/Instalar Silkweave VR.bat`.
    - Busca el juego en todas las bibliotecas de Steam (`libraryfolders.vdf`); si no, pide la carpeta. También acepta `install|uninstall|purge [carpeta]`.
    - BepInEx: si ya hay uno 5, no lo toca; si es BepInEx 6, se para. Si lo pone él, deja la marca `BepInEx\silksongvr-instalo-bepinex.txt`, y solo entonces lo quita al desinstalar, si no queda otro mod en `plugins` ni `patchers`. Al quitarlo borra solo lo que pone BepInEx: la carpeta se queda si hay otros ajustes.
    - Desinstalar guarda los ajustes y perfiles; con la casilla «borrar también mis ajustes» (o `purge`) los borra junto con `SilksongVR_Debug`.

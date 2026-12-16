@@ -11,6 +11,8 @@ namespace SilksongVR
     {
         public const string Guid = "silksongvr.mod";
         public const string Version = "1.0.0";
+        // Nombre que ve el jugador. El interno (Guid, carpeta del plugin, archivos de ajustes) sigue siendo SilksongVR.
+        public const string DisplayName = "Silkweave VR";
 
         internal static BepInEx.Logging.ManualLogSource Log;
 
@@ -118,7 +120,7 @@ namespace SilksongVR
             DontDestroyOnLoad(gameObject);
 
             Settings.SaveNow(force: true);
-            Log.LogInfo("SilksongVR " + Version + " cargado. Unity " + Application.unityVersion + ", " + IntPtr.Size * 8 + " bits. "
+            Log.LogInfo(DisplayName + " " + Version + " cargado. Unity " + Application.unityVersion + ", " + IntPtr.Size * 8 + " bits. "
                 + "Insert o L3+R3 abre el menú, F10 HUD de depuración, F12 volcado.");
         }
 

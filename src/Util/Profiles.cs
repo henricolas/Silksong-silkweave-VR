@@ -34,7 +34,7 @@ namespace SilksongVR
             try
             {
                 var sb = new StringBuilder();
-                sb.AppendLine("# SilksongVR: perfil propio " + slot + ", guardado el " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+                sb.AppendLine("# " + Plugin.DisplayName + ": perfil propio " + slot + ", guardado el " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
                 int n = 0;
                 foreach (var s in Settings.All)
                 {

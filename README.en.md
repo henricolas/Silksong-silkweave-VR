@@ -1,8 +1,8 @@
-# SilksongVR
+# Silkweave VR
 
 *Español: [README.md](README.md).*
 
-VR mod for Hollow Knight: Silksong (Steam). Real stereo from a single game tick through OpenXR, with 6DOF head tracking: the game floats in front of you as a screen with depth, and the HUD, text, inventory and map have depth of their own. Played with a gamepad.
+VR mod for Hollow Knight: Silksong (Steam). Real stereo from a single game tick through OpenXR, with 6DOF head tracking: the game floats in front of you as a screen with depth, and the HUD, text, inventory and map have depth of their own. Played with a gamepad. Its internal name (project, plugin, folder and settings files) is still SilksongVR.
 
 ## Status
 
@@ -10,7 +10,7 @@ Version 1.0.0. Tested on a Steam Frame at 120 Hz through SteamVR (115–120 fram
 
 ## Play
 
-1. Unzip the release package and double click "Instalar SilksongVR.bat": a window shows the game folder, what is installed, and Install (or Update) and Uninstall buttons, with a box to also delete your settings. It finds the game in your Steam libraries, adds BepInEx 5 if it is missing and copies the mod to `BepInEx\plugins\SilksongVR`. No game file is changed.
+1. Unzip the release package and double click "Instalar Silkweave VR.bat": a window shows the game folder, what is installed, and Install (or Update) and Uninstall buttons, with a box to also delete your settings. It finds the game in your Steam libraries, adds BepInEx 5 if it is missing and copies the mod to `BepInEx\plugins\SilksongVR`. No game file is changed.
 2. Start SteamVR (or your headset's OpenXR runtime), then the game. VR starts by itself.
 3. The first time you enter a game with the headset on, a setup wizard places the screen and sets the 3D, the HUD and comfort.
 

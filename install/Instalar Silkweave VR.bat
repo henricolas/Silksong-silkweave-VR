@@ -1,9 +1,9 @@
 @echo off
-rem SilksongVR: instalador / installer. Doble clic abre la ventana / Double click opens the window. Sin ventana / Without it:
-rem   "Instalar SilksongVR.bat" menu [carpeta del juego]        menu de texto / text menu
-rem   "Instalar SilksongVR.bat" install [carpeta del juego]     instala o actualiza / installs or updates
-rem   "Instalar SilksongVR.bat" uninstall [carpeta del juego]   desinstala y guarda tus ajustes / uninstalls, keeps your settings
-rem   "Instalar SilksongVR.bat" purge [carpeta del juego]       desinstala y borra tus ajustes / uninstalls, deletes your settings
+rem Silkweave VR: instalador / installer. Doble clic abre la ventana / Double click opens the window. Sin ventana / Without it:
+rem   "Instalar Silkweave VR.bat" menu [carpeta del juego]        menu de texto / text menu
+rem   "Instalar Silkweave VR.bat" install [carpeta del juego]     instala o actualiza / installs or updates
+rem   "Instalar Silkweave VR.bat" uninstall [carpeta del juego]   desinstala y guarda tus ajustes / uninstalls, keeps your settings
+rem   "Instalar Silkweave VR.bat" purge [carpeta del juego]       desinstala y borra tus ajustes / uninstalls, deletes your settings
 rem Solo toca la carpeta del juego: no cambia ningun archivo del juego y al desinstalar quita lo que puso.
 rem It only touches the game folder: no game file is changed, and uninstall removes what it added.
 setlocal
@@ -120,18 +120,18 @@ function Install-Mod($game) {
     $bep = Join-Path $game 'BepInEx'
     $core = Join-Path $bep 'core\BepInEx.dll'
     if (Test-Path -LiteralPath (Join-Path $bep 'core\BepInEx.Core.dll')) {
-        Fail (T 'Este juego tiene BepInEx 6 y SilksongVR necesita BepInEx 5. Quita BepInEx 6 y vuelve a intentarlo.' 'This game has BepInEx 6, and SilksongVR needs BepInEx 5. Remove BepInEx 6 and try again.')
+        Fail (T 'Este juego tiene BepInEx 6 y Silkweave VR necesita BepInEx 5. Quita BepInEx 6 y vuelve a intentarlo.' 'This game has BepInEx 6, and Silkweave VR needs BepInEx 5. Remove BepInEx 6 and try again.')
     }
 
     if (Test-Path -LiteralPath $core) {
         $v = (Get-Item -LiteralPath $core).VersionInfo.FileVersion
         Say (T "BepInEx $v ya estaba instalado: se deja como está." "BepInEx $v was already installed: it is left as it is.")
-        if ($v -notlike '5.*') { Say (T "Aviso: SilksongVR se ha probado con BepInEx 5.4.23. Con BepInEx $v puede no cargar." "Warning: SilksongVR was tested with BepInEx 5.4.23. With BepInEx $v it may not load.") 'warn' }
+        if ($v -notlike '5.*') { Say (T "Aviso: Silkweave VR se ha probado con BepInEx 5.4.23. Con BepInEx $v puede no cargar." "Warning: Silkweave VR was tested with BepInEx 5.4.23. With BepInEx $v it may not load.") 'warn' }
     } else {
         Copy-Into (Join-Path $files 'BepInEx\core') (Join-Path $bep 'core')
         New-Item -ItemType Directory -Force -Path (Join-Path $bep 'plugins') | Out-Null
         New-Item -ItemType Directory -Force -Path (Join-Path $bep 'patchers') | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $game $marker), "SilksongVR instaló BepInEx aquí. Al desinstalar SilksongVR se quita si no queda ningún otro mod.`r`nSilksongVR installed BepInEx here. Uninstalling SilksongVR removes it if no other mod is left.`r`n")
+        [System.IO.File]::WriteAllText((Join-Path $game $marker), "Silkweave VR instaló BepInEx aquí. Al desinstalar Silkweave VR se quita si no queda ningún otro mod.`r`nSilkweave VR installed BepInEx here. Uninstalling Silkweave VR removes it if no other mod is left.`r`n")
         Say (T 'BepInEx 5 instalado.' 'BepInEx 5 installed.')
     }
     # El cargador de BepInEx (winhttp.dll y su configuración) se pone solo si falta, para no cambiar uno que ya funciona.
@@ -158,7 +158,7 @@ function Install-Mod($game) {
     Unblock-File -LiteralPath (Join-Path $game 'winhttp.dll')
 
     Say ''
-    Say (T "SilksongVR $version está instalado." "SilksongVR $version is installed.") 'ok'
+    Say (T "Silkweave VR $version está instalado." "Silkweave VR $version is installed.") 'ok'
     Say (T '1. Arranca SteamVR y después Silksong desde Steam: la VR arranca sola.' '1. Start SteamVR, then start Silksong from Steam: VR starts by itself.')
     Say (T '2. La primera vez que entres en una partida con el casco se abre un asistente para colocar la pantalla.' '2. The first time you enter a game with the headset on, a wizard opens to place the screen.')
     Say (T '3. Menú del mod: mantén L3+R3 en el mando, o pulsa Insert.' '3. Mod menu: hold L3+R3 on the gamepad, or press Insert.')
@@ -202,7 +202,7 @@ function Uninstall-Mod($game, $purge) {
     if ($purge) {
         foreach ($f in $settings) { Remove-Item -LiteralPath $f.FullName -Force }
         Remove-IfThere $debug
-        if ($settings.Count -gt 0) { Say (T 'Tus ajustes y perfiles de SilksongVR se han borrado.' 'Your SilksongVR settings and profiles were deleted.') }
+        if ($settings.Count -gt 0) { Say (T 'Tus ajustes y perfiles de Silkweave VR se han borrado.' 'Your Silkweave VR settings and profiles were deleted.') }
     } elseif ($settings.Count -gt 0) {
         Say (T "Tus ajustes y perfiles se quedan en $config, por si vuelves a instalarlo." "Your settings and profiles stay in $config, in case you install it again.")
     }
@@ -225,10 +225,10 @@ function Uninstall-Mod($game, $purge) {
             Say (T 'Hay otros mods de BepInEx, así que BepInEx se queda.' 'Other BepInEx mods were found, so BepInEx stays.') 'warn'
         }
     } elseif (Test-Path -LiteralPath (Join-Path $bep 'core\BepInEx.dll')) {
-        Say (T 'BepInEx ya estaba antes de SilksongVR, así que se queda.' 'BepInEx was there before SilksongVR, so it stays.')
+        Say (T 'BepInEx ya estaba antes de Silkweave VR, así que se queda.' 'BepInEx was there before Silkweave VR, so it stays.')
     }
     Say ''
-    Say (T 'SilksongVR está desinstalado. Ningún archivo del juego se había cambiado.' 'SilksongVR is uninstalled. No game file had been changed.') 'ok'
+    Say (T 'Silkweave VR está desinstalado. Ningún archivo del juego se había cambiado.' 'Silkweave VR is uninstalled. No game file had been changed.') 'ok'
 }
 
 # ---------------------------------------------------------------- ventana
@@ -236,7 +236,7 @@ function Uninstall-Mod($game, $purge) {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SilksongVR" Width="660" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        Title="Silkweave VR" Width="660" SizeToContent="Height" WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         FontFamily="Segoe UI" FontSize="14" Foreground="#EFE7DC" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
@@ -345,7 +345,7 @@ $xaml = @'
 
         <StackPanel Margin="34,2,34,0">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Text="SilksongVR" FontFamily="Georgia" FontSize="40" Foreground="#F3ECE2"/>
+            <TextBlock Text="Silkweave VR" FontFamily="Georgia" FontSize="40" Foreground="#F3ECE2"/>
             <Border x:Name="VersionTag" Margin="14,0,0,7" VerticalAlignment="Bottom" CornerRadius="9" Padding="9,2" Background="#2E211C" BorderBrush="#4A372E" BorderThickness="1">
               <TextBlock x:Name="VersionText" FontSize="12" Foreground="#C9BFB3"/>
             </Border>
@@ -429,13 +429,13 @@ function Update-Status {
         return
     }
     Add-Line $p (T 'Hollow Knight: Silksong encontrado' 'Hollow Knight: Silksong found') 'ok' $true
-    if ($s.Bep6) { Add-Line $p (T 'Hay BepInEx 6 y SilksongVR necesita BepInEx 5. Quita BepInEx 6 para instalar.' 'BepInEx 6 is installed, and SilksongVR needs BepInEx 5. Remove BepInEx 6 to install.') 'err' $true }
+    if ($s.Bep6) { Add-Line $p (T 'Hay BepInEx 6 y Silkweave VR necesita BepInEx 5. Quita BepInEx 6 para instalar.' 'BepInEx 6 is installed, and Silkweave VR needs BepInEx 5. Remove BepInEx 6 to install.') 'err' $true }
     elseif ($s.Bep) { Add-Line $p (T "BepInEx $($s.Bep) ya está instalado: se deja como está" "BepInEx $($s.Bep) is already installed: it is left as it is") 'ok' $true }
     else { Add-Line $p (T 'BepInEx 5 se instalará junto con el mod' 'BepInEx 5 will be installed along with the mod') 'info' $true }
     switch ($s.Mod) {
-        'same' { Add-Line $p (T "SilksongVR $version ya está instalado" "SilksongVR $version is already installed") 'ok' $true }
-        'other' { Add-Line $p (T "Hay otra versión de SilksongVR: se cambiará por la $version" "Another SilksongVR version is installed: it will be replaced by $version") 'info' $true }
-        default { Add-Line $p (T "SilksongVR $version todavía no está instalado" "SilksongVR $version is not installed yet") 'info' $true }
+        'same' { Add-Line $p (T "Silkweave VR $version ya está instalado" "Silkweave VR $version is already installed") 'ok' $true }
+        'other' { Add-Line $p (T "Hay otra versión de Silkweave VR: se cambiará por la $version" "Another Silkweave VR version is installed: it will be replaced by $version") 'info' $true }
+        default { Add-Line $p (T "Silkweave VR $version todavía no está instalado" "Silkweave VR $version is not installed yet") 'info' $true }
     }
     $runtime = Get-Runtime
     if ($runtime) { Add-Line $p ((T 'Runtime de OpenXR: ' 'OpenXR runtime: ') + $runtime) 'ok' $true }
@@ -500,7 +500,7 @@ function Show-Window {
     }
     $ui = $script:ui
     $script:win.Icon = New-Icon
-    $script:win.Title = T 'Instalar SilksongVR' 'Install SilksongVR'
+    $script:win.Title = T 'Instalar Silkweave VR' 'Install Silkweave VR'
     $ui.WinTitle.Text = T 'Instalador' 'Installer'
     $ui.VersionText.Text = $version
     $ui.Subtitle.Text = T 'Realidad virtual para Hollow Knight: Silksong. Estéreo real y head tracking: el juego flota delante de ti con profundidad.' 'Virtual reality for Hollow Knight: Silksong. Real stereo and head tracking: the game floats in front of you with depth.'
@@ -551,7 +551,7 @@ if (-not $arg) {
     try {
         if (-not $haveFiles) {
             Add-Type -AssemblyName PresentationFramework
-            [void][Windows.MessageBox]::Show((T 'Falta la carpeta files. Descomprime todo el zip antes de abrir el instalador.' 'The files folder is missing. Unzip everything before opening the installer.'), 'SilksongVR')
+            [void][Windows.MessageBox]::Show((T 'Falta la carpeta files. Descomprime todo el zip antes de abrir el instalador.' 'The files folder is missing. Unzip everything before opening the installer.'), 'Silkweave VR')
             exit 1
         }
         if ($given) { $script:game = $given.Trim('"', ' ') } else { $script:game = Find-Game }
@@ -583,9 +583,9 @@ try {
     $choice = $arg
     if ($interactive) {
         Say ''
-        Say (T '  1  Instalar o actualizar SilksongVR' '  1  Install or update SilksongVR')
-        Say (T '  2  Desinstalar SilksongVR (tus ajustes se guardan)' '  2  Uninstall SilksongVR (your settings are kept)')
-        Say (T '  3  Desinstalar SilksongVR y borrar tus ajustes' '  3  Uninstall SilksongVR and delete your settings')
+        Say (T '  1  Instalar o actualizar Silkweave VR' '  1  Install or update Silkweave VR')
+        Say (T '  2  Desinstalar Silkweave VR (tus ajustes se guardan)' '  2  Uninstall Silkweave VR (your settings are kept)')
+        Say (T '  3  Desinstalar Silkweave VR y borrar tus ajustes' '  3  Uninstall Silkweave VR and delete your settings')
         $pick = Read-Host (T 'Escribe 1, 2 o 3 y pulsa Enter' 'Type 1, 2 or 3 and press Enter')
         if ($pick -eq '1') { $choice = 'install' }
         elseif ($pick -eq '2') { $choice = 'uninstall' }
@@ -598,7 +598,7 @@ try {
     else { Fail ((T 'Opción desconocida: ' 'Unknown choice: ') + $choice) }
 } catch {
     Write-Host ''
-    Write-Host ('SilksongVR: ' + $_.Exception.Message) -ForegroundColor Red
+    Write-Host ('Silkweave VR: ' + $_.Exception.Message) -ForegroundColor Red
     exit 1
 }
 exit 0

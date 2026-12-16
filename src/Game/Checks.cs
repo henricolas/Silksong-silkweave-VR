@@ -32,7 +32,7 @@ namespace SilksongVR
                 if (BepInEx.Bootstrap.Chainloader.PluginInfos.Count == 0) return "?";
                 conflicts = found.Count == 0 ? "" : string.Join(", ", found.ToArray());
                 if (found.Count > 0)
-                    Plugin.Log.LogWarning("Hay mods que también tocan la cámara y pueden chocar con SilksongVR: " + conflicts + ". Desactívalos para jugar en VR.");
+                    Plugin.Log.LogWarning("Hay mods que también tocan la cámara y pueden chocar con " + Plugin.DisplayName + ": " + conflicts + ". Desactívalos para jugar en VR.");
                 return conflicts;
             }
         }
