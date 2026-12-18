@@ -1,0 +1,80 @@
+[center][size=6][b]Silkweave VR[/b][/size]
+[size=4]Hollow Knight: Silksong in virtual reality, as a 3D diorama floating in front of you[/size][/center]
+
+[line]
+
+[size=5][b]What it is[/b][/size]
+Silkweave VR turns Silksong into a [b]diorama floating in front of you[/b]. Each eye is drawn on its own from the same game moment, so it is [b]real stereo 3D through OpenXR[/b], not a depth filter. Your head moves the camera with [b]6 degrees of freedom[/b]: lean in to look at the details, or look around the edges of the scene.
+
+The foreground, Hornet, the HUD and the background each sit at their own distance. The HUD, texts, inventory and map have depth of their own, and an optional surrounding with particles that react to the game fills the space around the screen.
+
+[size=5][b]Features[/b][/size]
+[list]
+[*]Real stereoscopic rendering (each eye drawn separately) through SteamVR or any OpenXR runtime
+[*]6DOF head tracking, with a limit to the room so the picture never breaks
+[*]Depth for the HUD, texts, dialogues, inventory, map and menus, each adjustable
+[*]Screen modes: fixed in the room (Lock) or following your head (Follow), with distance, size, tilt and curve
+[*]Optional surrounding: dark room, room with walls, particles, glow and sparks that react to the game
+[*]Comfort options: vignette and push-back on hits, 2D mode, cinematics without 3D
+[*]In-headset menu (hold L3+R3) with eleven tabs and Easy / Medium / Advanced levels; every option explains itself
+[*]Three profiles of your own to keep your settings
+[*]Setup wizard the first time you play: recenter, screen, depth, HUD and comfort, step by step
+[*]No game file is changed; open source on [url=https://github.com/henricolas/Silksong-silkweave-VR]GitHub[/url]
+[*]English and Spanish (follows the Windows language)
+[/list]
+
+[size=5][b]Requirements[/b][/size]
+[list]
+[*]Hollow Knight: Silksong on Steam for Windows, current version (Unity 6000.0.61f1 update)
+[*]A PC VR headset with SteamVR or another OpenXR runtime
+[*]A gamepad (the keyboard works for the mod menu and shortcuts)
+[*][url=https://github.com/BepInEx/BepInEx/releases]BepInEx 5[/url] (x64, 5.4.23 or newer)
+[/list]
+
+[size=5][b]Install[/b][/size]
+[list=1]
+[*]Install [url=https://github.com/BepInEx/BepInEx/releases]BepInEx 5[/url] (x64) in the game folder and start the game once.
+[*]Unzip [b]SilkweaveVR-1.0.0-manual.zip[/b] into the game folder (the one with Hollow Knight Silksong.exe), so you get [i]BepInEx\plugins\SilksongVR\SilksongVR.dll[/i].
+[*]Start SteamVR, then Silksong from Steam. VR starts by itself and the setup wizard opens the first time you enter a game with the headset on.
+[/list]
+To uninstall, delete the [i]BepInEx\plugins\SilksongVR[/i] folder.
+
+Prefer a one-click installer that also sets up BepInEx? It is on the [url=https://github.com/henricolas/Silksong-silkweave-VR/releases]GitHub releases page[/url], together with the [url=https://github.com/henricolas/Silksong-silkweave-VR]source code[/url].
+
+[size=5][b]Controls[/b][/size]
+[list]
+[*][b]Mod menu:[/b] hold L3+R3 (or Insert)
+[*][b]Move in the menu:[/b] D-pad or left stick, LB / RB to switch tab, A / B to accept / close, Y to put an option back to its default
+[*][b]Recenter:[/b] hold LB+RB for 1 second (or Home)
+[*][b]Follow / Lock:[/b] LT while paused or on the title screen (or Num5)
+[*][b]2D mode:[/b] F6
+[/list]
+All shortcuts can be changed in the "Menu and shortcuts" tab.
+
+[size=5][b]Performance[/b][/size]
+Tested on a [b]Steam Frame at 120 Hz through SteamVR[/b], with 115–120 frames per second on an RTX 3070. If your PC struggles, Performance → "Low power" in the mod menu applies a lighter setup in one press, and "Measure what costs most" tells you which options cost you the most frames.
+
+[size=5][b]Compatibility[/b][/size]
+[list]
+[*]Other headsets should work through OpenXR but have not been tested yet. [b]Reports from Quest, Index, Pico, Vive and others are very welcome[/b] in the Posts tab.
+[*]Do not use it together with another VR or camera mod (for example Sterallax6DOF): both move the camera.
+[*]Windows only for now.
+[/list]
+
+[size=5][b]If something goes wrong[/b][/size]
+[list]
+[*]The game runs flat: open the mod menu (L3+R3); in General, "VR status" says whether VR is on or why it did not start. Check that SteamVR (or another) is your OpenXR runtime.
+[*]The game starts without any mod: Windows Smart App Control can block unsigned mod DLLs, and this mod is not signed.
+[*]For any other problem, attach [b]BepInEx\LogOutput.log[/b] (in the game folder) to your bug report.
+[/list]
+
+[size=5][b]Thanks[/b][/size]
+[list]
+[*][b][url=https://www.nexusmods.com/hollowknightsilksong/mods/1182]Sterallax6DOF[/url][/b] by [b]SadMonsterParty[/b]: a VR mod with 6DOF head tracking for Silksong and the inspiration for this project. Silkweave VR contains none of its code. If you enjoy Silksong in VR, try it too (not both at once).
+[*][b][url=https://github.com/scubasteve2365/OriVR]OriVR[/url][/b] by [b]scubasteve2365[/b]: the base of the OpenXR part, the in-headset menu and the installer (MIT licence).
+[*][b]BepInEx[/b] and [b]HarmonyX[/b], which make loading and patching the game possible.
+[*][b]Khronos Group[/b], for the OpenXR loader.
+[*][b]Team Cherry[/b], for Hollow Knight: Silksong.
+[/list]
+
+[size=2]Unofficial fan mod, not made or approved by Team Cherry. It contains no game files. Third-party licences are in THIRD-PARTY-NOTICES.txt inside the download. Source code: [url=https://github.com/henricolas/Silksong-silkweave-VR]github.com/henricolas/Silksong-silkweave-VR[/url].[/size]

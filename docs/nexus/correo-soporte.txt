@@ -1,0 +1,18 @@
+To: support@nexusmods.com
+Subject: Review request: quarantined file, Silkweave VR (Hollow Knight: Silksong, mod 1583, file 4113)
+
+Hello,
+
+My file for Silkweave VR (https://www.nexusmods.com/hollowknightsilksong/mods/1583, file 4113) was quarantined by the automated checks. Could you review it, please?
+
+Silkweave VR is a VR mod for Hollow Knight: Silksong. It is a BepInEx 5 plugin (SilksongVR.dll, C#) with a native helper (SilksongVRNative.dll, C++) that talks to OpenXR and Direct3D 11, plus the official Khronos OpenXR loader 1.1.65 (openxr_loader.dll). The native DLL hooks the game's Direct3D 11 draw calls inside the game process to give each eye its own depth; that is probably what the scanners flag. It does not download anything, contact any server or touch anything outside the game folder.
+
+The quarantined zip also carried an installer script (.bat) that runs PowerShell to copy BepInEx and the mod into the game folder. I understand that looks suspicious, so I will replace that file with a plain archive that only holds BepInEx/plugins/SilksongVR (the three DLLs, a readme and the licences), with BepInEx listed as a requirement.
+
+Source code and build steps:
+- Repository: https://github.com/henricolas/Silksong-silkweave-VR
+- Build steps: the "Build" section of the README (https://github.com/henricolas/Silksong-silkweave-VR#build). The native DLL builds with Visual Studio 2022 Build Tools (MSBuild/CMake), the plugin with "dotnet build SilksongVR.csproj -c Release", and the package with "python install/make_package.py".
+- The same files are on the GitHub release: https://github.com/henricolas/Silksong-silkweave-VR/releases/tag/v1.0.0
+
+Thank you,
+[your Nexus username]

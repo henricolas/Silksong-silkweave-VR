@@ -31,3 +31,6 @@ desktop.ini
 
 # SDKs descargados
 external/
+
+# Tomas y montaje del vídeo (archivos grandes)
+/video/

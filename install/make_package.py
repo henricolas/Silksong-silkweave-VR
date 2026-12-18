@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,9 +26,11 @@ GAME_EXE = "Hollow Knight Silksong.exe"
 PLUGIN_FILES = ("SilksongVR.dll", "SilksongVRNative.dll", "openxr_loader.dll")
 LOADER_FILES = ("winhttp.dll", "doorstop_config.ini", ".doorstop_version")
 TEXTS = ("Instalar Silkweave VR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NOTICES.txt")
-# Para SteamOS y Linux: finales de línea de Linux y permiso de ejecución en el zip. Vacío mientras la versión sin PC
-# del Steam Frame esté aparcada (install/instalar-steamos.sh se queda en el repositorio para retomarla).
+# El zip de Windows no lleva scripts de Linux: van en el paquete de Linux (make_linux_package).
 SCRIPTS = ()
+# Paquete de Linux (.tar.gz, guarda el permiso de ejecución): el instalador, sus textos y la misma carpeta files.
+LINUX_SCRIPT = "instalar-linux.sh"
+LINUX_TEXTS = ("LEEME-LINUX.txt", "README-LINUX.txt", "THIRD-PARTY-NOTICES.txt")
 # Nada de esto puede ir en el paquete: archivos del juego, otros mods, ajustes, registros ni capturas.
 FORBIDDEN = re.compile(r"(?i)(Assembly-CSharp|UnityEngine|_Data[/\\]|unityexplorer|sterallax|SilksongVR_Debug|"
                        r"\.cfg$|\.log$|silksongvr\.perfil|[/\\]cache[/\\]|\.pdb$|Hollow Knight Silksong\.exe)")
@@ -171,6 +174,89 @@ def main():
     for name in PLUGIN_FILES:
         print("  {}  {}".format(md5(os.path.join(plugin, name)), name))
     print(zip_path, os.path.getsize(zip_path) // 1024, "KB")
+    make_manual_zip(version, bep_version, plugin)
+    make_linux_package(version, bep_version, files)
+
+
+def make_linux_package(version, bep_version, files):
+    pkg = os.path.join(BUILD, "package", "linux", "SilkweaveVR")
+    if os.path.isdir(os.path.dirname(pkg)):
+        shutil.rmtree(os.path.dirname(pkg))
+    shutil.copytree(files, os.path.join(pkg, "files"))
+    for name in LINUX_TEXTS:
+        copy_text(os.path.join(HERE, name), os.path.join(pkg, name), version, bep_version, eol=b"\n")
+    copy_text(os.path.join(HERE, LINUX_SCRIPT), os.path.join(pkg, LINUX_SCRIPT), version, bep_version, eol=b"\n")
+    shutil.copytree(os.path.join(HERE, "licences"), os.path.join(pkg, "licences"))
+    out = os.path.join(BUILD, "package", "SilkweaveVR-" + version + "-linux.tar.gz")
+    names = []
+
+    def norm(info):
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        if info.isdir() or info.name.endswith(".sh"):
+            info.mode = 0o755
+        else:
+            info.mode = 0o644
+        names.append(info.name)
+        return info
+
+    with tarfile.open(out, "w:gz") as t:
+        t.add(pkg, arcname="SilkweaveVR", filter=norm)
+    bad = [n for n in names if FORBIDDEN.search(n) or n.lower().endswith((".bat", ".cmd", ".ps1", ".exe", ".zip"))]
+    if bad:
+        os.remove(out)
+        fail("el paquete de Linux llevaba archivos que no deben ir: " + ", ".join(bad))
+    print(out, os.path.getsize(out) // 1024, "KB (Linux: instalar-linux.sh, " + str(len(names)) + " entradas)")
+
+
+# Paquete para Nexus Mods: solo la carpeta del plugin, sin el instalador .bat (lanza PowerShell oculto y los
+# escáneres de Nexus lo ponen en cuarentena) y sin BepInEx (en Nexus va como requisito). Se descomprime en la carpeta
+# del juego, con BepInEx 5 ya instalado.
+MANUAL_README = """Silkweave VR {version} - manual install / instalacion manual
+
+EN
+1. Install BepInEx 5 (x64, 5.4.23 or newer) in the game folder and start the game once.
+   https://github.com/BepInEx/BepInEx/releases
+2. Unzip this file into the game folder (the one with Hollow Knight Silksong.exe), so you get
+   BepInEx\\plugins\\SilksongVR\\SilksongVR.dll
+3. Start SteamVR (or your headset's OpenXR runtime), then Silksong from Steam. VR starts by itself.
+To uninstall, delete the BepInEx\\plugins\\SilksongVR folder. Settings are in BepInEx\\config\\silksongvr.mod.cfg.
+Mod menu: hold L3+R3 (or Insert). Recenter: hold LB+RB. Problems: BepInEx\\LogOutput.log.
+Source code and the installer version: https://github.com/henricolas/Silksong-silkweave-VR
+
+ES
+1. Instala BepInEx 5 (x64, 5.4.23 o posterior) en la carpeta del juego y abre el juego una vez.
+2. Descomprime este archivo en la carpeta del juego (la de Hollow Knight Silksong.exe), para que quede
+   BepInEx\\plugins\\SilksongVR\\SilksongVR.dll
+3. Abre SteamVR (u otro runtime OpenXR) y despues Silksong desde Steam. La VR arranca sola.
+Para desinstalar, borra la carpeta BepInEx\\plugins\\SilksongVR. Los ajustes estan en BepInEx\\config\\silksongvr.mod.cfg.
+Menu del mod: manten L3+R3 (o Insert). Recentrar: manten LB+RB. Si falla: BepInEx\\LogOutput.log.
+"""
+
+
+def make_manual_zip(version, bep_version, plugin):
+    zip_path = os.path.join(BUILD, "package", "SilkweaveVR-" + version + "-manual.zip")
+    base = "BepInEx/plugins/SilksongVR/"
+    entries = []
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in PLUGIN_FILES:
+            z.write(os.path.join(plugin, name), base + name)
+            entries.append(base + name)
+        z.writestr(base + "README-SilkweaveVR.txt", MANUAL_README.format(version=version).replace("\n", "\r\n"))
+        entries.append(base + "README-SilkweaveVR.txt")
+        z.write(os.path.join(HERE, "THIRD-PARTY-NOTICES.txt"), base + "THIRD-PARTY-NOTICES.txt")
+        entries.append(base + "THIRD-PARTY-NOTICES.txt")
+        lic = os.path.join(HERE, "licences")
+        for root, _, names in os.walk(lic):
+            for n in sorted(names):
+                arc = base + "licences/" + os.path.relpath(os.path.join(root, n), lic).replace("\\", "/")
+                z.write(os.path.join(root, n), arc)
+                entries.append(arc)
+    bad = [a for a in entries if FORBIDDEN.search(a) or a.lower().endswith((".bat", ".cmd", ".ps1", ".exe", ".zip", ".sh"))]
+    if bad:
+        os.remove(zip_path)
+        fail("el paquete manual llevaba archivos que no deben ir: " + ", ".join(bad))
+    print(zip_path, os.path.getsize(zip_path) // 1024, "KB (para Nexus: sin instalador ni BepInEx)")
 
 
 if __name__ == "__main__":
