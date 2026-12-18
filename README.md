@@ -44,6 +44,15 @@ Playable in VR and tested on a **Steam Frame at 120 Hz through SteamVR** (115–
 
 To uninstall, press **Uninstall**: your settings are kept unless you tick the box, and BepInEx is removed only if the installer added it and no other mod is left. Without the window, `"Instalar Silkweave VR.bat" menu` opens a text menu, and `install`, `uninstall` and `purge` [folder] work without asking. The player's readme is [install/README.txt](install/README.txt).
 
+### Linux (experimental)
+
+With Silksong running through Proton and SteamVR for Linux. Not tested on a Linux PC yet (it is tested with Proton on a Steam Frame).
+
+1. Extract `SilkweaveVR-1.0.0-linux.tar.gz` and, in a terminal inside the folder, run `bash instalar-linux.sh` (a menu appears; with zenity or kdialog it also opens with a double click). It finds the game in your Steam libraries, Flatpak and Snap Steam included.
+2. First time only, in Silksong's launch options in Steam: `WINEDLLOVERRIDES="winhttp=n,b" %command%` (the installer puts it in the clipboard when it can).
+
+`bash instalar-linux.sh uninstall`, `purge` and `logs` uninstall, delete the settings or pack the logs. More in [install/README-LINUX.txt](install/README-LINUX.txt).
+
 ## Play
 
 1. Start SteamVR (or your headset's OpenXR runtime), then Silksong from Steam. VR starts by itself.

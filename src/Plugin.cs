@@ -161,9 +161,9 @@ namespace SilksongVR
         System.Collections.IEnumerator Start()
         {
             Checks.WarnConflictsOnce();
-            // Con Proton (Steam Frame sin PC, Steam Deck, Linux) recuerda el bajo consumo mientras no se haya bajado la resolución.
+            // En el Steam Frame sin PC recuerda el bajo consumo mientras no se haya bajado la resolución.
             var res = Settings.Get<FloatSetting>("Imagen.Resolution");
-            if (Platform.IsProton && (res == null || res.Value > 0.76f))
+            if (Platform.IsSteamFrame && (res == null || res.Value > 0.76f))
                 MenuUI.Toast(Loc.T("Proton: sin PC, prueba Rendimiento → Bajo consumo"), 8f);
             var auto = Settings.Get<BoolSetting>("Desarrollo.AutoStart");
             if (auto == null || !auto.Value) yield break;
@@ -472,16 +472,16 @@ namespace SilksongVR
             Settings.AddInfo(Dev, "Platform", "Sistema", () => Platform.Short,
                 "Dónde corre el juego: Windows, o Proton/Wine en Linux (Steam Deck, Steam Frame sin PC). La CPU y la GPU van "
                 + "también en BepInEx/LogOutput.log.", phase: 9);
-            Settings.AddBool(Img, "ShareLayers", "Fondo compartido entre ojos", Platform.IsProton,  // activado de serie sin PC (Proton)
+            Settings.AddBool(Img, "ShareLayers", "Fondo compartido entre ojos", Platform.IsSteamFrame,  // activado de serie en el Steam Frame sin PC
                 "Dibuja el fondo lejano difuminado y la oscuridad una sola vez para los dos ojos, en vez de una por ojo, y a cada "
                 + "ojo le llega desplazado según su profundidad. Ahorra CPU (mucho en el casco sin PC); el fondo queda como una "
-                + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota. Viene activado en Linux "
-                + "(Steam Frame sin PC, Steam Deck) y apagado en Windows.", phase: 9);
-            Settings.AddBool(Img, "SharedHud", "HUD compartido entre ojos", Platform.IsProton,  // activado de serie sin PC (Proton)
+                + "lámina a su distancia en vez de tener relieve propio, que difuminado apenas se nota. Viene activado en el "
+                + "Steam Frame sin PC y apagado en los demás equipos.", phase: 9);
+            Settings.AddBool(Img, "SharedHud", "HUD compartido entre ojos", Platform.IsSteamFrame,  // activado de serie en el Steam Frame sin PC
                 "En partida, el HUD (vida, seda, textos) se dibuja una sola vez y el casco lo pone en cada ojo a la profundidad del "
                 + "HUD. Ahorra mucha CPU (en el casco sin PC, de 5 a 9 ms por frame). A cambio todo el HUD va a una sola profundidad, "
                 + "sin capas ni relieve, y con «Monitor: copia del casco» el monitor lo enseña sin HUD. Los menús, el inventario y el "
-                + "mapa siguen como siempre. Necesita el modo de imagen Steady (el de serie). Viene activado en Linux y apagado en Windows.", phase: 9);
+                + "mapa siguen como siempre. Necesita el modo de imagen Steady (el de serie). Viene activado en el Steam Frame sin PC y apagado en los demás equipos.", phase: 9);
             Settings.AddAction(Img, "LowPower", "Bajo consumo (casco sin PC)", "Aplicar", ApplyLowPower,
                 "Para jugar en el propio casco (Steam Frame sin PC) o en un PC justo: resolución al 75 %, 72 Hz, sin nitidez, sin "
                 + "entorno, luz ambiental, neblina ni partículas, y con el fondo y el HUD compartidos entre ojos. La pantalla y la profundidad no cambian. Guarda antes tus "

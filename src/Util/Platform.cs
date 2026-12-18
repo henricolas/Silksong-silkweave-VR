@@ -37,6 +37,10 @@ namespace SilksongVR
 
         public static bool IsProton => Wine != null;
 
+        // Steam Frame sin PC: Proton con la GPU Adreno del Snapdragon (en el registro sale «Turnip Adreno (TM) 750»). Ahí
+        // vienen activados de serie el fondo y el HUD compartidos; en un PC con Linux, no.
+        public static bool IsSteamFrame => IsProton && (SystemInfo.graphicsDeviceName ?? "").IndexOf("Adreno", StringComparison.OrdinalIgnoreCase) >= 0;
+
         // Una línea corta para el menú.
         public static string Short => IsProton ? "Proton/Wine " + Wine + (Host != null ? " · " + Host : "") : "Windows";
 

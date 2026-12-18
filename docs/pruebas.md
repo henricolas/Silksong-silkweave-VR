@@ -23,8 +23,11 @@ Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
 | Textos en español y en inglés (`SVR_LANG=en`) | ok |
 | Ventana: doble clic abre la ventana sin consola; estados antes de instalar, instalado, desinstalado, sin juego y con Sterallax (capturas con `SVR_SNAPSHOT`) | ok |
 | Consola: `menu` (con respuesta), `install`, `uninstall`, `purge` | ok |
-| `instalar-steamos.sh` (en Git Bash, con una biblioteca de Steam falsa como la de SteamOS): encuentra el juego en la segunda biblioteca de `libraryfolders.vdf`, avisa si está la versión de Linux, instala, reinstala, aviso de Sterallax, `logs` (con el registro de Proton por el appmanifest), `uninstall` con ajustes, `purge` con y sin otros mods, sin juego, en inglés | ok |
-| Zip: `instalar-steamos.sh` con finales de línea de Linux y permiso de ejecución | ok |
+| `instalar-linux.sh` (en Git Bash, con una biblioteca de Steam falsa como la de SteamOS): encuentra el juego en la segunda biblioteca de `libraryfolders.vdf`, avisa si está la versión de Linux, instala, reinstala, aviso de Sterallax, `logs` (con el registro de Proton por el appmanifest), `uninstall` con ajustes, `purge` con y sin otros mods, sin juego, en inglés | ok |
+| `SilkweaveVR-<versión>-linux.tar.gz`: `instalar-linux.sh` con finales de línea de Linux y permiso 755 | ok |
+| `instalar-linux.sh` 2026-12-18 (Git Bash, biblioteca falsa): versión de Linux del juego, instalar en español e inglés, reinstalar, `logs`, desinstalar con otro mod, `purge`, juego fuera de las bibliotecas con la carpeta como argumento, sin terminal ni zenity instala | ok |
+| `instalar-linux.sh`: menú en una terminal real, ventana con zenity o kdialog, portapapeles (wl-copy, xclip) | |
+| Linux de PC con SteamVR para Linux y Proton: la VR arranca | |
 
 ## En el juego
 
@@ -50,11 +53,11 @@ Pasos en [steam-frame-standalone.md](steam-frame-standalone.md).
 | Caso | Resultado |
 |---|---|
 | Silksong en plano con Proton en el Frame, sin mod | ok |
-| `instalar-steamos.sh` en el Frame | ok |
+| `instalar-linux.sh` en el Frame | ok |
 | BepInEx carga con `WINEDLLOVERRIDES="winhttp=n,b"` (sale el aviso de Proton) | ok |
 | Desarrollo → Sistema dice Proton/Wine | ok (Proton/Wine 11.0, Adreno 750) |
 | OpenXR arranca (Estado de VR) | ok; solo 120 Hz, la sesión se queda en VISIBLE |
 | Los dos ojos se ven bien en el casco | ok, también con el fondo compartido |
 | Bajo consumo: fps y frames perdidos | 38–43 fps en Songclave, 55–57 en Bonetown (antes ~26); limita la CPU |
-| `instalar-steamos.sh logs` crea el archivo | |
+| `instalar-linux.sh logs` crea el archivo | |
 | Recentrar con LB+RB | antes tardaba 20 s (sesión sin foco); arreglado, falta probarlo |

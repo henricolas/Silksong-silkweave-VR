@@ -1,7 +1,7 @@
 # Silkweave VR en el Steam Frame sin PC (experimental)
 
-> **Aparcada (diciembre de 2026):** fuera del README y del zip de la versión. El script `install/instalar-steamos.sh`
-> y esta guía se quedan para retomarla; para volver a meter el script en el zip, ponlo en `SCRIPTS` de `install/make_package.py`.
+> **Aparcada (diciembre de 2026):** fuera del README. El instalador de Linux (`install/instalar-linux.sh`, en
+> `SilkweaveVR-<versión>-linux.tar.gz`) sirve también en el Frame; esta guía se queda para retomarla.
 
 Esta guía es para probar si Silkweave VR funciona con Silksong corriendo **en el propio Steam Frame**, sin un PC que le mande la imagen. No está probado todavía: el objetivo de la primera prueba es saber hasta dónde llega y traer los registros.
 
@@ -39,7 +39,7 @@ Si en plano ya no funciona o va muy lento, el mod no lo va a arreglar: para aqu�
 2. Abre una terminal en esa carpeta y ejecuta:
 
 ```bash
-bash SilkweaveVR/instalar-steamos.sh
+bash SilkweaveVR/instalar-linux.sh
 ```
 
 El script busca el juego en tus bibliotecas de Steam (también en la tarjeta SD), pone BepInEx 5 si falta y copia el mod en `BepInEx/plugins/SilksongVR`. Si te dice que el juego está en su versión de Linux, vuelve al paso 1.
@@ -93,7 +93,7 @@ En el Frame la sesión de OpenXR se queda en «visible» y no pasa a «con foco�
 Cierra el juego y ejecuta:
 
 ```bash
-bash SilkweaveVR/instalar-steamos.sh logs
+bash SilkweaveVR/instalar-linux.sh logs
 ```
 
 Crea `silkweavevr-logs-<fecha>.tar.gz` junto al script, con el registro de BepInEx, el de Proton, tus ajustes y un resumen del sistema. Pásalo al PC y con eso se ve en qué punto se para.
@@ -101,7 +101,7 @@ Crea `silkweavevr-logs-<fecha>.tar.gz` junto al script, con el registro de BepIn
 ## Quitarlo
 
 ```bash
-bash SilkweaveVR/instalar-steamos.sh uninstall
+bash SilkweaveVR/instalar-linux.sh uninstall
 ```
 
 Deja tus ajustes por si vuelves; `purge` en vez de `uninstall` también los borra. Quita además las opciones de lanzamiento en Steam y, si quieres, vuelve a la versión de Linux en Compatibilidad.
