@@ -1,0 +1,115 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SilkweaveInstaller.App"
+             Name="Silkweave VR"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Button.sv">
+      <Setter Property="Foreground" Value="#EFE7DC"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="#5A463C"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusAdorner" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7"/>
+            <Border Name="light" Background="#FFFFFF" Opacity="0" CornerRadius="7"/>
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sv:pointerover /template/ Border#light"><Setter Property="Opacity" Value="0.07"/></Style>
+    <Style Selector="Button.sv:focus-visible /template/ Border#light"><Setter Property="Opacity" Value="0.12"/></Style>
+    <Style Selector="Button.sv:pressed /template/ Border#light"><Setter Property="Opacity" Value="0.16"/></Style>
+    <Style Selector="Button.sv:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Color="#C93A44" Offset="0"/>
+          <GradientStop Color="#A92B35" Offset="1"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#D9505A"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="26,9"/>
+    </Style>
+    <Style Selector="Button.small"><Setter Property="Padding" Value="14,6"/><Setter Property="FontSize" Value="13"/></Style>
+
+    <Style Selector="Button.link">
+      <Setter Property="Foreground" Value="#A3978A"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="0,2">
+            <TextBlock Name="t" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.link:pointerover"><Setter Property="Foreground" Value="#EFE7DC"/></Style>
+    <Style Selector="Button.link:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
+
+    <Style Selector="Button.close">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="b" Background="Transparent" CornerRadius="0,11,0,0" Width="46" Height="36">
+            <Path Name="x" Data="M0,0 L10,10 M10,0 L0,10" Stroke="#8F8378" StrokeThickness="1.3" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.close:pointerover /template/ Border#b"><Setter Property="Background" Value="#B8303A"/></Style>
+    <Style Selector="Button.close:pointerover /template/ Path#x"><Setter Property="Stroke" Value="#FFFFFF"/></Style>
+
+    <Style Selector="CheckBox.sv">
+      <Setter Property="Foreground" Value="#C9BFB3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+            <Border Name="box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#6A5548" Background="#120D0B" VerticalAlignment="Center">
+              <Path Name="tick" Data="M0,4 L4,8 L11,0" Stroke="#FFFFFF" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            </Border>
+            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.sv:checked /template/ Path#tick"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="CheckBox.sv:checked /template/ Border#box"><Setter Property="Background" Value="#B8303A"/><Setter Property="BorderBrush" Value="#D9505A"/></Style>
+    <Style Selector="CheckBox.sv:pointerover /template/ Border#box"><Setter Property="BorderBrush" Value="#A88B7A"/></Style>
+    <Style Selector="CheckBox.sv:focus-visible /template/ Border#box"><Setter Property="BorderBrush" Value="#EFE7DC"/></Style>
+    <Style Selector="CheckBox.sv:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
+
+    <Style Selector="TextBox.sv">
+      <Setter Property="Foreground" Value="#D8CFC4"/>
+      <Setter Property="CaretBrush" Value="#EFE7DC"/>
+      <Setter Property="SelectionBrush" Value="#A92B35"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="frame" Background="#110C0A" BorderBrush="#382A23" BorderThickness="1" CornerRadius="7" Padding="12,9">
+            <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+              <Panel>
+                <TextBlock Text="{TemplateBinding Watermark}" Foreground="#6E6359" IsVisible="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}"
+                               SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                               SelectionBrush="{TemplateBinding SelectionBrush}" CaretBrush="{TemplateBinding CaretBrush}" VerticalAlignment="Center"/>
+              </Panel>
+            </ScrollViewer>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBox.sv:focus /template/ Border#frame"><Setter Property="BorderBrush" Value="#7A5F52"/></Style>
+  </Application.Styles>
+</Application>

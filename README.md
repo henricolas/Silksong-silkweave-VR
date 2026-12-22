@@ -48,8 +48,8 @@ To uninstall, press **Uninstall**: your settings are kept unless you tick the bo
 
 With Silksong running through Proton and SteamVR for Linux. Not tested on a Linux PC yet (it is tested with Proton on a Steam Frame).
 
-1. Extract `SilkweaveVR-1.0.0-linux.tar.gz` and, in a terminal inside the folder, run `bash instalar-linux.sh` (a menu appears; with zenity or kdialog it also opens with a double click). It finds the game in your Steam libraries, Flatpak and Snap Steam included.
-2. First time only, in Silksong's launch options in Steam: `WINEDLLOVERRIDES="winhttp=n,b" %command%` (the installer puts it in the clipboard when it can).
+1. Extract `SilkweaveVR-1.0.0-linux.tar.gz` and open `instalar-linux.sh` (on GNOME, right click → "Run as a Program"; on KDE, double click; or `bash instalar-linux.sh` in a terminal). A window like the Windows one opens and finds the game in your Steam libraries, Flatpak and Snap Steam included. Press "Install". It runs on the usual 64-bit distributions with nothing else to install; where it cannot open, you get a text menu.
+2. First time only, in Silksong's launch options in Steam: `WINEDLLOVERRIDES="winhttp=n,b" %command%` (the window has a button to copy it and another to open the game's properties).
 
 `bash instalar-linux.sh uninstall`, `purge` and `logs` uninstall, delete the settings or pack the logs. More in [install/README-LINUX.txt](install/README-LINUX.txt).
 

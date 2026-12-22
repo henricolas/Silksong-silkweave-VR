@@ -2,7 +2,8 @@
 # Silkweave VR {VERSION}: instalador para Linux (PC con casco de VR, Silksong con Proton) y SteamOS.
 # Silkweave VR {VERSION}: installer for Linux (PC VR headset, Silksong through Proton) and SteamOS.
 #
-#   bash instalar-linux.sh                 menú (o ventana con zenity/kdialog) / menu (or a window with zenity/kdialog)
+#   bash instalar-linux.sh                 abre la ventana del instalador (o el menú, sin escritorio) / opens the installer window (or the menu)
+#   bash instalar-linux.sh menu            menú de texto / text menu
 #   bash instalar-linux.sh install         instala o actualiza / install or update
 #   bash instalar-linux.sh uninstall       desinstala, deja tus ajustes / uninstall, keep your settings
 #   bash instalar-linux.sh purge           desinstala y borra tus ajustes / uninstall and delete your settings
@@ -20,24 +21,38 @@ VERSION="{VERSION}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 FILES="$HERE/files"
+WINDOW="$HERE/silkweave-vr-installer"
 GAME_DIR_NAME="Hollow Knight Silksong"
 GAME_EXE="Hollow Knight Silksong.exe"
 MARKER="BepInEx/silksongvr-instalo-bepinex.txt"
 LAUNCH='WINEDLLOVERRIDES="winhttp=n,b" %command%'
 
 case "${LC_ALL:-}${LC_MESSAGES:-}${LANG:-}" in es*|*es_*) ES=1 ;; *) ES=0 ;; esac
-T() { if [ "$ES" = 1 ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
-ok() { printf '\033[32m%s\033[0m\n' "$(T "$1" "$2")"; }
-warn() { printf '\033[33m%s\033[0m\n' "$(T "$1" "$2")"; }
-fail() { printf '\033[31m%s\033[0m\n' "$(T "$1" "$2")" >&2; FAILED=1; [ "${IN_GUI:-0}" = 1 ] && return 1; exit 1; }
+# La ventana (silkweave-vr-installer) usa este mismo script con SVR_GUI=1 y su idioma en SVR_ES: cada línea sale como «tipo|texto».
+GUI="${SVR_GUI:-0}"
+ES="${SVR_ES:-$ES}"
+pick() { if [ "$ES" = 1 ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+line() { if [ "$GUI" = 1 ]; then printf '%s|%s\n' "$1" "$3"; elif [ -n "$2" ]; then printf '\033[%sm%s\033[0m\n' "$2" "$3"; else printf '%s\n' "$3"; fi; }
+T() { line info "" "$(pick "$1" "$2")"; }
+ok() { line ok 32 "$(pick "$1" "$2")"; }
+warn() { line warn 33 "$(pick "$1" "$2")"; }
+fail() { line err 31 "$(pick "$1" "$2")" >&2; exit 1; }
+gap() { [ "$GUI" = 1 ] || echo; }
 
-# Bibliotecas de Steam: la carpeta de Steam (normal, Flatpak o Snap) y las que lista libraryfolders.vdf (otros discos).
-libraries() {
-    local root vdf
-    for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
+# Carpetas de Steam: normal, Flatpak o Snap.
+steam_roots() {
+    local root
+    for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" "$HOME/.steam/debian-installation" \
                 "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" \
                 "$HOME/snap/steam/common/.local/share/Steam"; do
-        [ -d "$root/steamapps" ] || continue
+        [ -d "$root/steamapps" ] && printf '%s\n' "$root"
+    done
+}
+
+# Bibliotecas: las carpetas de Steam y las que lista su libraryfolders.vdf (otros discos).
+libraries() {
+    local root vdf
+    steam_roots | while IFS= read -r root; do
         printf '%s\n' "$root"
         vdf="$root/steamapps/libraryfolders.vdf"
         [ -f "$vdf" ] && sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$vdf"
@@ -65,11 +80,74 @@ app_id() {
 
 need_game() {
     GAME="${1:-}"
-    if [ -z "$GAME" ]; then GAME="$(find_game)" || { fail \
+    if [ -z "$GAME" ]; then GAME="$(find_game)" || fail \
         "No encuentro Hollow Knight: Silksong en tus bibliotecas de Steam. Pon la carpeta del juego detrás de la orden." \
-        "Hollow Knight: Silksong was not found in your Steam libraries. Put the game folder after the command."; return 1; }; fi
-    [ -d "$GAME" ] || { fail "No existe la carpeta $GAME." "The folder $GAME does not exist."; return 1; }
-    echo "$(T "Juego" "Game"): $GAME"
+        "Hollow Knight: Silksong was not found in your Steam libraries. Put the game folder after the command."; fi
+    [ -d "$GAME" ] || fail "No existe la carpeta $GAME." "The folder $GAME does not exist."
+    [ "$GUI" = 1 ] || T "Juego: $GAME" "Game: $GAME"
+}
+
+# Con el juego abierto los archivos están en uso.
+running() { command -v pgrep >/dev/null 2>&1 && pgrep -f 'Hollow Knight Silksong\.exe' >/dev/null 2>&1; }
+need_closed() { if running; then fail "Silksong está abierto: ciérralo y vuelve a intentarlo." "Silksong is running: close it and try again."; fi; }
+
+has_sterallax() { find "$1/BepInEx/plugins" -iname '*sterallax*' 2>/dev/null | grep -q .; }
+
+# El runtime de OpenXR activo (SteamVR, Monado, WiVRn...), o nada.
+openxr_runtime() {
+    local f name
+    for f in "${XR_RUNTIME_JSON:-}" "${XDG_CONFIG_HOME:-$HOME/.config}/openxr/1/active_runtime.json" \
+             /etc/xdg/openxr/1/active_runtime.json /usr/share/openxr/1/active_runtime.json; do
+        [ -n "$f" ] && [ -f "$f" ] || continue
+        name="$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f" | head -n 1)"
+        [ -n "$name" ] || name="$(basename "$(readlink -f "$f")" .json)"
+        printf '%s\n' "$name"; return 0
+    done
+    return 1
+}
+
+# ¿Están ya puestas las opciones de lanzamiento? Solo lee los ajustes de Steam; nunca los cambia.
+launch_set() {
+    local root cfg
+    [ -n "$1" ] || return 1
+    while IFS= read -r root; do
+        for cfg in "$root"/userdata/*/config/localconfig.vdf; do
+            [ -f "$cfg" ] || continue
+            awk -v id="\"$1\"" '
+                !f && $1 == id && NF == 1 { f = 1; d = 0; next }
+                f && $1 == "{" { d++ }
+                f && $1 == "}" { d--; if (d <= 0) f = 0 }
+                f && /"LaunchOptions"/ && /winhttp=n,b/ { hit = 1 }
+                END { exit !hit }' "$cfg" && return 0
+        done
+    done < <(steam_roots)
+    return 1
+}
+
+# Lo que enseña la ventana, una clave por línea. No cambia nada.
+status() {
+    local g="${1:-}" bep mod=none n id=""
+    [ -n "$g" ] || g="$(find_game)" || g=""
+    [ -d "$g" ] || g=""
+    bep="$g/BepInEx"
+    echo "version=$VERSION"
+    echo "files=$([ -f "$FILES/BepInEx/plugins/SilksongVR/SilksongVR.dll" ] && echo 1 || echo 0)"
+    echo "game=$g"
+    echo "runtime=$(openxr_runtime || true)"
+    [ -n "$g" ] || return 0
+    id="$(app_id "$g")" || id=""
+    if [ -f "$bep/plugins/SilksongVR/SilksongVR.dll" ]; then
+        mod=same
+        for n in "$FILES"/BepInEx/plugins/SilksongVR/*; do cmp -s "$n" "$bep/plugins/SilksongVR/$(basename "$n")" || mod=other; done
+    fi
+    echo "exe=$(if [ -f "$g/$GAME_EXE" ]; then echo 1; elif [ -d "$g/Hollow Knight Silksong_Data" ]; then echo linux; else echo 0; fi)"
+    echo "appid=$id"
+    echo "bepinex=$(if [ -f "$bep/core/BepInEx.Core.dll" ]; then echo 6; elif [ -f "$bep/core/BepInEx.dll" ]; then echo 5; else echo none; fi)"
+    echo "mod=$mod"
+    echo "settings=$(find "$bep/config" -maxdepth 1 -name 'silksongvr.*' 2>/dev/null | grep -q . && echo 1 || echo 0)"
+    echo "sterallax=$(has_sterallax "$g" && echo 1 || echo 0)"
+    echo "launch=$(launch_set "$id" && echo 1 || echo 0)"
+    echo "running=$(running && echo 1 || echo 0)"
 }
 
 # Copia las opciones de lanzamiento al portapapeles si hay con qué (Wayland o X11).
@@ -81,10 +159,10 @@ copy_launch() {
 }
 
 install_mod() {
-    need_game "${1:-}" || return 1
-    [ -d "$FILES/BepInEx/plugins/SilksongVR" ] || { fail \
+    need_game "${1:-}"
+    [ -d "$FILES/BepInEx/plugins/SilksongVR" ] || fail \
         "Falta la carpeta files junto a este script. Descomprime el archivo entero y vuelve a intentarlo." \
-        "The files folder next to this script is missing. Extract the whole archive and try again."; return 1; }
+        "The files folder next to this script is missing. Extract the whole archive and try again."
     if [ ! -f "$GAME/$GAME_EXE" ]; then
         warn "Este juego está instalado en su versión de Linux, y el mod necesita la de Windows con Proton." \
              "This game is installed as its Linux version, and the mod needs the Windows one with Proton."
@@ -92,17 +170,18 @@ install_mod() {
           "In Steam: Silksong → Properties → Compatibility → \"Force the use of a specific Steam Play compatibility tool\" → Proton."
         T "Deja que Steam descargue la versión de Windows y vuelve a ejecutar este instalador." \
           "Let Steam download the Windows version, then run this installer again."
-        FAILED=1; [ "${IN_GUI:-0}" = 1 ] && return 1; exit 1
+        exit 1
     fi
+    need_closed
     local bep="$GAME/BepInEx"
     if [ -f "$bep/core/BepInEx.Core.dll" ]; then fail \
         "Este juego tiene BepInEx 6 y Silkweave VR necesita BepInEx 5. Quita BepInEx 6 y vuelve a intentarlo." \
-        "This game has BepInEx 6, and Silkweave VR needs BepInEx 5. Remove BepInEx 6 and try again."; return 1; fi
+        "This game has BepInEx 6, and Silkweave VR needs BepInEx 5. Remove BepInEx 6 and try again."; fi
 
     if [ -f "$bep/core/BepInEx.dll" ]; then
         T "BepInEx ya estaba instalado: se deja como está." "BepInEx was already installed: it is left as it is."
     else
-        mkdir -p "$bep/core" "$bep/plugins" "$bep/patchers" || { fail "No puedo escribir en $bep." "Cannot write to $bep."; return 1; }
+        mkdir -p "$bep/core" "$bep/plugins" "$bep/patchers" || fail "No puedo escribir en $bep." "Cannot write to $bep."
         cp -r "$FILES/BepInEx/core/." "$bep/core/"
         printf 'Silkweave VR instaló BepInEx aquí. Al desinstalar Silkweave VR se quita si no queda ningún otro mod.\r\nSilkweave VR installed BepInEx here. Uninstalling Silkweave VR removes it if no other mod is left.\r\n' > "$GAME/$MARKER"
         T "BepInEx 5 instalado." "BepInEx 5 installed."
@@ -115,18 +194,19 @@ install_mod() {
     cp -r "$FILES/BepInEx/plugins/SilksongVR/." "$bep/plugins/SilksongVR/"
 
     for n in winhttp.dll doorstop_config.ini BepInEx/core/BepInEx.dll BepInEx/core/BepInEx.Preloader.dll; do
-        [ -f "$GAME/$n" ] || { fail "No se copió $n." "$n did not copy."; return 1; }
+        [ -f "$GAME/$n" ] || fail "No se copió $n." "$n did not copy."
     done
     for n in "$FILES"/BepInEx/plugins/SilksongVR/*; do
-        cmp -s "$n" "$bep/plugins/SilksongVR/$(basename "$n")" || { fail "No se copió $(basename "$n")." "$(basename "$n") did not copy."; return 1; }
+        cmp -s "$n" "$bep/plugins/SilksongVR/$(basename "$n")" || fail "No se copió $(basename "$n")." "$(basename "$n") did not copy."
     done
-    if find "$bep/plugins" -iname '*sterallax*' 2>/dev/null | grep -q .; then
+    if has_sterallax "$GAME"; then
         warn "Aviso: también está instalado Sterallax6DOF. Los dos mods mueven la cámara: quítalo de BepInEx/plugins antes de jugar." \
              "Warning: Sterallax6DOF is also installed. Both mods move the camera: remove it from BepInEx/plugins before playing."
     fi
 
-    echo
+    gap
     ok "Silkweave VR $VERSION está instalado." "Silkweave VR $VERSION is installed."
+    [ "$GUI" = 1 ] && return 0   # la ventana enseña el último paso a su manera
     echo
     T "Falta un paso en Steam (solo la primera vez): Silksong → Propiedades → General → Opciones de lanzamiento, pega:" \
       "One step left in Steam (first time only): Silksong → Properties → General → Launch options, paste:"
@@ -144,7 +224,8 @@ install_mod() {
 }
 
 uninstall_mod() {
-    local purge="$1"; need_game "${2:-}" || return 1
+    local purge="$1"; need_game "${2:-}"
+    need_closed
     local bep="$GAME/BepInEx"
     rm -rf "$bep/plugins/SilksongVR"
     local settings=()
@@ -168,17 +249,17 @@ uninstall_mod() {
     elif [ -f "$bep/core/BepInEx.dll" ]; then
         T "BepInEx ya estaba antes de Silkweave VR, así que se queda." "BepInEx was there before Silkweave VR, so it stays."
     fi
-    echo
+    gap
     ok "Silkweave VR está desinstalado." "Silkweave VR is uninstalled."
     T "Puedes quitar las opciones de lanzamiento de Silksong en Steam." "You can remove Silksong's launch options in Steam."
 }
 
 # Junta en un archivo lo que hace falta para saber qué pasó: el registro de BepInEx, el de Proton y los ajustes.
 pack_logs() {
-    need_game "${1:-}" || return 1
+    need_game "${1:-}"
     local id tmp out
     id="$(app_id "$GAME")" || id=""
-    tmp="$(mktemp -d)" || { fail "No puedo crear una carpeta temporal." "Cannot create a temporary folder."; return 1; }
+    tmp="$(mktemp -d)" || fail "No puedo crear una carpeta temporal." "Cannot create a temporary folder."
     mkdir -p "$tmp/silkweavevr-logs"
     for f in "$GAME/BepInEx/LogOutput.log" "$GAME/BepInEx/ErrorLog.log" "$GAME/BepInEx/config/silksongvr.mod.cfg" \
              "$GAME/BepInEx/config/BepInEx.cfg" "$GAME/doorstop_config.ini"; do
@@ -195,11 +276,12 @@ pack_logs() {
         echo "exe: $([ -f "$GAME/$GAME_EXE" ] && echo windows || echo missing)"
         echo "plugins:"; ls -la "$GAME/BepInEx/plugins" "$GAME/BepInEx/plugins/SilksongVR" 2>&1
         echo "loader:"; ls -la "$GAME/winhttp.dll" "$GAME/doorstop_config.ini" 2>&1
-        echo "openxr runtime: ${XR_RUNTIME_JSON:-$(readlink -f "$HOME/.config/openxr/1/active_runtime.json" 2>/dev/null || echo none)}"
+        echo "openxr runtime: $(openxr_runtime || echo none)"
+        echo "launch options: $(launch_set "$id" && echo set || echo "not found")"
         echo "proton log: $([ -n "$id" ] && [ -f "$HOME/steam-$id.log" ] && echo yes || echo "no (PROTON_LOG=1 in launch options)")"
     } > "$tmp/silkweavevr-logs/system.txt" 2>&1
     out="$HERE/silkweavevr-logs-$(date +%Y%m%d-%H%M%S).tar.gz"
-    tar -czf "$out" -C "$tmp" silkweavevr-logs || { rm -rf "$tmp"; fail "No pude crear $out." "Could not create $out."; return 1; }
+    tar -czf "$out" -C "$tmp" silkweavevr-logs || { rm -rf "$tmp"; fail "No pude crear $out." "Could not create $out."; }
     rm -rf "$tmp"
     ok "Registros guardados en: $out" "Logs saved to: $out"
     [ -f "$GAME/BepInEx/LogOutput.log" ] || warn "No hay LogOutput.log: BepInEx no llegó a cargar (revisa las opciones de lanzamiento)." \
@@ -212,47 +294,34 @@ run() {
         uninstall) uninstall_mod 0 "${2:-}" ;;
         purge) uninstall_mod 1 "${2:-}" ;;
         logs) pack_logs "${2:-}" ;;
-        *) install_mod "$1" ;;   # sin orden conocida, el primer argumento es la carpeta del juego
+        status) status "${2:-}" ;;
+        menu) menu ;;
+        *) if [ -d "$1" ]; then install_mod "$1"; else fail "Orden desconocida: $1" "Unknown command: $1"; fi ;;
     esac
-}
-
-# Sin terminal (doble clic en el gestor de archivos): una ventana con zenity o kdialog y el resultado en otra.
-gui() {
-    local pick out title="Silkweave VR $VERSION"
-    local l_install l_uninstall l_purge l_logs
-    l_install="$(T "Instalar o actualizar" "Install or update")"; l_uninstall="$(T "Desinstalar (guarda tus ajustes)" "Uninstall (keep your settings)")"
-    l_purge="$(T "Desinstalar y borrar mis ajustes" "Uninstall and delete my settings")"; l_logs="$(T "Juntar los registros" "Pack the logs")"
-    if command -v zenity >/dev/null 2>&1; then
-        pick="$(zenity --list --title="$title" --text="$(T "¿Qué quieres hacer?" "What do you want to do?")" --column="" --hide-header \
-            --width=420 --height=260 "$l_install" "$l_uninstall" "$l_purge" "$l_logs" 2>/dev/null)" || return 0
-    else
-        pick="$(kdialog --title "$title" --radiolist "$(T "¿Qué quieres hacer?" "What do you want to do?")" \
-            "$l_install" "$l_install" on "$l_uninstall" "$l_uninstall" off "$l_purge" "$l_purge" off "$l_logs" "$l_logs" off 2>/dev/null)" || return 0
-    fi
-    case "$pick" in "$l_install") pick=install ;; "$l_uninstall") pick=uninstall ;; "$l_purge") pick=purge ;; "$l_logs") pick=logs ;; *) return 0 ;; esac
-    FAILED=0; IN_GUI=1
-    out="$(run "$pick" 2>&1 | sed 's/\x1b\[[0-9;]*m//g')"
-    if command -v zenity >/dev/null 2>&1; then
-        zenity --text-info --title="$title" --width=700 --height=420 <<<"$out" 2>/dev/null
-    else
-        kdialog --title "$title" --msgbox "$out" 2>/dev/null
-    fi
 }
 
 menu() {
     echo "Silkweave VR $VERSION"
-    echo "  1) $(T "Instalar o actualizar" "Install or update")"
-    echo "  2) $(T "Desinstalar (guarda tus ajustes)" "Uninstall (keep your settings)")"
-    echo "  3) $(T "Desinstalar y borrar mis ajustes" "Uninstall and delete my settings")"
-    echo "  4) $(T "Juntar los registros" "Pack the logs")"
-    echo "  0) $(T "Salir" "Quit")"
+    echo "  1) $(pick "Instalar o actualizar" "Install or update")"
+    echo "  2) $(pick "Desinstalar (guarda tus ajustes)" "Uninstall (keep your settings)")"
+    echo "  3) $(pick "Desinstalar y borrar mis ajustes" "Uninstall and delete my settings")"
+    echo "  4) $(pick "Juntar los registros" "Pack the logs")"
+    echo "  0) $(pick "Salir" "Quit")"
     local c; read -r -p "> " c || return 0
-    case "$c" in 1) run install ;; 2) run uninstall ;; 3) run purge ;; 4) run logs ;; *) return 0 ;; esac
-    echo; read -r -p "$(T "Pulsa Intro para cerrar." "Press Enter to close.")" _ || true
+    # En un subshell: si algo falla, la terminal espera igualmente para que se pueda leer.
+    case "$c" in 1) (run install) ;; 2) (run uninstall) ;; 3) (run purge) ;; 4) (run logs) ;; *) return 0 ;; esac
+    echo; read -r -p "$(pick "Pulsa Intro para cerrar." "Press Enter to close.")" _ || true
+}
+
+# La ventana es un programa para PC de 64 bits (x86_64) y necesita un escritorio.
+window() {
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && [ "$(uname -m)" = x86_64 ] && [ -f "$WINDOW" ] || return 1
+    [ -x "$WINDOW" ] || chmod +x "$WINDOW" 2>/dev/null
+    "$WINDOW"
 }
 
 if [ $# -gt 0 ]; then run "$@"
-elif [ -t 0 ] && [ -t 1 ]; then menu
-elif command -v zenity >/dev/null 2>&1 || command -v kdialog >/dev/null 2>&1; then gui
-else run install
+elif window; then :
+elif [ -t 0 ]; then menu
+else fail "No se pudo abrir la ventana. En una terminal: bash \"$SELF\" menu" "The window could not open. In a terminal: bash \"$SELF\" menu"
 fi

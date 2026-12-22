@@ -26,7 +26,9 @@ Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
 | `instalar-linux.sh` (en Git Bash, con una biblioteca de Steam falsa como la de SteamOS): encuentra el juego en la segunda biblioteca de `libraryfolders.vdf`, avisa si está la versión de Linux, instala, reinstala, aviso de Sterallax, `logs` (con el registro de Proton por el appmanifest), `uninstall` con ajustes, `purge` con y sin otros mods, sin juego, en inglés | ok |
 | `SilkweaveVR-<versión>-linux.tar.gz`: `instalar-linux.sh` con finales de línea de Linux y permiso 755 | ok |
 | `instalar-linux.sh` 2026-12-18 (Git Bash, biblioteca falsa): versión de Linux del juego, instalar en español e inglés, reinstalar, `logs`, desinstalar con otro mod, `purge`, juego fuera de las bibliotecas con la carpeta como argumento, sin terminal ni zenity instala | ok |
-| `instalar-linux.sh`: menú en una terminal real, ventana con zenity o kdialog, portapapeles (wl-copy, xclip) | |
+| Ventana del instalador de Linux (`install/linux-ui`) 2026-12-22, ejecutada en Windows con una biblioteca de Steam falsa: juego no encontrado, versión de Linux, listo, instalar, opciones de lanzamiento puestas, juntar registros, desinstalar con ajustes; en español e inglés | ok |
+| Ventana en un Linux de verdad: se abre en GNOME, KDE y otro escritorio, elegir carpeta, copiar, abrir las propiedades en Steam | |
+| `instalar-linux.sh menu` en una terminal real, y sin escritorio | |
 | Linux de PC con SteamVR para Linux y Proton: la VR arranca | |
 
 ## En el juego

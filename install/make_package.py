@@ -10,6 +10,7 @@
 
 El zip queda en local. Publicarlo es aparte.
 """
+import glob
 import hashlib
 import os
 import re
@@ -30,6 +31,8 @@ TEXTS = ("Instalar Silkweave VR.bat", "LEEME.txt", "README.txt", "THIRD-PARTY-NO
 SCRIPTS = ()
 # Paquete de Linux (.tar.gz, guarda el permiso de ejecución): el instalador, sus textos y la misma carpeta files.
 LINUX_SCRIPT = "instalar-linux.sh"
+# La ventana del instalador de Linux (install/linux-ui): un ejecutable para x86_64 con .NET dentro.
+LINUX_WINDOW = "silkweave-vr-installer"
 LINUX_TEXTS = ("LEEME-LINUX.txt", "README-LINUX.txt", "THIRD-PARTY-NOTICES.txt")
 # Nada de esto puede ir en el paquete: archivos del juego, otros mods, ajustes, registros ni capturas.
 FORBIDDEN = re.compile(r"(?i)(Assembly-CSharp|UnityEngine|_Data[/\\]|unityexplorer|sterallax|SilksongVR_Debug|"
@@ -178,6 +181,30 @@ def main():
     make_linux_package(version, bep_version, files)
 
 
+def build_linux_window(pkg):
+    print("Compilando la ventana del instalador de Linux...")
+    out = os.path.join(BUILD, "linux-ui")
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    ui = os.path.join(HERE, "linux-ui")
+    r = subprocess.run(["dotnet", "publish", os.path.join(ui, "SilkweaveInstaller.csproj"), "-c", "Release", "-r", "linux-x64",
+                        "-o", out, "-nologo", "-v:q"], cwd=ui)
+    if r.returncode != 0 or os.listdir(out) != [LINUX_WINDOW]:
+        fail("la ventana del instalador de Linux no se compiló en un solo archivo.")
+    shutil.copy2(os.path.join(out, LINUX_WINDOW), pkg)
+    # Licencias de lo que lleva dentro: las nuestras de linux-ui/licences y las que traen los paquetes de NuGet.
+    lic = os.path.join(pkg, "licences", "linux-installer")
+    shutil.copytree(os.path.join(ui, "licences"), lic)
+    nuget = os.environ.get("NUGET_PACKAGES") or os.path.join(os.path.expanduser("~"), ".nuget", "packages")
+    for package, label in (("microsoft.netcore.app.runtime.linux-x64", "dotnet"), ("skiasharp", "SkiaSharp"), ("harfbuzzsharp", "HarfBuzzSharp")):
+        found = [f for f in glob.glob(os.path.join(nuget, package, "*", "*.*"))
+                 if os.path.basename(f).upper() in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT")]
+        if not found:
+            fail("no encuentro la licencia de " + package + " en " + nuget)
+        for f in sorted(found, key=os.path.getmtime):
+            shutil.copy2(f, os.path.join(lic, label + "-" + os.path.basename(f).rsplit(".", 1)[0] + ".txt"))
+
+
 def make_linux_package(version, bep_version, files):
     pkg = os.path.join(BUILD, "package", "linux", "SilkweaveVR")
     if os.path.isdir(os.path.dirname(pkg)):
@@ -187,13 +214,14 @@ def make_linux_package(version, bep_version, files):
         copy_text(os.path.join(HERE, name), os.path.join(pkg, name), version, bep_version, eol=b"\n")
     copy_text(os.path.join(HERE, LINUX_SCRIPT), os.path.join(pkg, LINUX_SCRIPT), version, bep_version, eol=b"\n")
     shutil.copytree(os.path.join(HERE, "licences"), os.path.join(pkg, "licences"))
+    build_linux_window(pkg)
     out = os.path.join(BUILD, "package", "SilkweaveVR-" + version + "-linux.tar.gz")
     names = []
 
     def norm(info):
         info.uid = info.gid = 0
         info.uname = info.gname = ""
-        if info.isdir() or info.name.endswith(".sh"):
+        if info.isdir() or info.name.endswith((".sh", "/" + LINUX_WINDOW)):
             info.mode = 0o755
         else:
             info.mode = 0o644

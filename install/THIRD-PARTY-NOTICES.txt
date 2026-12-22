@@ -16,6 +16,11 @@ BepInEx {BEPINEX} - https://github.com/BepInEx/BepInEx
   Mono.Cecil under their own licences. Source code is available at the link above.
   Se incluye sin modificar. Su código fuente está en el enlace de arriba.
 
+Linux installer window (Linux package only) / Ventana del instalador de Linux (solo en el paquete de Linux)
+  silkweave-vr-installer contains .NET 8, Avalonia, Tmds.DBus.Protocol, MicroCom, SkiaSharp and HarfBuzzSharp (MIT) and the
+  Inter font (SIL OFL 1.1). Licences and their own notices: licences/linux-installer in that package.
+  Contiene esos proyectos sin modificar. Sus licencias y avisos: licences/linux-installer en ese paquete.
+
 The sharpening pass follows the idea of AMD FidelityFX Contrast Adaptive Sharpening (MIT). It is OriVR's own
 code, not a copy of AMD's.
 

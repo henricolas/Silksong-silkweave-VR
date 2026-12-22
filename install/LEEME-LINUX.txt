@@ -11,12 +11,15 @@ Necesitas
 
 Instalar
 1. Descomprime este archivo donde quieras.
-2. En una terminal, dentro de la carpeta SilkweaveVR:  bash instalar-linux.sh
-   Sale un menú: elige 1, «Instalar o actualizar». También vale doble clic en instalar-linux.sh si tu gestor de archivos deja ejecutarlo (con zenity o kdialog sale una ventana).
-   El instalador busca el juego en tus bibliotecas de Steam (también Steam de Flatpak o Snap), pone BepInEx 5 si falta y copia el mod. No cambia ningún archivo del juego. Si no encuentra el juego:  bash instalar-linux.sh install "/ruta/a/Hollow Knight Silksong"
+2. Abre instalar-linux.sh, dentro de la carpeta SilkweaveVR:
+   - GNOME (Ubuntu, Fedora...): clic derecho → «Ejecutar como programa». KDE (SteamOS, Kubuntu...): doble clic → «Ejecutar». Cinnamon y XFCE: doble clic → «Ejecutar».
+   - O en una terminal dentro de la carpeta:  bash instalar-linux.sh
+   Sale la ventana del instalador, con la carpeta del juego y lo que hay instalado. Pulsa «Instalar».
+   Busca el juego en tus bibliotecas de Steam (también Steam de Flatpak o Snap), pone BepInEx 5 si falta y copia el mod. No cambia ningún archivo del juego. Si no lo encuentra, pulsa «Cambiar» o pega la ruta.
+   La ventana funciona en PC de 64 bits (x86_64) con las distribuciones habituales: Ubuntu, Mint, Debian, Fedora, Arch, Manjaro, openSUSE, Pop!_OS, SteamOS de escritorio... No hace falta instalar nada más. Si no puede abrirse, sale un menú de texto que hace lo mismo.
 3. Solo la primera vez, en Steam: Silksong → Propiedades → General → Opciones de lanzamiento, pega:
        WINEDLLOVERRIDES="winhttp=n,b" %command%
-   El instalador lo deja en el portapapeles si tienes wl-copy, xclip o xsel. Sin eso, Proton no carga BepInEx y el juego sale sin el mod.
+   La ventana tiene un botón para copiar esa línea y otro para abrir las propiedades del juego en Steam. Pégala antes de cerrar la ventana. Sin eso, Proton no carga BepInEx y el juego sale sin el mod.
 
 Jugar
 1. Abre SteamVR.
@@ -27,6 +30,7 @@ Menú del mod
 Mantén L3+R3 (pulsar los dos sticks) o pulsa Insert. LB y RB cambian de pestaña, A acepta, B cierra, Y pone la opción en su valor por defecto. Recentrar: mantén LB+RB 1 s. Modo 2D: F6.
 
 Desinstalar
+Abre el instalador y pulsa «Desinstalar»; marca la casilla si quieres borrar también tus ajustes. En una terminal:
 bash instalar-linux.sh uninstall   (guarda tus ajustes)
 bash instalar-linux.sh purge       (borra también tus ajustes)
 BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod. Después puedes quitar las opciones de lanzamiento.
@@ -34,7 +38,7 @@ BepInEx se quita solo si lo puso este instalador y no queda ningún otro mod. De
 Si algo va mal
 - El juego sale sin el mod: revisa las opciones de lanzamiento de arriba.
 - El juego sale en plano: menú del mod (L3+R3) → General → «Estado de VR» dice por qué. Comprueba que SteamVR está abierto antes que el juego.
-- Para pedir ayuda: pon  PROTON_LOG=1 WINEDLLOVERRIDES="winhttp=n,b" %command%  en las opciones de lanzamiento, abre el juego una vez y luego  bash instalar-linux.sh logs. Crea un .tar.gz con los registros junto al instalador.
+- Para pedir ayuda: pon  PROTON_LOG=1 WINEDLLOVERRIDES="winhttp=n,b" %command%  en las opciones de lanzamiento, abre el juego una vez y luego pulsa «Juntar los registros en un archivo» en el instalador (o  bash instalar-linux.sh logs). Crea un .tar.gz con los registros junto al instalador.
 - No uses Sterallax6DOF a la vez: los dos mods mueven la cámara. El instalador avisa si lo encuentra.
 
 Los ajustes se guardan en BepInEx/config/silksongvr.mod.cfg dentro de la carpeta del juego.
