@@ -2,7 +2,7 @@ Silkweave VR {VERSION} para Linux (experimental)
 Mod de realidad virtual para Hollow Knight: Silksong (Steam), con el juego corriendo con Proton en un PC con Linux.
 (English: README-LINUX.txt)
 
-Aún no está probado en un PC con Linux: está probado en Windows y con Proton en un Steam Frame. Si lo pruebas, cuenta cómo va y pasa los registros (ver «Si algo va mal»).
+Funciona en una primera prueba en Linux, pero se han probado pocas distribuciones y cascos. Si lo pruebas, cuenta cómo va y pasa los registros (ver «Si algo va mal»).
 
 Necesitas
 - Silksong en Steam con Proton (la versión de Windows): Propiedades → Compatibilidad → «Forzar el uso de una herramienta de compatibilidad» → Proton.

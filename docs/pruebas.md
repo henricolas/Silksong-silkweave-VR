@@ -28,6 +28,7 @@ Probado en una carpeta falsa con el instalador de 1.0.0 (2026-12-12):
 | `instalar-linux.sh` 2026-12-18 (Git Bash, biblioteca falsa): versión de Linux del juego, instalar en español e inglés, reinstalar, `logs`, desinstalar con otro mod, `purge`, juego fuera de las bibliotecas con la carpeta como argumento, sin terminal ni zenity instala | ok |
 | Ventana del instalador de Linux (`install/linux-ui`) 2026-12-22, ejecutada en Windows con una biblioteca de Steam falsa: juego no encontrado, versión de Linux, listo, instalar, opciones de lanzamiento puestas, juntar registros, desinstalar con ajustes; en español e inglés | ok |
 | Ventana en un Linux de verdad: se abre en GNOME, KDE y otro escritorio, elegir carpeta, copiar, abrir las propiedades en Steam | |
+| Instalador de Linux probado por el usuario en su equipo, 2026-12-22 («está funcionando»; distribución, escritorio y casco sin apuntar) | ok |
 | `instalar-linux.sh menu` en una terminal real, y sin escritorio | |
 | Linux de PC con SteamVR para Linux y Proton: la VR arranca | |
 

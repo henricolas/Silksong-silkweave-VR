@@ -46,9 +46,9 @@ Para desinstalar, el mismo botón **Desinstalar**: tus ajustes se guardan salvo 
 
 ### Linux (experimental)
 
-Con Silksong corriendo con Proton y SteamVR para Linux. Aún no está probado en un PC con Linux (sí con Proton en un Steam Frame).
+Con Silksong corriendo con Proton y SteamVR para Linux. Funciona en una primera prueba en Linux, pero se han probado pocas distribuciones y cascos: si algo falla, abre una incidencia con los registros.
 
-1. Descomprime `SilkweaveVR-1.0.0-linux.tar.gz` y abre `instalar-linux.sh` (en GNOME, clic derecho → «Ejecutar como programa»; en KDE, doble clic; o `bash instalar-linux.sh` en una terminal). Sale una ventana como la de Windows, que encuentra el juego en tus bibliotecas de Steam, también en Steam de Flatpak o Snap. Pulsa «Instalar». Va en las distribuciones habituales de 64 bits sin instalar nada más; donde no pueda abrirse, sale un menú de texto.
+1. Descarga [`SilkweaveVR-1.0.0-linux.tar.gz`](https://github.com/henricolas/Silksong-silkweave-VR/releases/tag/v1.0.0-linux), descomprímelo y abre `instalar-linux.sh` (en GNOME, clic derecho → «Ejecutar como programa»; en KDE, doble clic; o `bash instalar-linux.sh` en una terminal). Sale una ventana como la de Windows, que encuentra el juego en tus bibliotecas de Steam, también en Steam de Flatpak o Snap. Pulsa «Instalar». Va en las distribuciones habituales de 64 bits sin instalar nada más; donde no pueda abrirse, sale un menú de texto.
 2. Solo la primera vez, en las opciones de lanzamiento de Silksong en Steam: `WINEDLLOVERRIDES="winhttp=n,b" %command%` (la ventana tiene un botón para copiarlo y otro para abrir las propiedades del juego).
 
 `bash instalar-linux.sh uninstall`, `purge` y `logs` desinstalan, borran los ajustes o juntan los registros. Más en [install/LEEME-LINUX.txt](install/LEEME-LINUX.txt).
